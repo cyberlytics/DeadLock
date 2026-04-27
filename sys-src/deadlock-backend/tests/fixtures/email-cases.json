@@ -1,0 +1,12 @@
+{
+  "valid": [
+    "user@example.com",
+    "foo.bar+baz@sub.domain.org"
+  ],
+  "invalid": [
+    "not-an-email",
+    "@missing-local.com",
+    "missing-at-sign.com",
+    "space @example.com"
+  ]
+}

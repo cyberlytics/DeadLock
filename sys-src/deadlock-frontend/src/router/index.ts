@@ -1,0 +1,14 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import MainMenuView from '@/views/MainMenuView.vue'
+
+export const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', component: MainMenuView },
+    { path: '/game', component: () => import('@/views/GameView.vue') },
+    { path: '/lobby/:id?', component: () => import('@/views/LobbyView.vue') },
+    { path: '/leaderboard', component: () => import('@/views/LeaderboardView.vue') },
+    { path: '/login', component: () => import('@/views/LoginView.vue') },
+    { path: '/register', component: () => import('@/views/RegisterView.vue') },
+  ],
+})

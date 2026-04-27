@@ -1,0 +1,57 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-deadlock}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-deadlock}
+      POSTGRES_DB: ${DB_NAME:-deadlock}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./deadlock-backend/src/db/migrations:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-deadlock}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./deadlock-backend
+      target: dev
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-deadlock}
+      DB_PASSWORD: ${DB_PASSWORD:-deadlock}
+      DB_NAME: ${DB_NAME:-deadlock}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./deadlock-backend/src:/app/src:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./deadlock-frontend
+      target: dev
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:3000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./deadlock-frontend/src:/app/src:ro
+    depends_on:
+      - backend
+
+volumes:
+  db_data:
