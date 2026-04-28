@@ -5,9 +5,13 @@ import { DefenderScene } from './scenes/DefenderScene'
 
 type GameEvent = 'phase-change' | 'round-change' | 'score-update' | 'match-end'
 
+// Resolved once at module load — Vite bundles only files that match this literal pattern
+const mapModules = import.meta.glob<{ default: TileMapData }>('../assets/maps/*.json')
+
 export class GameEngine {
   private app: Application
-  private mode: GameMode
+  private canvas: HTMLCanvasElement
+  private readonly mode: GameMode  // used by online phase routing (future)
   private listeners = new Map<GameEvent, Array<(data: unknown) => void>>()
   private currentRound = 1
   private totalRounds = 5
@@ -17,11 +21,12 @@ export class GameEngine {
 
   constructor(canvas: HTMLCanvasElement, mode: GameMode) {
     this.app = new Application()
+    this.canvas = canvas
     this.mode = mode
   }
 
   async init() {
-    await this.app.init({ canvas: this.app.canvas as HTMLCanvasElement, resizeTo: window })
+    await this.app.init({ canvas: this.canvas, resizeTo: window, background: 0x1A1A18 })
   }
 
   on(event: GameEvent, cb: (data: unknown) => void) {
@@ -35,8 +40,11 @@ export class GameEngine {
   }
 
   async loadMap(mapId: string) {
-    const res = await fetch(`/assets/maps/${mapId}.json`)
-    this.mapData = await res.json()
+    const key = `../assets/maps/${mapId}.json`
+    const loader = mapModules[key]
+    if (!loader) throw new Error(`Unknown map: ${mapId}`)
+    const mod = await loader()
+    this.mapData = mod.default
   }
 
   start() {
