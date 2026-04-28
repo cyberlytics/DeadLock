@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["frames", "mapId", "duration"],
+  "properties": {
+    "mapId": { "type": "string" },
+    "duration": { "type": "number", "minimum": 0 },
+    "frames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["timestamp", "x", "y", "action"],
+        "properties": {
+          "timestamp": { "type": "number", "minimum": 0 },
+          "x": { "type": "number" },
+          "y": { "type": "number" },
+          "action": { "type": "string", "enum": ["idle", "run", "jump", "dash", "fall"] }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

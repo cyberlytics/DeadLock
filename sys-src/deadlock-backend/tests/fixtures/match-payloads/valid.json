@@ -1,0 +1,9 @@
+{
+  "map_id": "cavern",
+  "mode": "local",
+  "rounds_played": 5,
+  "rounds_won_attacker": 3,
+  "rounds_won_defender": 2,
+  "result": "win",
+  "duration_seconds": 120
+}
