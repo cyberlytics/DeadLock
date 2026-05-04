@@ -1,198 +1,158 @@
-import { Application, Graphics } from 'pixi.js'
-import type { ReplayData, TileMapData } from '../types'
-import {
-  TILE_SIZE, ARROW_SPEED, BOMB_FUSE, BOMB_RADIUS,
-  TRAP_COUNT, ARROW_COUNT, BOMB_COUNT,
-} from '../types'
+import { Application, Container, Graphics } from 'pixi.js'
+import type { TileMapData, ReplayData, ReplayFrame } from '../types'
+import { TILE_SIZE, PLAYER_W, PLAYER_H } from '../types'
 import { TileMap } from '../maps/TileMap'
-import { ReplayPlayer } from '../replay/ReplayPlayer'
+import { applyMovement, createMovementState } from '../physics/Movement'
+import { PlayerSprite } from '../player/PlayerSprite'
 
-type Tool = 'bow' | 'trap' | 'bomb'
-
-// Aktive Projektile, Bomben und Fallen — jeweils als Sprite + Zustandsdaten
-interface Projectile { sprite: Graphics; vx: number; vy: number }
-interface Bomb { sprite: Graphics; timer: number; tx: number; ty: number }
-interface Trap { sprite: Graphics; tx: number; ty: number }
-
-/**
- * Verteidiger-Phase: Der Spieler platziert Fallen und feuert Projektile,
- * um den Ghost (Replay des Angreifers) vor dem Ziel zu stoppen.
- *
- * Steuerung:
- *   1 = Pfeil (5x), 2 = Falle (3x), 3 = Bombe (2x)
- *   Leertaste = Replay starten
- *   Klick = Werkzeug einsetzen
- *
- * Phase endet wenn: Ghost getroffen (defenderWon=true) ODER Ghost erreicht Ziel / Replay fertig (false)
- */
 export class DefenderScene {
   private app: Application
   private mapData: TileMapData
   private replay: ReplayData
-  private tileMap!: TileMap
-  private player!: ReplayPlayer
-  // ghostSprite ist ein einfaches blaues Rechteck — kein PlayerSprite, da kein Input nötig
-  private ghostSprite!: Graphics
-  private onCompleteCb: ((defenderWon: boolean) => void) | null = null
-  private activeTool: Tool = 'bow'
-  private arrows: Projectile[] = []
-  private bombs: Bomb[] = []
-  private traps: Trap[] = []
-  private ammo = { arrows: ARROW_COUNT, traps: TRAP_COUNT, bombs: BOMB_COUNT }
-  private ticker: ((dt: { deltaTime: number }) => void) | null = null
-  // Replay startet erst auf Leertaste, damit der Verteidiger Zeit hat Fallen zu setzen
-  private replayStarted = false
+  private onComplete: () => void
 
-  constructor(app: Application, mapData: TileMapData, replay: ReplayData) {
+  private worldContainer = new Container()
+  private tileMap!: TileMap
+
+  // Angreifer-Ghost (Replay, violet, halbtransparent)
+  private attackerSprite!: PlayerSprite
+  private attackerDebug = new Graphics()
+  private replayElapsed = 0  // ms
+
+  // Verteidiger (steuerbar, teal)
+  private defenderSprite!: PlayerSprite
+  private defenderDebug = new Graphics()
+  private defMovState = createMovementState(0, 0)
+  private input = { left: false, right: false, jump: false, dash: false }
+
+  private ticker: ((t: { deltaMS: number }) => void) | null = null
+
+  constructor(
+    app: Application,
+    mapData: TileMapData,
+    replay: ReplayData,
+    onComplete: () => void,
+  ) {
     this.app = app
     this.mapData = mapData
     this.replay = replay
-  }
-
-  onComplete(cb: (defenderWon: boolean) => void) {
-    this.onCompleteCb = cb
+    this.onComplete = onComplete
   }
 
   mount() {
+    this.app.stage.addChild(this.worldContainer)
+
     this.tileMap = new TileMap(this.mapData)
-    this.app.stage.addChild(this.tileMap.container)
+    this.worldContainer.addChild(this.tileMap.container)
 
-    this.ghostSprite = new Graphics().rect(0, 0, TILE_SIZE * 0.8, TILE_SIZE).fill({ color: 0x4444ff, alpha: 0.5 })
-    this.app.stage.addChild(this.ghostSprite)
+    // Angreifer-Ghost
+    this.attackerSprite = new PlayerSprite('violet')
+    this.attackerSprite.container.alpha = 0.45
+    this.worldContainer.addChild(this.attackerSprite.container)
+    this.worldContainer.addChild(this.attackerDebug)
 
-    this.player = new ReplayPlayer(this.replay)
+    // Verteidiger startet am Zielfeld (schützt das Ziel)
+    const defStart = this.tileMap.goalPosition
+    this.defMovState = createMovementState(defStart.x, defStart.y)
+    this.defenderSprite = new PlayerSprite('teal')
+    this.defenderSprite.container.x = defStart.x + PLAYER_W / 2
+    this.defenderSprite.container.y = defStart.y
+    this.worldContainer.addChild(this.defenderSprite.container)
+    this.worldContainer.addChild(this.defenderDebug)
 
     window.addEventListener('keydown', this.onKey)
-    window.addEventListener('keypress', this.onKeyPress)
-    this.app.canvas.addEventListener('click', this.onClick)
+    window.addEventListener('keyup', this.onKey)
 
-    // deltaTime ist in Pixi-Ticks (60fps-normalisiert) → /60 ergibt Sekunden
-    this.ticker = ({ deltaTime }) => this.update(deltaTime / 60)
+    this.ticker = (t) => this.update(t.deltaMS / 1000, t.deltaMS)
     this.app.ticker.add(this.ticker)
   }
 
   private onKey = (e: KeyboardEvent) => {
-    if (e.code === 'Space' && !this.replayStarted) {
-      this.replayStarted = true
+    const down = e.type === 'keydown'
+    if (e.code === 'KeyA' || e.code === 'ArrowLeft')  this.input.left  = down
+    if (e.code === 'KeyD' || e.code === 'ArrowRight') this.input.right = down
+    if (e.code === 'Space' || e.code === 'KeyW')      this.input.jump  = down
+    if (e.code === 'ShiftLeft')                        this.input.dash  = down
+  }
+
+  private update(dt: number, deltaMS: number) {
+    this.replayElapsed += deltaMS
+
+    // — Angreifer-Ghost aus Replay positionieren —
+    const frame = this.interpolate(this.replayElapsed)
+    this.attackerSprite.container.x = frame.x + PLAYER_W / 2
+    this.attackerSprite.container.y = frame.y
+    this.attackerSprite.update(frame.facing)
+    this.attackerDebug.clear()
+      .rect(frame.x, frame.y, PLAYER_W, PLAYER_H)
+      .stroke({ color: 0x7F77DD, width: 2, alpha: 0.5 })
+
+    // — Verteidiger-Physik —
+    this.defMovState = applyMovement(
+      this.defMovState, this.input, dt,
+      (tx, ty) => this.tileMap.isSolid(tx, ty),
+      (tx, ty) => this.tileMap.isPlatform(tx, ty),
+    )
+    this.defenderSprite.container.x = this.defMovState.x + PLAYER_W / 2
+    this.defenderSprite.container.y = this.defMovState.y
+    this.defenderSprite.update(this.defMovState.facing)
+    this.defenderDebug.clear()
+      .rect(this.defMovState.x, this.defMovState.y, PLAYER_W, PLAYER_H)
+      .stroke({ color: 0x00ff00, width: 2 })
+
+    // Kamera folgt dem Verteidiger
+    this.updateCamera(this.defMovState.x, this.defMovState.y)
+
+    if (this.replayElapsed >= this.replay.duration) {
+      this.onComplete()
     }
   }
 
-  private onKeyPress = (e: KeyboardEvent) => {
-    if (e.key === '1') this.activeTool = 'bow'
-    if (e.key === '2') this.activeTool = 'trap'
-    if (e.key === '3') this.activeTool = 'bomb'
-  }
+  private interpolate(ms: number): Pick<ReplayFrame, 'x' | 'y' | 'facing'> {
+    const frames = this.replay.frames
+    if (!frames.length) return { x: 0, y: 0, facing: 1 }
+    if (ms >= frames[frames.length - 1].timestamp) return frames[frames.length - 1]
 
-  private onClick = (e: MouseEvent) => {
-    // Mausposition relativ zum Canvas (nicht zum Viewport) berechnen
-    const rect = (this.app.canvas as HTMLCanvasElement).getBoundingClientRect()
-    const mx = e.clientX - rect.left
-    const my = e.clientY - rect.top
-
-    if (this.activeTool === 'bow' && this.ammo.arrows > 0) {
-      // Pfeil fliegt vom Ghost-Mittelpunkt in Richtung Mausklick
-      const dx = mx - this.ghostSprite.x
-      const dy = my - this.ghostSprite.y
-      const len = Math.hypot(dx, dy)
-      const sprite = new Graphics().rect(0, 0, 8, 4).fill(0xffaa00)
-      sprite.x = this.ghostSprite.x
-      sprite.y = this.ghostSprite.y
-      this.app.stage.addChild(sprite)
-      this.arrows.push({ sprite, vx: (dx / len) * ARROW_SPEED, vy: (dy / len) * ARROW_SPEED })
-      this.ammo.arrows--
-    } else if (this.activeTool === 'trap' && this.ammo.traps > 0) {
-      const tx = Math.floor(mx / TILE_SIZE)
-      const ty = Math.floor(my / TILE_SIZE)
-      // Falle nur auf begehbarem Boden platzierbar (Kachel darunter muss solid sein)
-      if (this.tileMap.isSolid(tx, ty + 1)) {
-        const sprite = new Graphics().rect(0, 0, TILE_SIZE, 8).fill(0x00ff00)
-        sprite.x = tx * TILE_SIZE
-        sprite.y = ty * TILE_SIZE + TILE_SIZE - 8
-        this.app.stage.addChild(sprite)
-        this.traps.push({ sprite, tx, ty })
-        this.ammo.traps--
-      }
-    } else if (this.activeTool === 'bomb' && this.ammo.bombs > 0) {
-      // Bombe erscheint an der Klick-Position und explodiert nach BOMB_FUSE Sekunden
-      const sprite = new Graphics().circle(0, 0, 10).fill(0x333333)
-      sprite.x = this.ghostSprite.x
-      sprite.y = this.ghostSprite.y
-      this.app.stage.addChild(sprite)
-      this.bombs.push({ sprite, timer: BOMB_FUSE, tx: mx, ty: my })
-      this.ammo.bombs--
-    }
-  }
-
-  private update(dt: number) {
-    if (!this.replayStarted) return
-
-    // Ghost-Position aus dem Replay lesen (interpoliert nach Timestamp)
-    const frame = this.player.tick(dt)
-    if (frame) {
-      this.ghostSprite.x = frame.x
-      this.ghostSprite.y = frame.y
-    }
-
-    // Pfeile bewegen + Treffer prüfen
-    for (const arrow of this.arrows) {
-      arrow.sprite.x += arrow.vx * dt
-      arrow.sprite.y += arrow.vy * dt
-      if (this.collidesWithGhost(arrow.sprite.x, arrow.sprite.y, 8, 4)) {
-        this.finish(true)
-        return
-      }
-    }
-
-    // Bomben: Zündzeit runterzählen, bei 0 Explosionsradius prüfen
-    for (const bomb of this.bombs) {
-      bomb.timer -= dt
-      if (bomb.timer <= 0) {
-        const dx = this.ghostSprite.x - bomb.tx
-        const dy = this.ghostSprite.y - bomb.ty
-        if (Math.hypot(dx, dy) <= BOMB_RADIUS) {
-          this.finish(true)
-          return
+    for (let i = 1; i < frames.length; i++) {
+      if (frames[i].timestamp >= ms) {
+        const prev = frames[i - 1]
+        const next = frames[i]
+        const span = next.timestamp - prev.timestamp
+        const t = span > 0 ? (ms - prev.timestamp) / span : 0
+        return {
+          x: prev.x + (next.x - prev.x) * t,
+          y: prev.y + (next.y - prev.y) * t,
+          facing: next.facing,
         }
-        bomb.sprite.destroy()
-      }
-    }
-    this.bombs = this.bombs.filter(b => b.timer > 0)
-
-    // Fallen: statische Kollisionsprüfung pro Frame
-    for (const trap of this.traps) {
-      if (this.collidesWithGhost(trap.sprite.x, trap.sprite.y, TILE_SIZE, 8)) {
-        this.finish(true)
-        return
       }
     }
 
-    // Ghost hat das Ziel erreicht → Angreifer gewinnt diese Runde
-    const goal = this.tileMap.goalPosition
-    if (
-      Math.abs(this.ghostSprite.x - goal.x) < TILE_SIZE &&
-      Math.abs(this.ghostSprite.y - goal.y) < TILE_SIZE
-    ) {
-      this.finish(false)
-    }
-
-    // Replay vollständig abgespielt ohne Treffer → Angreifer gewinnt
-    if (this.player.done) this.finish(false)
+    return frames[0]
   }
 
-  // AABB-Kollision zwischen beliebigem Rechteck und dem Ghost-Sprite
-  private collidesWithGhost(x: number, y: number, w: number, h: number): boolean {
-    const gx = this.ghostSprite.x
-    const gy = this.ghostSprite.y
-    const gw = TILE_SIZE * 0.8
-    const gh = TILE_SIZE
-    return x < gx + gw && x + w > gx && y < gy + gh && y + h > gy
+  private updateCamera(x: number, y: number) {
+    const worldW = this.mapData.width  * TILE_SIZE
+    const worldH = this.mapData.height * TILE_SIZE
+    const sw = this.app.screen.width
+    const sh = this.app.screen.height
+
+    const px = x + TILE_SIZE * 0.5
+    const py = y + TILE_SIZE * 0.5
+
+    this.worldContainer.x = worldW <= sw
+      ? (sw - worldW) / 2
+      : Math.min(0, Math.max(sw - worldW, sw / 2 - px))
+
+    this.worldContainer.y = worldH <= sh
+      ? (sh - worldH) / 2
+      : Math.min(0, Math.max(sh - worldH, sh / 2 - py))
   }
 
-  private finish(defenderWon: boolean) {
+  destroy() {
     if (this.ticker) this.app.ticker.remove(this.ticker)
     window.removeEventListener('keydown', this.onKey)
-    window.removeEventListener('keypress', this.onKeyPress)
-    this.app.canvas.removeEventListener('click', this.onClick)
-    this.onCompleteCb?.(defenderWon)
+    window.removeEventListener('keyup', this.onKey)
+    this.app.stage.removeChild(this.worldContainer)
+    this.worldContainer.destroy({ children: true })
   }
 }

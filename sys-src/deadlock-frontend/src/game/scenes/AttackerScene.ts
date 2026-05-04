@@ -1,16 +1,25 @@
 import { Application, Container, Graphics, Text } from 'pixi.js'
-import type { TileMapData } from '../types'
+import type { TileMapData, ReplayData, ReplayFrame, CharacterAction } from '../types'
 import { TILE_SIZE, PLAYER_W, PLAYER_H } from '../types'
 import { TileMap } from '../maps/TileMap'
 import { applyMovement, createMovementState } from '../physics/Movement'
+import type { MovementState } from '../physics/Movement'
 import { PlayerSprite } from '../player/PlayerSprite'
 
 const COUNTDOWN_SECONDS = 3
 
+function getAction(s: MovementState): CharacterAction {
+  if (s.dashing)              return 'dash'
+  if (!s.onGround && s.vy < 0) return 'jump'
+  if (!s.onGround)             return 'fall'
+  if (s.vx !== 0)              return 'run'
+  return 'idle'
+}
+
 export class AttackerScene {
   private app: Application
   private mapData: TileMapData
-  private onComplete: () => void
+  private onComplete: (replay: ReplayData) => void
   private tileMap!: TileMap
   private player!: PlayerSprite
   // worldContainer wird für die Kamera-Scroll-Logik verschoben (nicht die Stage selbst)
@@ -20,12 +29,17 @@ export class AttackerScene {
   private input = { left: false, right: false, jump: false, dash: false }
   private ticker: ((ticker: { deltaMS: number }) => void) | null = null
 
+  // Replay-Aufzeichnung
+  private elapsed = 0          // ms seit Phase-Start
+  private frames: ReplayFrame[] = []
+  private replayData: ReplayData | null = null
+
   private goalReached = false
   private countdownRemaining = 0
   private overlay: Container | null = null
   private countdownLabel: Text | null = null
 
-  constructor(app: Application, mapData: TileMapData, onComplete: () => void) {
+  constructor(app: Application, mapData: TileMapData, onComplete: (replay: ReplayData) => void) {
     this.app = app
     this.mapData = mapData
     this.onComplete = onComplete
@@ -50,7 +64,7 @@ export class AttackerScene {
     window.addEventListener('keyup', this.onKey)
 
     // deltaMS → Sekunden-Delta für framerate-unabhängige Physik
-    this.ticker = (ticker) => this.update(ticker.deltaMS / 1000)
+    this.ticker = (ticker) => this.update(ticker.deltaMS / 1000, ticker.deltaMS)
     this.app.ticker.add(this.ticker)
   }
 
@@ -63,17 +77,28 @@ export class AttackerScene {
     if (e.code === 'ShiftLeft')                        this.input.dash  = down
   }
 
-  private update(dt: number) {
+  private update(dt: number, deltaMS: number) {
     if (this.goalReached) {
       this.tickCountdown(dt)
       return
     }
+
+    this.elapsed += deltaMS
 
     this.movState = applyMovement(
       this.movState, this.input, dt,
       (tx, ty) => this.tileMap.isSolid(tx, ty),
       (tx, ty) => this.tileMap.isPlatform(tx, ty),
     )
+
+    // Frame aufzeichnen
+    this.frames.push({
+      timestamp: this.elapsed,
+      x: this.movState.x,
+      y: this.movState.y,
+      facing: this.movState.facing,
+      action: getAction(this.movState),
+    })
 
     this.player.container.x = this.movState.x + PLAYER_W / 2
     this.player.container.y = this.movState.y
@@ -100,6 +125,14 @@ export class AttackerScene {
 
   private startCountdown() {
     this.goalReached = true
+
+    // Replay-Daten zum Zeitpunkt des Ziel-Erreichens einfrieren
+    this.replayData = {
+      frames: this.frames,
+      mapId: this.mapData.id,
+      duration: this.elapsed + 100,  // 100ms Puffer damit letzter Frame vollständig abgespielt wird
+    }
+
     this.countdownRemaining = COUNTDOWN_SECONDS
 
     const sw = this.app.screen.width
@@ -160,15 +193,14 @@ export class AttackerScene {
 
   private tickCountdown(dt: number) {
     this.countdownRemaining -= dt
-    const display = Math.ceil(this.countdownRemaining)
 
     if (this.countdownLabel) {
-      this.countdownLabel.text = String(Math.max(1, display))
+      this.countdownLabel.text = String(Math.max(1, Math.ceil(this.countdownRemaining)))
     }
 
     if (this.countdownRemaining <= 0) {
       this.removeOverlay()
-      this.onComplete()
+      this.onComplete(this.replayData!)
     }
   }
 
@@ -205,5 +237,7 @@ export class AttackerScene {
     if (this.ticker) this.app.ticker.remove(this.ticker)
     window.removeEventListener('keydown', this.onKey)
     window.removeEventListener('keyup', this.onKey)
+    this.app.stage.removeChild(this.worldContainer)
+    this.worldContainer.destroy({ children: true })
   }
 }

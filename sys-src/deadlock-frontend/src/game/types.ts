@@ -21,6 +21,7 @@ export interface ReplayFrame {
   timestamp: number   // ms seit Phase-Start (absolut, nicht Delta)
   x: number           // Pixel-Position (linke Kante des Spielers)
   y: number           // Pixel-Position (obere Kante)
+  facing: 1 | -1      // Blickrichtung zum Zeitpunkt des Frames
   action: CharacterAction
 }
 

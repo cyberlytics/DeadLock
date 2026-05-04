@@ -1,6 +1,7 @@
 import { Application } from 'pixi.js'
 import type { TileMapData } from './types'
 import { AttackerScene } from './scenes/AttackerScene'
+import { DefenderScene } from './scenes/DefenderScene'
 
 // Vite löst diesen Glob einmalig beim Build auf — alle Map-JSONs werden als lazy chunks gebündelt
 const mapModules = import.meta.glob<{ default: TileMapData }>('../assets/maps/*.json')
@@ -29,8 +30,19 @@ export class GameEngine {
 
   start() {
     if (!this.mapData) return
-    const scene = new AttackerScene(this.app, this.mapData)
-    scene.mount()
+    const mapData = this.mapData
+
+    const attackerScene = new AttackerScene(this.app, mapData, (replay) => {
+      attackerScene.destroy()
+
+      const defenderScene = new DefenderScene(this.app, mapData, replay, () => {
+        defenderScene.destroy()
+        // TODO: Ergebnis-Phase / nächste Runde
+      })
+      defenderScene.mount()
+    })
+
+    attackerScene.mount()
   }
 
   destroy() {
