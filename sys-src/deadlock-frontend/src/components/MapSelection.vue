@@ -113,39 +113,15 @@ const modeLabel = computed(() => {
 
 const maps = [
   {
-    id: 'cavern',
-    name: 'CAVERN',
-    badge: 'BALANCED',
-    color: 'var(--violet)',
-    zone: 'Zone 1 · Training Grounds',
-    stats: [
-      { label: 'Routes',       val: '2',   pct: 40 },
-      { label: 'Choke Points', val: 'Med', pct: 50 },
-      { label: 'Vertical',     val: 'Mid', pct: 45 },
-    ],
-  },
-  {
-    id: 'open-sky',
-    name: 'OPEN SKY',
-    badge: 'ATTACKER+',
+    id: 'flatland',
+    name: 'FLATLAND',
+    badge: 'TUTORIAL',
     color: 'var(--teal)',
     zone: 'Zone 1 · Training Grounds',
     stats: [
-      { label: 'Routes',       val: '4+',  pct: 85 },
-      { label: 'Choke Points', val: 'Low', pct: 18 },
-      { label: 'Vertical',     val: 'High', pct: 80 },
-    ],
-  },
-  {
-    id: 'maze',
-    name: 'MAZE',
-    badge: 'DEFENDER+',
-    color: 'var(--red)',
-    zone: 'Zone 2 · The Grid',
-    stats: [
-      { label: 'Routes',       val: '1',   pct: 12 },
-      { label: 'Choke Points', val: 'High', pct: 88 },
-      { label: 'Vertical',     val: 'High', pct: 75 },
+      { label: 'Routes',       val: '1',   pct: 20 },
+      { label: 'Choke Points', val: 'None', pct: 0 },
+      { label: 'Vertical',     val: 'Flat', pct: 5 },
     ],
   },
 ]
@@ -184,40 +160,16 @@ function buildRow(opts: {
 }
 
 const thumbLayouts: Record<string, string[]> = {
-  cavern: [
-    buildRow({ full: true }),
-    buildRow({ p: [[2,4],[10,13]] }),
+  flatland: [
     buildRow({}),
-    buildRow({ p: [[4,6],[9,11]] }),
     buildRow({}),
-    buildRow({ p: [[2,4],[11,13]] }),
-    buildRow({ h: [3,11] }),
-    buildRow({ p: [[3,5],[10,12]] }),
-    buildRow({ start: true, goal: true }),
-    buildRow({ full: true }),
-  ],
-  'open-sky': [
-    buildRow({ full: true }),
     buildRow({}),
-    buildRow({ p: [[3,5]] }),
     buildRow({}),
-    buildRow({ p: [[7,9]] }),
     buildRow({}),
-    buildRow({ p: [[3,5],[10,12]] }),
     buildRow({}),
     buildRow({ start: true, goal: true }),
     buildRow({ full: true }),
-  ],
-  maze: [
     buildRow({ full: true }),
-    buildRow({ p: [[1,4],[6,9],[11,13]] }),
-    buildRow({ h: [2,3,4] }),
-    buildRow({}),
-    buildRow({ p: [[1,4],[6,9]] }),
-    buildRow({}),
-    buildRow({ h: [6,7,8,9] }),
-    buildRow({ p: [[6,9],[11,13]] }),
-    buildRow({ start: true, goal: true, h: [11,12] }),
     buildRow({ full: true }),
   ],
 }

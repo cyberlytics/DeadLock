@@ -9,16 +9,29 @@ import { ReplayPlayer } from '../replay/ReplayPlayer'
 
 type Tool = 'bow' | 'trap' | 'bomb'
 
+// Aktive Projektile, Bomben und Fallen — jeweils als Sprite + Zustandsdaten
 interface Projectile { sprite: Graphics; vx: number; vy: number }
 interface Bomb { sprite: Graphics; timer: number; tx: number; ty: number }
 interface Trap { sprite: Graphics; tx: number; ty: number }
 
+/**
+ * Verteidiger-Phase: Der Spieler platziert Fallen und feuert Projektile,
+ * um den Ghost (Replay des Angreifers) vor dem Ziel zu stoppen.
+ *
+ * Steuerung:
+ *   1 = Pfeil (5x), 2 = Falle (3x), 3 = Bombe (2x)
+ *   Leertaste = Replay starten
+ *   Klick = Werkzeug einsetzen
+ *
+ * Phase endet wenn: Ghost getroffen (defenderWon=true) ODER Ghost erreicht Ziel / Replay fertig (false)
+ */
 export class DefenderScene {
   private app: Application
   private mapData: TileMapData
   private replay: ReplayData
   private tileMap!: TileMap
   private player!: ReplayPlayer
+  // ghostSprite ist ein einfaches blaues Rechteck — kein PlayerSprite, da kein Input nötig
   private ghostSprite!: Graphics
   private onCompleteCb: ((defenderWon: boolean) => void) | null = null
   private activeTool: Tool = 'bow'
@@ -27,6 +40,7 @@ export class DefenderScene {
   private traps: Trap[] = []
   private ammo = { arrows: ARROW_COUNT, traps: TRAP_COUNT, bombs: BOMB_COUNT }
   private ticker: ((dt: { deltaTime: number }) => void) | null = null
+  // Replay startet erst auf Leertaste, damit der Verteidiger Zeit hat Fallen zu setzen
   private replayStarted = false
 
   constructor(app: Application, mapData: TileMapData, replay: ReplayData) {
@@ -52,6 +66,7 @@ export class DefenderScene {
     window.addEventListener('keypress', this.onKeyPress)
     this.app.canvas.addEventListener('click', this.onClick)
 
+    // deltaTime ist in Pixi-Ticks (60fps-normalisiert) → /60 ergibt Sekunden
     this.ticker = ({ deltaTime }) => this.update(deltaTime / 60)
     this.app.ticker.add(this.ticker)
   }
@@ -69,11 +84,13 @@ export class DefenderScene {
   }
 
   private onClick = (e: MouseEvent) => {
+    // Mausposition relativ zum Canvas (nicht zum Viewport) berechnen
     const rect = (this.app.canvas as HTMLCanvasElement).getBoundingClientRect()
     const mx = e.clientX - rect.left
     const my = e.clientY - rect.top
 
     if (this.activeTool === 'bow' && this.ammo.arrows > 0) {
+      // Pfeil fliegt vom Ghost-Mittelpunkt in Richtung Mausklick
       const dx = mx - this.ghostSprite.x
       const dy = my - this.ghostSprite.y
       const len = Math.hypot(dx, dy)
@@ -86,6 +103,7 @@ export class DefenderScene {
     } else if (this.activeTool === 'trap' && this.ammo.traps > 0) {
       const tx = Math.floor(mx / TILE_SIZE)
       const ty = Math.floor(my / TILE_SIZE)
+      // Falle nur auf begehbarem Boden platzierbar (Kachel darunter muss solid sein)
       if (this.tileMap.isSolid(tx, ty + 1)) {
         const sprite = new Graphics().rect(0, 0, TILE_SIZE, 8).fill(0x00ff00)
         sprite.x = tx * TILE_SIZE
@@ -95,6 +113,7 @@ export class DefenderScene {
         this.ammo.traps--
       }
     } else if (this.activeTool === 'bomb' && this.ammo.bombs > 0) {
+      // Bombe erscheint an der Klick-Position und explodiert nach BOMB_FUSE Sekunden
       const sprite = new Graphics().circle(0, 0, 10).fill(0x333333)
       sprite.x = this.ghostSprite.x
       sprite.y = this.ghostSprite.y
@@ -107,12 +126,14 @@ export class DefenderScene {
   private update(dt: number) {
     if (!this.replayStarted) return
 
+    // Ghost-Position aus dem Replay lesen (interpoliert nach Timestamp)
     const frame = this.player.tick(dt)
     if (frame) {
       this.ghostSprite.x = frame.x
       this.ghostSprite.y = frame.y
     }
 
+    // Pfeile bewegen + Treffer prüfen
     for (const arrow of this.arrows) {
       arrow.sprite.x += arrow.vx * dt
       arrow.sprite.y += arrow.vy * dt
@@ -122,6 +143,7 @@ export class DefenderScene {
       }
     }
 
+    // Bomben: Zündzeit runterzählen, bei 0 Explosionsradius prüfen
     for (const bomb of this.bombs) {
       bomb.timer -= dt
       if (bomb.timer <= 0) {
@@ -136,6 +158,7 @@ export class DefenderScene {
     }
     this.bombs = this.bombs.filter(b => b.timer > 0)
 
+    // Fallen: statische Kollisionsprüfung pro Frame
     for (const trap of this.traps) {
       if (this.collidesWithGhost(trap.sprite.x, trap.sprite.y, TILE_SIZE, 8)) {
         this.finish(true)
@@ -143,6 +166,7 @@ export class DefenderScene {
       }
     }
 
+    // Ghost hat das Ziel erreicht → Angreifer gewinnt diese Runde
     const goal = this.tileMap.goalPosition
     if (
       Math.abs(this.ghostSprite.x - goal.x) < TILE_SIZE &&
@@ -151,9 +175,11 @@ export class DefenderScene {
       this.finish(false)
     }
 
+    // Replay vollständig abgespielt ohne Treffer → Angreifer gewinnt
     if (this.player.done) this.finish(false)
   }
 
+  // AABB-Kollision zwischen beliebigem Rechteck und dem Ghost-Sprite
   private collidesWithGhost(x: number, y: number, w: number, h: number): boolean {
     const gx = this.ghostSprite.x
     const gy = this.ghostSprite.y

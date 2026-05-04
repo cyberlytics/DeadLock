@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { applyMovement, createMovementState } from '@/game/physics/Movement'
-import { PLAYER_SPEED, DASH_SPEED } from '@/game/types'
+import { PLAYER_SPEED, PLAYER_W, DASH_SPEED, TILE_SIZE } from '@/game/types'
 
 const noSolid = () => false
 
@@ -35,14 +35,20 @@ describe('Movement', () => {
   })
 
   it('stops at solid tile', () => {
-    const solid = (tx: number, ty: number) => tx === 4 && ty === 0
-    const state = createMovementState(3 * 64, 0)
+    // Ground at row 5, wall at column 4 — player starts on ground just left of wall
+    const GROUND_ROW = 5
+    const WALL_COL  = 4
+    const solid = (tx: number, ty: number) => ty === GROUND_ROW || tx === WALL_COL
+
+    const startY = GROUND_ROW * TILE_SIZE - 56  // player sits on top of ground row (PLAYER_H=56)
+    const state = createMovementState(3 * TILE_SIZE, startY)
     const next = applyMovement(
       { ...state, onGround: true },
       { left: false, right: true, jump: false, dash: false },
-      1,
+      0.2,
       solid,
     )
-    expect(next.x).toBe(3 * 64)
+    // right edge snaps to left face of wall: WALL_COL*TILE_SIZE - PLAYER_W
+    expect(next.x).toBe(WALL_COL * TILE_SIZE - PLAYER_W)
   })
 })
