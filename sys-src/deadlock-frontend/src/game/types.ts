@@ -32,6 +32,23 @@ export interface ReplayData {
   duration: number    // Gesamtdauer in ms (= letzter Timestamp + Puffer)
 }
 
+// Ein einzelner aufgezeichneter Pfeilschuss des Verteidigers
+export interface ArrowShot {
+  timestamp: number   // ms seit Phase-Start als der Schuss abgefeuert wurde
+  startX: number
+  startY: number
+  vx: number          // px/s horizontal
+  vy: number          // px/s vertikal
+}
+
+// Vollständiges Replay einer Verteidiger-Phase — wird in folgende Angreifer-Phasen mitgegeben
+export interface DefenderReplayData {
+  frames: ReplayFrame[]  // Bewegung des Verteidigers
+  arrows: ArrowShot[]    // alle abgefeuerten Pfeile (Zeitpunkt + Richtung)
+  mapId: string
+  duration: number
+}
+
 // Rohdaten einer Map-JSON (liegt unter src/assets/maps/*.json)
 export interface TileMapData {
   id: string
@@ -56,6 +73,10 @@ export const DASH_SPEED = 600         // px/s während eines Dash-Frames
 export const DASH_DURATION = 0.2      // s, wie lange der Dash aktiv bleibt
 export const DASH_COOLDOWN = 1.5      // s, bevor erneut gedash werden kann
 export const PHASE_TIME_LIMIT = 30    // s, maximale Planzeit pro Phase
+
+// Pfeil-Dimensionen (Hitbox, geteilt zwischen DefenderScene und AttackerScene)
+export const ARROW_W = 20             // px Länge
+export const ARROW_H = 6              // px Höhe
 
 // Verteidiger-Munition
 export const ARROW_SPEED = 500        // px/s für abgefeuerte Pfeile
