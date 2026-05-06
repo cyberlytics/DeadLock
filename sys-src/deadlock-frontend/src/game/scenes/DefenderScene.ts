@@ -27,7 +27,7 @@ export class DefenderScene {
   private app: Application
   private mapData: TileMapData
   private replay: ReplayData
-  private onComplete: (defReplay: DefenderReplayData) => void
+  private onComplete: (defReplay: DefenderReplayData, defenderWon: boolean) => void
 
   private worldContainer = new Container()
   private tileMap!: TileMap
@@ -60,7 +60,7 @@ export class DefenderScene {
     app: Application,
     mapData: TileMapData,
     replay: ReplayData,
-    onComplete: (defReplay: DefenderReplayData) => void,
+    onComplete: (defReplay: DefenderReplayData, defenderWon: boolean) => void,
   ) {
     this.app = app
     this.mapData = mapData
@@ -201,7 +201,7 @@ export class DefenderScene {
 
     // Replay vollständig abgespielt → Angreifer hat das Ziel erreicht
     if (this.replayElapsed >= this.replay.duration) {
-      this.finish()
+      this.finish(false)
     }
   }
 
@@ -243,7 +243,7 @@ export class DefenderScene {
       if (aLeft < gRight && aRight > gLeft && aTop < gBottom && aBottom > gTop) {
         // Treffer: Ghost einfrieren, Phase beenden
         this.removeArrowGraphic(arrow)
-        this.finish()
+        this.finish(true)
         return false
       }
 
@@ -256,7 +256,7 @@ export class DefenderScene {
     arrow.graphic.destroy()
   }
 
-  private finish() {
+  private finish(defenderWon: boolean) {
     if (this.finished) return
     this.finished = true
     const defReplay: DefenderReplayData = {
@@ -265,7 +265,7 @@ export class DefenderScene {
       mapId: this.mapData.id,
       duration: this.defElapsed,
     }
-    this.onComplete(defReplay)
+    this.onComplete(defReplay, defenderWon)
   }
 
   private interpolate(ms: number): { x: number; y: number; facing: 1 | -1 } {

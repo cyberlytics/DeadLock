@@ -7,7 +7,6 @@ import { applyMovement, createMovementState } from '../physics/Movement'
 import type { MovementState } from '../physics/Movement'
 import { PlayerSprite } from '../player/PlayerSprite'
 
-const COUNTDOWN_SECONDS = 3
 
 function getAction(s: MovementState): CharacterAction {
   if (s.dashing)               return 'dash'
@@ -56,7 +55,7 @@ export class AttackerScene {
 
   private goalReached = false
   private hitByArrow = false
-  private countdown: CountdownOverlay | null = null
+
 
   // Verteidiger-Ghosts aus vorherigen Phasen
   private defenderGhosts: DefenderGhost[] = []
@@ -262,13 +261,7 @@ export class AttackerScene {
       duration: this.elapsed + 100,
     }
 
-    this.countdown = new CountdownOverlay(
-      this.app,
-      'SPIELERWECHSEL',
-      COUNTDOWN_SECONDS,
-      () => this.onComplete(this.replayData!),
-    )
-    this.countdown.mount()
+    this.onComplete(this.replayData)
   }
 
   private interpolateDefender(
@@ -315,7 +308,6 @@ export class AttackerScene {
   }
 
   destroy() {
-    this.countdown?.destroy()
     if (this.ticker) this.app.ticker.remove(this.ticker)
     window.removeEventListener('keydown', this.onKey)
     window.removeEventListener('keyup', this.onKey)

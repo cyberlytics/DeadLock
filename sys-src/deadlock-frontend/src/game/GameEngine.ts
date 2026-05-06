@@ -3,18 +3,23 @@ import type { TileMapData, ReplayData, DefenderReplayData } from './types'
 import { AttackerScene } from './scenes/AttackerScene'
 import { DefenderScene } from './scenes/DefenderScene'
 import { CountdownOverlay } from './ui/CountdownOverlay'
+import { WinScreen } from './ui/WinScreen'
 
 // Vite löst diesen Glob einmalig beim Build auf — alle Map-JSONs werden als lazy chunks gebündelt
 const mapModules = import.meta.glob<{ default: TileMapData }>('../assets/maps/*.json')
+
+export const ROUNDS_TO_WIN = 4
 
 export class GameEngine {
   private app: Application
   private canvas: HTMLCanvasElement
   private mapData: TileMapData | null = null
 
-  // Akkumulierte Verteidiger-Replays: jede Phase fügt eines hinzu
-  // In späteren Phasen laufen alle als parallele Ghosts im Angreifer-Modus
   private defenderReplays: DefenderReplayData[] = []
+  private roundsCompleted = 0
+
+  private onProgress:  ((completed: number) => void) | null = null
+  private onMainMenu:  (() => void) | null = null
 
   constructor(canvas: HTMLCanvasElement) {
     this.app = new Application()
@@ -33,52 +38,82 @@ export class GameEngine {
     this.mapData = mod.default
   }
 
-  start() {
+  start(onProgress?: (completed: number) => void, onMainMenu?: () => void) {
     if (!this.mapData) return
+    this.onProgress = onProgress ?? null
+    this.onMainMenu = onMainMenu ?? null
+    this.onProgress?.(0)
     this.startAttackerPhase()
   }
 
-  // Angreifer-Phase: Spieler läuft zur Map, Bewegung wird aufgezeichnet.
-  // Verteidiger-Ghosts aus allen vorigen Phasen laufen als Hindernisse mit.
   private startAttackerPhase() {
     const attackerScene = new AttackerScene(
       this.app,
       this.mapData!,
       this.defenderReplays,
       (attackerReplay) => {
-        // Angreifer hat das Ziel erreicht → Verteidiger-Phase
         attackerScene.destroy()
-        this.startDefenderPhase(attackerReplay)
+        this.roundsCompleted++
+        this.onProgress?.(this.roundsCompleted)
+
+        if (this.roundsCompleted >= ROUNDS_TO_WIN) {
+          // Kein Spielerwechsel-Countdown beim Sieg des Angreifers
+          this.showWinScreen('attacker')
+        } else {
+          const cd = new CountdownOverlay(this.app, 'SPIELERWECHSEL', 3, () => {
+            this.startDefenderPhase(attackerReplay)
+          })
+          cd.mount()
+        }
       },
       () => {
-        // Angreifer wurde getroffen → direkt neue Angreifer-Phase (kein Replay gespeichert)
         attackerScene.destroy()
-        const cd = new CountdownOverlay(this.app, 'NEUE PHASE', 3, () => {
-          this.startAttackerPhase()
-        })
-        cd.mount()
+        this.showWinScreen('defender')
       },
     )
     attackerScene.mount()
   }
 
-  // Verteidiger-Phase: Angreifer-Replay läuft als Ghost, Verteidiger ist steuerbar
   private startDefenderPhase(attackerReplay: ReplayData) {
     const defenderScene = new DefenderScene(
       this.app,
       this.mapData!,
       attackerReplay,
-      (defReplay) => {
-        // Verteidiger-Replay für alle folgenden Angreifer-Phasen aufheben
+      (defReplay, defenderWon) => {
         this.defenderReplays.push(defReplay)
         defenderScene.destroy()
-        const cd = new CountdownOverlay(this.app, 'NEUE PHASE', 3, () => {
+
+        if (defenderWon) {
+          // Kein Countdown beim Treffer — direkt neue Angreifer-Phase
           this.startAttackerPhase()
-        })
-        cd.mount()
+        } else {
+          const cd = new CountdownOverlay(this.app, 'NEUE PHASE', 3, () => {
+            this.startAttackerPhase()
+          })
+          cd.mount()
+        }
       },
     )
     defenderScene.mount()
+  }
+
+  private showWinScreen(winner: 'attacker' | 'defender') {
+    const screen = new WinScreen(
+      this.app,
+      winner,
+      () => {
+        this.defenderReplays = []
+        this.roundsCompleted = 0
+        this.onProgress?.(0)
+        screen.destroy()
+        this.startAttackerPhase()
+      },
+      () => {
+        screen.destroy()
+        this.onMainMenu?.()
+      },
+    )
+    screen.mount()
   }
 
   destroy() {

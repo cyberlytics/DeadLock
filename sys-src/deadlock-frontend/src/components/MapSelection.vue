@@ -46,7 +46,7 @@
         </div>
 
         <!-- Thumbnail grid -->
-        <div class="map-thumb">
+        <div class="map-thumb" :style="thumbStyle(map.id)">
           <div
             v-for="(tile, i) in getThumbTiles(map.id)"
             :key="i"
@@ -98,7 +98,13 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import type { GameMode } from '@/game/types'
+import type { GameMode, TileMapData } from '@/game/types'
+import flatlandData from '@/assets/maps/flatland.json'
+
+// Alle verfügbaren Map-JSONs — hier neue Maps eintragen
+const mapJsons: Record<string, TileMapData> = {
+  flatland: flatlandData as TileMapData,
+}
 
 const props = withDefaults(defineProps<{ mode?: GameMode }>(), { mode: 'local' })
 const emit = defineEmits<{ confirm: [mapId: string]; cancel: [] }>()
@@ -139,48 +145,46 @@ function confirm() {
   if (selected.value) emit('confirm', selected.value)
 }
 
-// ——— Thumbnail generation (15 × 10 grid) ———
-type TileType = 'solid' | 'empty' | 'start' | 'goal' | 'hazard'
+// ——— Thumbnail generation — direkt aus den Map-JSON-Daten ———
+type TileType = 'solid' | 'platform' | 'empty' | 'start' | 'goal'
 
-function buildRow(opts: {
-  full?: boolean
-  p?: Array<[number, number]>
-  h?: number[]
-  start?: boolean
-  goal?: boolean
-}): string {
-  const t = Array<string>(15).fill('.')
-  t[0] = '#'; t[14] = '#'
-  if (opts.full) { t.fill('#'); return t.join('') }
-  ;(opts.p ?? []).forEach(([a, b]) => { for (let c = a; c <= b; c++) t[c] = '#' })
-  ;(opts.h ?? []).forEach(c => { t[c] = 'H' })
-  if (opts.start) t[1] = 'S'
-  if (opts.goal)  t[13] = 'G'
-  return t.join('')
+const THUMB_W = 240
+const THUMB_H = 160
+
+// Berechnet die Kachelgröße so dass die ganze Map in 240×160 passt
+function tileSize(mapId: string): number {
+  const data = mapJsons[mapId]
+  if (!data) return 12
+  return Math.floor(Math.min(THUMB_W / data.width, THUMB_H / data.height))
 }
 
-const thumbLayouts: Record<string, string[]> = {
-  flatland: [
-    buildRow({}),
-    buildRow({}),
-    buildRow({}),
-    buildRow({}),
-    buildRow({}),
-    buildRow({}),
-    buildRow({ start: true, goal: true }),
-    buildRow({ full: true }),
-    buildRow({ full: true }),
-    buildRow({ full: true }),
-  ],
+function thumbStyle(mapId: string): Record<string, string> {
+  const data = mapJsons[mapId]
+  if (!data) return {}
+  const ts = tileSize(mapId)
+  return {
+    gridTemplateColumns: `repeat(${data.width}, ${ts}px)`,
+    gridTemplateRows:    `repeat(${data.height}, ${ts}px)`,
+    width:  `${data.width  * ts}px`,
+    height: `${data.height * ts}px`,
+  }
 }
 
 function getThumbTiles(mapId: string): { type: TileType; faceTop: boolean }[] {
-  const layout = thumbLayouts[mapId] ?? thumbLayouts['cavern']
-  return layout.flatMap((rowStr, ri) =>
-    [...rowStr].map((ch, ci) => ({
-      type: (ch === '#' ? 'solid' : ch === 'S' ? 'start' : ch === 'G' ? 'goal' : ch === 'H' ? 'hazard' : 'empty') as TileType,
-      faceTop: ch === '#' && ri > 0 && layout[ri - 1][ci] !== '#',
-    }))
+  const data = mapJsons[mapId]
+  if (!data) return []
+  return data.tiles.flatMap((row, ri) =>
+    row.map((t, ci) => {
+      const isStart = ci === data.startX && ri === data.startY
+      const isGoal  = ci === data.goalX  && ri === data.goalY
+      const type: TileType = isStart ? 'start'
+        : isGoal  ? 'goal'
+        : t === 1 ? 'solid'
+        : t === 2 ? 'platform'
+        : 'empty'
+      const faceTop = t === 1 && ri > 0 && data.tiles[ri - 1][ci] !== 1
+      return { type, faceTop }
+    })
   )
 }
 </script>
@@ -336,9 +340,7 @@ function getThumbTiles(mapId: string): { type: TileType; faceTop: boolean }[] {
 /* — THUMBNAIL — */
 .map-thumb {
   display: grid;
-  grid-template-columns: repeat(15, 16px);
-  grid-template-rows: repeat(10, 16px);
-  width: 240px; height: 160px;
+  /* Spalten/Zeilen und Größe werden per :style dynamisch gesetzt */
   margin: 20px auto 0;
   border: 2px solid rgba(240,237,230,0.1);
   position: relative; overflow: hidden;
@@ -350,18 +352,13 @@ function getThumbTiles(mapId: string): { type: TileType; faceTop: boolean }[] {
     rgba(0,0,0,0.15) 2px, rgba(0,0,0,0.15) 3px
   );
 }
-.tt { width: 16px; height: 16px; }
-.tt-empty  { background: transparent; }
-.tt-solid  { background: var(--solid); box-shadow: inset 0 0 0 1px rgba(127,119,221,0.25); }
+.tt { }  /* Größe kommt vom Grid */
+.tt-empty    { background: transparent; }
+.tt-solid    { background: var(--solid); box-shadow: inset 0 0 0 1px rgba(127,119,221,0.25); }
 .tt-solid.ft { box-shadow: inset 0 0 0 1px rgba(127,119,221,0.25), inset 0 2px 0 rgba(127,119,221,0.5); }
-.tt-start  { background: var(--teal); animation: glow-t 1.8s ease-in-out infinite alternate; }
-.tt-goal   { background: var(--red);  animation: glow-r 1.8s ease-in-out infinite alternate; }
-.tt-hazard {
-  background: var(--solid);
-  background-image: repeating-linear-gradient(45deg,
-    rgba(226,75,74,0.7) 0, rgba(226,75,74,0.7) 3px,
-    rgba(127,119,221,0.2) 3px, rgba(127,119,221,0.2) 6px);
-}
+.tt-platform { background: rgba(127,119,221,0.45); box-shadow: inset 0 2px 0 rgba(127,119,221,0.8); }
+.tt-start    { background: var(--teal); animation: glow-t 1.8s ease-in-out infinite alternate; }
+.tt-goal     { background: var(--red);  animation: glow-r 1.8s ease-in-out infinite alternate; }
 @keyframes glow-t {
   from { box-shadow: 0 0 4px 1px rgba(29,158,117,0.4); }
   to   { box-shadow: 0 0 10px 4px rgba(29,158,117,0.9); }
