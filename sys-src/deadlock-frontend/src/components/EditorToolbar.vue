@@ -160,6 +160,7 @@ const emit = defineEmits<{ select: [toolId: string] }>();
   border: 1px solid var(--fg-dim);
   color: var(--fg-dim);
   letter-spacing: 0.08em;
+  flex-shrink: 0;
 }
 
 /* — STATUS COUNTERS — */

@@ -12,7 +12,7 @@ export const TOOLBAR_TOOLS: ToolDef[] = [
   { id: 'solid',    label: 'Platform',  key: '1', tileType: EditorTileType.SOLID,    color: 'var(--violet)' },
   { id: 'start',    label: 'Start',     key: '2', tileType: EditorTileType.START,    color: 'var(--teal)'   },
   { id: 'goal',     label: 'Goal',      key: '3', tileType: EditorTileType.GOAL,     color: 'var(--red)'    },
-  { id: 'platform', label: 'Plattform', key: '4', tileType: EditorTileType.PLATFORM, color: 'var(--violet)' },
+  { id: 'platform', label: '1-Way',     key: '4', tileType: EditorTileType.PLATFORM, color: 'var(--violet)' },
   { id: 'eraser',   label: 'Erase',     key: '0', tileType: null,                    color: 'var(--dim)'    },
 ];
 
