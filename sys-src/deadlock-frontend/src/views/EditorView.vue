@@ -37,9 +37,30 @@
           </div>
         </div>
         <div class="editor-card">
-          <div class="canvas-placeholder">
-            <span class="placeholder-label">// Canvas — MAP-2 PixiJS Renderer</span>
+          <div
+            class="editor-grid"
+            :class="{ 'tool-eraser': activeTool === 'eraser' }"
+            @mousedown.prevent="onMouseDown"
+            @mouseover="onMouseOver"
+            @mouseup="isPainting = false"
+            @mouseleave="isPainting = false"
+            @contextmenu.prevent
+          >
+            <div
+              v-for="(cell, idx) in flatGrid"
+              :key="idx"
+              class="cell"
+              :class="cellClass(cell, idx)"
+              :data-idx="idx"
+            ></div>
           </div>
+          <div class="overlay overlay-grid"></div>
+          <div class="overlay overlay-scanlines"></div>
+        </div>
+        <div class="canvas-hint">
+          <span>Klick · Einzelne Kachel</span>
+          <span>Drag · Mehrere Kacheln</span>
+          <span>RMB · Radierer</span>
         </div>
       </section>
 
@@ -85,18 +106,94 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import EditorToolbar from '@/components/EditorToolbar.vue'
+import { createEmptyGrid, EditorTileType, type EditorTileTypeValue } from '@/game/editor/editor-grid'
+import { paintTile } from '@/game/editor/editor-paint'
+import { toolFromKey } from '@/game/editor/editor-toolbar'
+
+const COLS = 30
+const ROWS = 20
 
 const mapTitle = ref('UNTITLED MAP')
 const activeTool = ref('solid')
+const grid = ref(createEmptyGrid(COLS, ROWS))
+const isPainting = ref(false)
+const paintButton = ref(0)
 
-const counts = ref({ start: 0, goal: 0, solid: 0, platform: 0 })
+const flatGrid = computed(() => grid.value.flat())
+
+const counts = computed(() => {
+  let start = 0, goal = 0, solid = 0, platform = 0
+  for (const row of grid.value) {
+    for (const cell of row) {
+      if (cell === EditorTileType.START)    start++
+      if (cell === EditorTileType.GOAL)     goal++
+      if (cell === EditorTileType.SOLID)    solid++
+      if (cell === EditorTileType.PLATFORM) platform++
+    }
+  }
+  return { start, goal, solid, platform }
+})
 
 const canSave = computed(() => counts.value.start > 0 && counts.value.goal > 0)
 
 const today = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: 'short', year: 'numeric' })
+
+function idxToColRow(idx: number) {
+  return { col: idx % COLS, row: Math.floor(idx / COLS) }
+}
+
+function paint(idx: number, tool: string) {
+  const { col, row } = idxToColRow(idx)
+  grid.value = paintTile(grid.value, col, row, tool)
+}
+
+function onMouseDown(e: MouseEvent) {
+  const target = e.target as HTMLElement
+  const idx = Number(target.dataset.idx)
+  if (isNaN(idx)) return
+  isPainting.value = true
+  paintButton.value = e.button
+  paint(idx, e.button === 2 ? 'eraser' : activeTool.value)
+}
+
+function onMouseOver(e: MouseEvent) {
+  if (!isPainting.value) return
+  const target = e.target as HTMLElement
+  const idx = Number(target.dataset.idx)
+  if (isNaN(idx)) return
+  paint(idx, paintButton.value === 2 ? 'eraser' : activeTool.value)
+}
+
+function cellClass(cell: EditorTileTypeValue, idx: number): string {
+  const row = Math.floor(idx / COLS)
+  const col = idx % COLS
+  if (cell === EditorTileType.SOLID) {
+    const above = row > 0 ? grid.value[row - 1][col] : EditorTileType.SOLID
+    return above !== EditorTileType.SOLID ? 'solid face-top' : 'solid'
+  }
+  if (cell === EditorTileType.START)    return 'start'
+  if (cell === EditorTileType.GOAL)     return 'goal'
+  if (cell === EditorTileType.PLATFORM) return 'platform'
+  return 'empty'
+}
+
+function onKeydown(e: KeyboardEvent) {
+  if ((e.target as HTMLElement).tagName === 'INPUT') return
+  const tool = toolFromKey(e.key)
+  if (tool) activeTool.value = tool
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); /* MAP-6/7 */ }
+}
+
+onMounted(() => {
+  document.addEventListener('keydown', onKeydown)
+  document.addEventListener('mouseup', () => { isPainting.value = false })
+})
+onUnmounted(() => {
+  document.removeEventListener('keydown', onKeydown)
+})
 </script>
 
 <style scoped>
@@ -190,15 +287,87 @@ const today = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: 's
   border: 3px solid var(--fg);
   box-shadow: 6px 6px 0 var(--violet);
   background: var(--bg);
-  width: 840px; height: 560px;
+  position: relative;
+  line-height: 0;
+}
+
+.editor-grid {
+  display: grid;
+  grid-template-columns: repeat(30, 28px);
+  grid-template-rows: repeat(20, 28px);
+  width: calc(30 * 28px);
+  height: calc(20 * 28px);
+  cursor: cell;
+  user-select: none;
+  position: relative;
+  z-index: 1;
+}
+.editor-grid.tool-eraser { cursor: not-allowed; }
+
+.overlay {
+  position: absolute; inset: 0; pointer-events: none; z-index: 3;
+}
+.overlay-grid {
+  background-image:
+    linear-gradient(rgba(240,237,230,0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(240,237,230,0.07) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+.overlay-scanlines {
+  background: repeating-linear-gradient(
+    to bottom, transparent 0, transparent 3px,
+    rgba(0,0,0,0.1) 3px, rgba(0,0,0,0.1) 4px
+  );
+}
+
+/* — CELLS — */
+.cell { width: 28px; height: 28px; position: relative; }
+.cell:hover { box-shadow: inset 0 0 0 1px var(--violet); z-index: 4; }
+.cell.empty    { background: transparent; }
+.cell.solid    { background: #1e1e1c; box-shadow: inset 0 0 0 1px rgba(127,119,221,0.3); }
+.cell.solid.face-top { box-shadow: inset 0 0 0 1px rgba(127,119,221,0.3), inset 0 2px 0 rgba(127,119,221,0.55); }
+.cell.platform {
+  background: #4a3b1a;
+  box-shadow: inset 0 2px 0 #ffaa44;
+}
+.cell.start {
+  background: var(--teal);
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,0.25), 0 0 10px 2px rgba(29,158,117,0.6);
+  animation: glow-t 1.8s ease-in-out infinite alternate;
+  z-index: 2;
+}
+.cell.start::before {
+  content: 'S'; position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
+  font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700;
+  color: rgba(0,0,0,0.65);
 }
-.canvas-placeholder {
-  text-align: center;
+.cell.goal {
+  background: var(--red);
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,0.25), 0 0 10px 2px rgba(226,75,74,0.6);
+  animation: glow-r 1.8s ease-in-out infinite alternate;
+  z-index: 2;
 }
-.placeholder-label {
-  font-family: 'Space Mono', monospace; font-size: 13px;
-  color: var(--fg-dim); letter-spacing: 0.15em; text-transform: uppercase;
+.cell.goal::before {
+  content: 'G'; position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700;
+  color: rgba(0,0,0,0.65);
+}
+@keyframes glow-t {
+  from { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.15), 0 0 6px 1px rgba(29,158,117,0.4); }
+  to   { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35), 0 0 14px 4px rgba(29,158,117,0.8); }
+}
+@keyframes glow-r {
+  from { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.15), 0 0 6px 1px rgba(226,75,74,0.4); }
+  to   { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35), 0 0 14px 4px rgba(226,75,74,0.8); }
+}
+
+.canvas-hint {
+  margin-top: 10px;
+  font-family: 'Space Mono', monospace; font-size: 9px;
+  color: var(--fg-dim); letter-spacing: 0.14em; text-transform: uppercase;
+  display: flex; gap: 20px;
 }
 
 /* — PROPERTIES — */
