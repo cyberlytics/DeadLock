@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { serializeMap, deserializeMap } from '@/game/editor/editor-serial';
+import { serializeMap, deserializeMap, editorGridToTileMapData } from '@/game/editor/editor-serial';
 import { createEmptyGrid, EditorTileType } from '@/game/editor/editor-grid';
 import { paintTile } from '@/game/editor/editor-paint';
 
@@ -114,5 +114,78 @@ describe('deserializeMap', () => {
     expect(() => deserializeMap(null)).toThrow();
     expect(() => deserializeMap('string')).toThrow();
     expect(() => deserializeMap(42)).toThrow();
+  });
+
+  it('throws when cols or rows are not numbers', () => {
+    expect(() => deserializeMap({ version: 1, title: 'T', cols: '5', rows: 5, tiles: [0, 0, 0, 0, 0] })).toThrow();
+  });
+
+  it('throws when tiles is not an array', () => {
+    expect(() => deserializeMap({ version: 1, title: 'T', cols: 1, rows: 1, tiles: 'abc' })).toThrow();
+  });
+});
+
+describe('editorGridToTileMapData', () => {
+  it('sets width and height from grid dimensions', () => {
+    const grid = createEmptyGrid(10, 6);
+    const result = editorGridToTileMapData(grid, 'T');
+    expect(result.width).toBe(10);
+    expect(result.height).toBe(6);
+  });
+
+  it('sets the map name to the given title', () => {
+    const grid = createEmptyGrid(5, 5);
+    const result = editorGridToTileMapData(grid, 'My Map');
+    expect(result.name).toBe('My Map');
+  });
+
+  it('uses __playtest__ as id', () => {
+    const grid = createEmptyGrid(5, 5);
+    expect(editorGridToTileMapData(grid, 'T').id).toBe('__playtest__');
+  });
+
+  it('maps SOLID tiles (1) directly to game SOLID (1)', () => {
+    const grid = paintTile(createEmptyGrid(5, 5), 2, 1, 'solid');
+    expect(editorGridToTileMapData(grid, 'T').tiles[1][2]).toBe(1);
+  });
+
+  it('maps PLATFORM tiles (2) directly to game PLATFORM (2)', () => {
+    const grid = paintTile(createEmptyGrid(5, 5), 1, 1, 'platform');
+    expect(editorGridToTileMapData(grid, 'T').tiles[1][1]).toBe(2);
+  });
+
+  it('maps EMPTY tiles to 0 (AIR)', () => {
+    const grid = createEmptyGrid(5, 5);
+    expect(editorGridToTileMapData(grid, 'T').tiles[0][0]).toBe(0);
+  });
+
+  it('extracts startX and startY from the START tile position', () => {
+    const grid = paintTile(createEmptyGrid(5, 5), 2, 3, 'start');
+    const result = editorGridToTileMapData(grid, 'T');
+    expect(result.startX).toBe(2);
+    expect(result.startY).toBe(3);
+  });
+
+  it('replaces the START tile cell with 0 (AIR) in the output tiles', () => {
+    const grid = paintTile(createEmptyGrid(5, 5), 2, 3, 'start');
+    expect(editorGridToTileMapData(grid, 'T').tiles[3][2]).toBe(0);
+  });
+
+  it('extracts goalX and goalY from the GOAL tile position', () => {
+    const grid = paintTile(createEmptyGrid(5, 5), 4, 4, 'goal');
+    const result = editorGridToTileMapData(grid, 'T');
+    expect(result.goalX).toBe(4);
+    expect(result.goalY).toBe(4);
+  });
+
+  it('replaces the GOAL tile cell with 0 (AIR) in the output tiles', () => {
+    const grid = paintTile(createEmptyGrid(5, 5), 4, 4, 'goal');
+    expect(editorGridToTileMapData(grid, 'T').tiles[4][4]).toBe(0);
+  });
+
+  it('does not mutate the original grid', () => {
+    const grid = paintTile(createEmptyGrid(5, 5), 2, 3, 'start');
+    editorGridToTileMapData(grid, 'T');
+    expect(grid[3][2]).toBe(EditorTileType.START);
   });
 });
