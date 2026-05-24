@@ -93,6 +93,14 @@
       </aside>
     </main>
 
+    <div v-if="showErrors" class="error-banner">
+      <span class="error-banner-title">// Speichern nicht möglich</span>
+      <ul class="error-list">
+        <li v-for="msg in validationErrors" :key="msg">{{ msg }}</li>
+      </ul>
+      <button class="error-close" @click="showErrors = false">✕</button>
+    </div>
+
     <footer class="action-bar">
       <div class="action-status" :class="canSave ? 'ready' : 'draft'">
         <div class="dot"></div>
@@ -100,7 +108,7 @@
       </div>
       <div class="action-buttons">
         <RouterLink to="/" class="btn btn-ghost">Zurück</RouterLink>
-        <button class="btn btn-save" :disabled="!canSave">Speichern →</button>
+        <button class="btn btn-save" @click="trySave">Speichern →</button>
       </div>
     </footer>
   </div>
@@ -113,6 +121,7 @@ import EditorToolbar from '@/components/EditorToolbar.vue'
 import { createEmptyGrid, EditorTileType, type EditorTileTypeValue } from '@/game/editor/editor-grid'
 import { paintTile } from '@/game/editor/editor-paint'
 import { toolFromKey } from '@/game/editor/editor-toolbar'
+import { validateMap } from '@/game/editor/editor-validation'
 
 const COLS = 30
 const ROWS = 20
@@ -153,7 +162,21 @@ const counts = computed(() => {
   return { start, goal, solid, platform }
 })
 
+const validationErrors = ref<string[]>([])
+const showErrors = ref(false)
+
 const canSave = computed(() => counts.value.start > 0 && counts.value.goal > 0)
+
+function trySave() {
+  const result = validateMap(grid.value, mapTitle.value)
+  if (!result.valid) {
+    validationErrors.value = result.errors.map(e => e.message)
+    showErrors.value = true
+    return
+  }
+  showErrors.value = false
+  // MAP-7: Probelauf folgt hier
+}
 
 const today = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: 'short', year: 'numeric' })
 
@@ -285,7 +308,7 @@ onUnmounted(() => {
 }
 .canvas-header {
   display: flex; align-items: center; justify-content: space-between;
-  width: 100%; max-width: 860px; margin-bottom: 12px; gap: 16px;
+  margin-bottom: 12px; gap: 16px; flex-shrink: 0;
 }
 .canvas-title-input {
   background: transparent; border: none;
@@ -317,7 +340,9 @@ onUnmounted(() => {
   position: relative;
   z-index: 1;
 }
-.editor-grid.tool-eraser { cursor: not-allowed; }
+.editor-grid.tool-eraser {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Crect x='2' y='5' width='16' height='10' rx='1' fill='%23f0ede6' stroke='%23666' stroke-width='1.5'/%3E%3C/svg%3E") 10 15, cell;
+}
 
 .overlay {
   position: absolute; inset: 0; pointer-events: none; z-index: 3;
@@ -417,6 +442,34 @@ onUnmounted(() => {
 .validation-item.ok   { border-color: var(--teal); color: var(--teal); }
 .validation-item.fail { border-color: var(--red);  color: var(--red); }
 .val-icon { font-family: 'Space Mono', monospace; font-size: 12px; }
+
+/* — ERROR BANNER — */
+.error-banner {
+  position: relative; z-index: 20;
+  display: flex; align-items: center; gap: 16px;
+  padding: 12px 32px;
+  background: rgba(226, 75, 74, 0.12);
+  border-top: 2px solid var(--red);
+  flex-shrink: 0;
+}
+.error-banner-title {
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  letter-spacing: 0.2em; text-transform: uppercase; color: var(--red);
+  flex-shrink: 0;
+}
+.error-list {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; gap: 20px; flex-wrap: wrap;
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  letter-spacing: 0.1em; color: var(--fg);
+}
+.error-list li::before { content: '✕ '; color: var(--red); }
+.error-close {
+  margin-left: auto; background: none; border: none;
+  color: var(--fg-dim); font-size: 14px; cursor: pointer; padding: 4px 8px;
+  transition: color 0.15s;
+}
+.error-close:hover { color: var(--fg); }
 
 /* — ACTION BAR — */
 .action-bar {
