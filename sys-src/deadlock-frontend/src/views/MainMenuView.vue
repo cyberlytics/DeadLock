@@ -82,6 +82,10 @@
             Map Editor
             <span class="modal-action-label">Eigene Maps erstellen und speichern</span>
           </button>
+          <button class="modal-action modal-action-red" @click="openMapGallery">
+            Karten-Galerie
+            <span class="modal-action-label">Gespeicherte Spieler-Maps durchsuchen</span>
+          </button>
         </div>
       </div>
     </div>
@@ -255,7 +259,8 @@ function triggerFlash(then: () => void) {
   })
 }
 
-function openMapEditor() { triggerFlash(() => router.push('/editor')) }
+function openMapEditor()   { triggerFlash(() => router.push('/editor')) }
+function openMapGallery()  { triggerFlash(() => router.push('/maps')) }
 
 function quickMatch()  { triggerFlash(() => router.push('/game?mode=local&map=cavern')) }
 function stageSelect() { triggerFlash(() => router.push('/game?mode=local')) }
