@@ -1,42 +1,33 @@
 import { Application } from 'pixi.js'
-import type { GameMode, ReplayData, TileMapData } from './types'
+import type { TileMapData, ReplayData, DefenderReplayData } from './types'
 import { AttackerScene } from './scenes/AttackerScene'
 import { DefenderScene } from './scenes/DefenderScene'
+import { CountdownOverlay } from './ui/CountdownOverlay'
+import { WinScreen } from './ui/WinScreen'
 
-type GameEvent = 'phase-change' | 'round-change' | 'score-update' | 'match-end'
-
-// Resolved once at module load — Vite bundles only files that match this literal pattern
+// Vite löst diesen Glob einmalig beim Build auf — alle Map-JSONs werden als lazy chunks gebündelt
 const mapModules = import.meta.glob<{ default: TileMapData }>('../assets/maps/*.json')
+
+export const ROUNDS_TO_WIN = 4
 
 export class GameEngine {
   private app: Application
   private canvas: HTMLCanvasElement
-  private readonly mode: GameMode  // used by online phase routing (future)
-  private listeners = new Map<GameEvent, Array<(data: unknown) => void>>()
-  private currentRound = 1
-  private totalRounds = 5
-  private score = { player1: 0, player2: 0 }
-  private currentReplay: ReplayData | null = null
   private mapData: TileMapData | null = null
 
-  constructor(canvas: HTMLCanvasElement, mode: GameMode) {
+  private defenderReplays: DefenderReplayData[] = []
+  private roundsCompleted = 0
+
+  private onProgress:  ((completed: number) => void) | null = null
+  private onMainMenu:  (() => void) | null = null
+
+  constructor(canvas: HTMLCanvasElement) {
     this.app = new Application()
     this.canvas = canvas
-    this.mode = mode
   }
 
   async init() {
     await this.app.init({ canvas: this.canvas, resizeTo: window, background: 0x1A1A18 })
-  }
-
-  on(event: GameEvent, cb: (data: unknown) => void) {
-    const list = this.listeners.get(event) ?? []
-    list.push(cb)
-    this.listeners.set(event, list)
-  }
-
-  private emit(event: GameEvent, data: unknown) {
-    this.listeners.get(event)?.forEach(cb => cb(data))
   }
 
   async loadMap(mapId: string) {
@@ -47,45 +38,82 @@ export class GameEngine {
     this.mapData = mod.default
   }
 
-  start() {
+  start(onProgress?: (completed: number) => void, onMainMenu?: () => void) {
+    if (!this.mapData) return
+    this.onProgress = onProgress ?? null
+    this.onMainMenu = onMainMenu ?? null
+    this.onProgress?.(0)
     this.startAttackerPhase()
   }
 
   private startAttackerPhase() {
-    if (!this.mapData) return
-    this.emit('phase-change', 'attacker')
-    const scene = new AttackerScene(this.app, this.mapData)
-    scene.onComplete((replay) => {
-      this.currentReplay = replay
-      this.startDefenderPhase()
-    })
-    scene.mount()
+    const attackerScene = new AttackerScene(
+      this.app,
+      this.mapData!,
+      this.defenderReplays,
+      (attackerReplay) => {
+        attackerScene.destroy()
+        this.roundsCompleted++
+        this.onProgress?.(this.roundsCompleted)
+
+        if (this.roundsCompleted >= ROUNDS_TO_WIN) {
+          // Kein Spielerwechsel-Countdown beim Sieg des Angreifers
+          this.showWinScreen('attacker')
+        } else {
+          const cd = new CountdownOverlay(this.app, 'SPIELERWECHSEL', 3, () => {
+            this.startDefenderPhase(attackerReplay)
+          })
+          cd.mount()
+        }
+      },
+      () => {
+        attackerScene.destroy()
+        this.showWinScreen('defender')
+      },
+    )
+    attackerScene.mount()
   }
 
-  private startDefenderPhase() {
-    if (!this.mapData || !this.currentReplay) return
-    this.emit('phase-change', 'defender')
-    const scene = new DefenderScene(this.app, this.mapData, this.currentReplay)
-    scene.onComplete((defenderWon) => {
-      if (defenderWon) {
-        this.score.player2++
-      } else {
-        this.score.player1++
-      }
-      this.emit('score-update', { ...this.score })
-      this.advanceRound()
-    })
-    scene.mount()
+  private startDefenderPhase(attackerReplay: ReplayData) {
+    const defenderScene = new DefenderScene(
+      this.app,
+      this.mapData!,
+      attackerReplay,
+      (defReplay, defenderWon) => {
+        this.defenderReplays.push(defReplay)
+        defenderScene.destroy()
+
+        if (defenderWon) {
+          // Kein Countdown beim Treffer — direkt neue Angreifer-Phase
+          this.startAttackerPhase()
+        } else {
+          const cd = new CountdownOverlay(this.app, 'NEUE PHASE', 3, () => {
+            this.startAttackerPhase()
+          })
+          cd.mount()
+        }
+      },
+    )
+    defenderScene.mount()
   }
 
-  private advanceRound() {
-    if (this.currentRound >= this.totalRounds) {
-      this.emit('match-end', this.score)
-      return
-    }
-    this.currentRound++
-    this.emit('round-change', this.currentRound)
-    this.startAttackerPhase()
+  private showWinScreen(winner: 'attacker' | 'defender') {
+    const screen = new WinScreen(
+      this.app,
+      winner,
+      () => {
+        this.defenderReplays = []
+        this.roundsCompleted = 0
+        this.onProgress?.(0)
+        screen.destroy()
+        this.startAttackerPhase()
+      },
+      () => {
+        screen.destroy()
+        this.onMainMenu?.()
+      },
+    )
+    screen.mount()
   }
 
   destroy() {
