@@ -12,8 +12,8 @@ spike traps. A match consists of multiple rounds with role swaps.
 Course: WAE 2026SS — Team Blau  
 Team: Bastian Götz, Julian Schmidt, Lucas Roetzer  
 
-See `DeadLock_Konzeptpapier.pdf` for the full functional and non-functional specification
-(personas, user stories US1–US18, MoSCoW priorities, glossary).
+See `sys-doc/konzeptpapier/DeadLock_Konzeptpapier.pdf` for the full functional and
+non-functional specification (personas, user stories US1–US18, MoSCoW priorities, glossary).
 
 ---
 
@@ -23,6 +23,8 @@ See `DeadLock_Konzeptpapier.pdf` for the full functional and non-functional spec
 sys-src/
 ├── deadlock-frontend/    # Vue.js SPA + PixiJS game engine
 └── deadlock-backend/     # Node.js + Express + Socket.IO
+sys-doc/
+└── konzeptpapier/        # DeadLock_Konzeptpapier.pdf (authoritative spec)
 docker-compose.yml        # Local development orchestration
 ```
 
@@ -97,10 +99,17 @@ Allowed types:
 | `ci` | CI/CD configuration |
 | `perf` | Performance improvement |
 
+> **TDD note on commit types:** Under TDD the failing test and the implementation that
+> makes it pass belong to the same logical change. Commit the test first (`test(<scope>):
+> add failing spec for ...`) and the implementation second (`feat(<scope>): ...`), so the
+> red→green transition is visible in history. Do not bundle untested production code into a
+> `feat` commit.
+
 Common scopes: `frontend`, `backend`, `engine`, `lobby`, `auth`, `replay`, `map`, `ci`
 
 Examples:
 ```
+test(engine): add failing spec for dash cooldown
 feat(engine): add dash with 1.5s cooldown
 fix(lobby): prevent third player from joining full lobby
 refactor(replay): extract recording loop into RecordingService
@@ -130,6 +139,10 @@ Reserved branches: `main` (protected, deployable), `develop` (integration branch
 - At least 1 reviewer approval required before merge.
 - PR must pass CI (lint, type-check, tests, build) before merge.
 - PR title follows Conventional Commits format (same as commit subject).
+- The PR must demonstrate that it was built test-first: tests covering the new behaviour
+  are present, and reviewers should be able to see the red→green progression in the commit
+  history (a `test` commit preceding the matching `feat`/`fix` commit). PRs that add
+  production logic without accompanying tests are not mergeable.
 - Merge strategy: 3-way merge with `--no-ff` — always create a merge commit.
 - Squash and fast-forward are forbidden because they rewrite history and lose the
   branch topology. In GitLab: set the project merge method to "Merge commit" and
@@ -168,15 +181,58 @@ Do not invent synonyms.
 
 ---
 
-## Testing
+## Testing — Test-Driven Development (mandatory)
 
-Testing is part of the Definition of Done for every user story — not a separate story.
+**Test-Driven Development is mandatory for every implementation in this repository.**
+No production code is written before a failing test that requires it exists. This applies
+to all subprojects (frontend, backend, engine) and to every user story, bug fix, and
+refactor that changes behaviour.
 
-- Branch coverage ≥ 50 % per implemented user story.
-- Unit tests colocate with the code: `foo.ts` → `foo.spec.ts`.
-- E2E tests live in `tests/e2e/` at the repo root (Playwright).
-- Fixtures under `tests/fixtures/` (replays, maps, payloads — see Konzeptpapier US6, US8, US15).
-- Run before pushing: `npm test` in each subproject.
+### The Red-Green-Refactor cycle
+
+Every change follows this loop, in this order:
+
+1. **Red** — Write a test that expresses the desired behaviour. Run it and watch it fail
+   for the right reason (the behaviour is missing — not a typo or import error). A test
+   that has never been seen failing does not count.
+2. **Green** — Write the minimum production code needed to make the test pass. Nothing more:
+   do not implement behaviour that no test demands yet.
+3. **Refactor** — With the test green, clean up production and test code (naming,
+   duplication, structure) while keeping all tests green. Refactoring never changes
+   behaviour and therefore never needs a new test.
+
+Repeat in small increments. Each cycle should be minutes, not hours.
+
+### Rules
+
+- **Test first, always.** Production code may only be added or changed in response to a
+  failing test. If you find yourself writing logic with no failing test pointing at it, stop
+  and write the test first.
+- **Derive tests from the Konzeptpapier.** Acceptance criteria in
+  `sys-doc/konzeptpapier/DeadLock_Konzeptpapier.pdf` (movement speeds, cooldowns, ammo
+  counts, HTTP codes, phase transitions, etc.) are the source of truth. Each user story's
+  acceptance criteria translate directly into test cases before any implementation begins.
+- **Branch coverage ≥ 50 % per implemented user story.** This is a floor, not a target;
+  TDD should naturally produce higher coverage. Coverage is enforced in CI and is part of
+  the Definition of Done — not a separate story.
+- **Tests colocate with the code:** `foo.ts` → `foo.spec.ts`.
+- **E2E tests** live in `tests/e2e/` at the repo root (Playwright). For user-story-level
+  acceptance, write the E2E/acceptance test first (outer loop), then drive the
+  implementation with unit tests (inner loop) — outside-in TDD.
+- **Fixtures** under `tests/fixtures/` (replays, maps, payloads — see Konzeptpapier US6,
+  US8, US15).
+- **Run before pushing:** `npm test` in each affected subproject. The full suite must be
+  green locally before you push.
+- **Bug fixes are TDD too:** reproduce the bug with a failing test first, then fix it. The
+  regression test stays in the suite.
+
+### Definition of Done (per user story)
+
+- [ ] Acceptance criteria from the Konzeptpapier captured as tests *before* implementation.
+- [ ] All new behaviour driven by tests (red→green visible in commit history).
+- [ ] Branch coverage ≥ 50 % for the touched code.
+- [ ] Full test suite green locally and in CI.
+- [ ] Code refactored, lint and type-check clean.
 
 ---
 
@@ -187,19 +243,29 @@ Testing is part of the Definition of Done for every user story — not a separat
 git switch main && git pull
 git switch -c feature/<n>-<short-description>
 
-# 2. Work, commit in Conventional Commits style
+# 2. RED: write a failing test derived from the Konzeptpapier acceptance criteria
+#    (write foo.spec.ts before foo.ts)
+npm test            # confirm it fails for the right reason
+git add -p
+git commit -m "test(<scope>): add failing spec for <behaviour>"
+
+# 3. GREEN: write the minimum code to make the test pass
+npm test            # confirm it passes
 git add -p
 git commit -m "feat(<scope>): <subject>"
 
-# 3. If main moved while you were working, merge it in (do NOT rebase)
+# 4. REFACTOR: clean up with the suite green; repeat the cycle in small steps
+
+# 5. If main moved while you were working, merge it in (do NOT rebase)
 git fetch origin
 git merge origin/main
 
-# 4. Push and open PR
+# 6. Push and open PR (full suite must be green locally first)
+npm test
 git push -u origin HEAD
 # → open PR on GitLab, link the issue, request review
 
-# 5. After approval: merge via GitLab UI using "Merge commit" (--no-ff)
+# 7. After approval: merge via GitLab UI using "Merge commit" (--no-ff)
 #    Never use Squash or Fast-forward.
 ```
 
@@ -221,9 +287,17 @@ cd sys-src/deadlock-backend  && npm run dev
 ## Notes for AI Assistants
 
 - Read this file fully before making changes; respect the conventions above.
+- **Work test-first, without exception.** Before writing or modifying any production code,
+  write a failing test that specifies the intended behaviour and confirm it fails for the
+  right reason. Only then write the minimum code to make it pass, then refactor. If a task
+  cannot be expressed as a failing test first, ask before proceeding.
+- Reference the Konzeptpapier (`sys-doc/konzeptpapier/DeadLock_Konzeptpapier.pdf`) when
+  implementing user stories — acceptance criteria there are authoritative (movement speeds,
+  cooldowns, ammo counts, HTTP codes, etc.) and are the basis for your test cases.
 - Match existing patterns in the touched subproject — do not introduce new libraries or paradigms without discussion.
-- Keep diffs focused. One concern per commit, one feature per PR.
-- Reference the Konzeptpapier when implementing user stories — acceptance criteria there are authoritative (movement speeds, cooldowns, ammo counts, HTTP codes, etc.).
+- Keep diffs focused. One concern per commit, one feature per PR. Commit the failing test
+  and its implementation as separate, sequential commits so the red→green transition is
+  visible.
 - Ask before refactoring code that is not directly related to the current task.
 - Never rewrite history on shared branches. No `git rebase` onto `main` or any
   pushed branch, no `git push --force` on shared branches, no squashing of pushed
