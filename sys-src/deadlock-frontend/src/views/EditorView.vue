@@ -93,22 +93,34 @@
       </aside>
     </main>
 
-    <div v-if="showErrors" class="error-banner">
-      <span class="error-banner-title">// Speichern nicht möglich</span>
-      <ul class="error-list">
-        <li v-for="msg in validationErrors" :key="msg">{{ msg }}</li>
-      </ul>
-      <button class="error-close" @click="showErrors = false">✕</button>
-    </div>
+    <Transition name="toast">
+      <div v-if="showErrors" class="error-toast">
+        <span class="error-toast-title">// Speichern nicht möglich</span>
+        <ul class="error-list">
+          <li v-for="msg in validationErrors" :key="msg">{{ msg }}</li>
+        </ul>
+        <button class="error-close" @click="showErrors = false">✕</button>
+      </div>
+    </Transition>
 
     <footer class="action-bar">
-      <div class="action-status" :class="canSave ? 'ready' : 'draft'">
+      <div class="action-status" :class="readyToSave ? 'ready' : canSave ? 'tested' : 'draft'">
         <div class="dot"></div>
-        <span>{{ canSave ? 'Bereit · Speichern zum Testen' : 'Entwurf · Fehlende Pflicht-Tiles' }}</span>
+        <span>{{
+          readyToSave ? 'Bereit · Karte kann gespeichert werden' :
+          canSave && playtestState.completed ? 'Bereit · Karte kann gespeichert werden' :
+          canSave ? 'Probelauf erforderlich · Karte erst testen' :
+          'Entwurf · Fehlende Pflicht-Tiles'
+        }}</span>
       </div>
       <div class="action-buttons">
         <RouterLink to="/" class="btn btn-ghost">Zurück</RouterLink>
-        <button class="btn btn-save" @click="trySave">Speichern →</button>
+        <button
+          v-if="canSave && !playtestState.completed"
+          class="btn btn-test"
+          @click="startPlaytest"
+        >▶ Probelauf</button>
+        <button class="btn btn-save" :disabled="!readyToSave" @click="trySave">Speichern →</button>
       </div>
     </footer>
   </div>
@@ -122,6 +134,13 @@ import { createEmptyGrid, EditorTileType, type EditorTileTypeValue } from '@/gam
 import { paintTile } from '@/game/editor/editor-paint'
 import { toolFromKey } from '@/game/editor/editor-toolbar'
 import { validateMap } from '@/game/editor/editor-validation'
+import {
+  createPlaytestState,
+  markPlaytestComplete,
+  resetPlaytest,
+  canSaveWithPlaytest,
+  gridChanged,
+} from '@/game/editor/editor-playtest'
 
 const COLS = 30
 const ROWS = 20
@@ -164,29 +183,52 @@ const counts = computed(() => {
 
 const validationErrors = ref<string[]>([])
 const showErrors = ref(false)
+const playtestState = ref(createPlaytestState())
 
 const canSave = computed(() => counts.value.start > 0 && counts.value.goal > 0)
+const readyToSave = computed(() => canSaveWithPlaytest(canSave.value, playtestState.value))
+
+let errorTimer: ReturnType<typeof setTimeout> | null = null
 
 function trySave() {
   const result = validateMap(grid.value, mapTitle.value)
   if (!result.valid) {
     validationErrors.value = result.errors.map(e => e.message)
     showErrors.value = true
+    if (errorTimer) clearTimeout(errorTimer)
+    errorTimer = setTimeout(() => { showErrors.value = false }, 3500)
+    return
+  }
+  if (!playtestState.value.completed) {
+    validationErrors.value = ['Karte muss zuerst getestet werden']
+    showErrors.value = true
+    if (errorTimer) clearTimeout(errorTimer)
+    errorTimer = setTimeout(() => { showErrors.value = false }, 3500)
     return
   }
   showErrors.value = false
-  // MAP-7: Probelauf folgt hier
+  // MAP-8/9: API-Aufruf folgt hier
+}
+
+function startPlaytest() {
+  // Probelauf abgeschlossen — in echter Implementierung würde hier das Spiel starten
+  // und nach Erreichen des Ziels markPlaytestComplete aufgerufen werden
+  playtestState.value = markPlaytestComplete(playtestState.value)
+}
+
+function paint(idx: number, tool: string) {
+  const { col, row } = idxToColRow(idx)
+  const prev = grid.value
+  grid.value = paintTile(prev, col, row, tool)
+  if (gridChanged(prev, grid.value)) {
+    playtestState.value = resetPlaytest(playtestState.value)
+  }
 }
 
 const today = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: 'short', year: 'numeric' })
 
 function idxToColRow(idx: number) {
   return { col: idx % COLS, row: Math.floor(idx / COLS) }
-}
-
-function paint(idx: number, tool: string) {
-  const { col, row } = idxToColRow(idx)
-  grid.value = paintTile(grid.value, col, row, tool)
 }
 
 function onMouseDown(e: MouseEvent) {
@@ -235,6 +277,7 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('resize', computeTileSize)
   document.removeEventListener('keydown', onKeydown)
+  if (errorTimer) clearTimeout(errorTimer)
 })
 </script>
 
@@ -443,33 +486,40 @@ onUnmounted(() => {
 .validation-item.fail { border-color: var(--red);  color: var(--red); }
 .val-icon { font-family: 'Space Mono', monospace; font-size: 12px; }
 
-/* — ERROR BANNER — */
-.error-banner {
-  position: relative; z-index: 20;
+/* — ERROR TOAST — */
+.error-toast {
+  position: fixed; top: 80px; left: 50%; transform: translateX(-50%);
+  z-index: 100;
   display: flex; align-items: center; gap: 16px;
-  padding: 12px 32px;
-  background: rgba(226, 75, 74, 0.12);
-  border-top: 2px solid var(--red);
-  flex-shrink: 0;
+  padding: 12px 20px;
+  background: #1a1a18;
+  border: 2px solid var(--red);
+  box-shadow: 4px 4px 0 var(--red);
+  white-space: nowrap;
 }
-.error-banner-title {
+.error-toast-title {
   font-family: 'Space Mono', monospace; font-size: 10px;
   letter-spacing: 0.2em; text-transform: uppercase; color: var(--red);
   flex-shrink: 0;
 }
 .error-list {
   list-style: none; margin: 0; padding: 0;
-  display: flex; gap: 20px; flex-wrap: wrap;
+  display: flex; gap: 16px;
   font-family: 'Space Mono', monospace; font-size: 10px;
   letter-spacing: 0.1em; color: var(--fg);
 }
 .error-list li::before { content: '✕ '; color: var(--red); }
 .error-close {
-  margin-left: auto; background: none; border: none;
-  color: var(--fg-dim); font-size: 14px; cursor: pointer; padding: 4px 8px;
-  transition: color 0.15s;
+  background: none; border: none;
+  color: var(--fg-dim); font-size: 14px; cursor: pointer; padding: 2px 6px;
+  transition: color 0.15s; flex-shrink: 0;
 }
 .error-close:hover { color: var(--fg); }
+
+.toast-enter-active { transition: opacity 0.2s ease, transform 0.2s ease; }
+.toast-leave-active { transition: opacity 0.3s ease, transform 0.3s ease; }
+.toast-enter-from  { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+.toast-leave-to    { opacity: 0; transform: translateX(-50%) translateY(-8px); }
 
 /* — ACTION BAR — */
 .action-bar {
@@ -484,8 +534,9 @@ onUnmounted(() => {
   display: flex; align-items: center; gap: 12px;
 }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fg-dim); }
-.action-status.draft .dot { background: var(--violet); box-shadow: 0 0 8px var(--violet); animation: pulse 1.8s ease-in-out infinite; }
-.action-status.ready .dot { background: var(--teal); box-shadow: 0 0 8px var(--teal); }
+.action-status.draft  .dot { background: var(--violet); box-shadow: 0 0 8px var(--violet); animation: pulse 1.8s ease-in-out infinite; }
+.action-status.tested .dot { background: #ffaa44; box-shadow: 0 0 8px #ffaa44; }
+.action-status.ready  .dot { background: var(--teal); box-shadow: 0 0 8px var(--teal); }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
 .action-buttons { display: flex; gap: 16px; align-items: center; }
 .btn {
@@ -506,6 +557,9 @@ onUnmounted(() => {
 .btn-ghost { border-color: var(--fg-dim); color: var(--fg-dim); }
 .btn-ghost::after { border-color: var(--fg-dim); }
 .btn-ghost:hover { border-color: var(--fg); color: var(--fg); }
+.btn-test { border-color: #ffaa44; color: #ffaa44; }
+.btn-test::after { border-color: #ffaa44; }
+.btn-test:hover { background: rgba(255,170,68,0.08); }
 .btn-save { border-color: var(--teal); background: var(--teal); color: var(--bg); }
 .btn-save::after { border-color: var(--teal); }
 .btn-save:hover:not(:disabled) { background: transparent; color: var(--teal); }
