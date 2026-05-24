@@ -33,7 +33,7 @@
           <input v-model="mapTitle" class="canvas-title-input" />
           <div class="canvas-meta">
             <span>Grid · <span class="dim-val">30 × 20</span></span>
-            <span>Tile · <span class="dim-val">28 px</span></span>
+            <span>Tile · <span class="dim-val">36 px</span></span>
           </div>
         </div>
         <div class="editor-card">
@@ -224,7 +224,7 @@ onUnmounted(() => {
   height: 68px;
   flex-shrink: 0;
 }
-.topbar-left { display: flex; align-items: center; gap: 28px; }
+.topbar-left { display: flex; align-items: center; gap: 36px; }
 .brand-block { display: flex; flex-direction: column; gap: 2px; }
 .brand-eyebrow {
   font-family: 'Space Mono', monospace; font-size: 9px;
@@ -293,10 +293,10 @@ onUnmounted(() => {
 
 .editor-grid {
   display: grid;
-  grid-template-columns: repeat(30, 28px);
-  grid-template-rows: repeat(20, 28px);
-  width: calc(30 * 28px);
-  height: calc(20 * 28px);
+  grid-template-columns: repeat(30, 36px);
+  grid-template-rows: repeat(20, 36px);
+  width: calc(30 * 36px);
+  height: calc(20 * 36px);
   cursor: cell;
   user-select: none;
   position: relative;
@@ -311,7 +311,7 @@ onUnmounted(() => {
   background-image:
     linear-gradient(rgba(240,237,230,0.07) 1px, transparent 1px),
     linear-gradient(90deg, rgba(240,237,230,0.07) 1px, transparent 1px);
-  background-size: 28px 28px;
+  background-size: 36px 36px;
 }
 .overlay-scanlines {
   background: repeating-linear-gradient(
@@ -321,7 +321,7 @@ onUnmounted(() => {
 }
 
 /* — CELLS — */
-.cell { width: 28px; height: 28px; position: relative; }
+.cell { width: 36px; height: 36px; position: relative; }
 .cell:hover { box-shadow: inset 0 0 0 1px var(--violet); z-index: 4; }
 .cell.empty    { background: transparent; }
 .cell.solid    { background: #1e1e1c; box-shadow: inset 0 0 0 1px rgba(127,119,221,0.3); }
@@ -424,7 +424,7 @@ onUnmounted(() => {
 .btn {
   font-family: 'Space Grotesk', sans-serif; font-size: 13px; font-weight: 700;
   letter-spacing: 0.16em; text-transform: uppercase;
-  padding: 14px 28px; border: 3px solid; background: transparent;
+  padding: 14px 36px; border: 3px solid; background: transparent;
   cursor: pointer; position: relative; outline: none; text-decoration: none;
   display: inline-block;
   transition: transform 0.12s, background 0.12s, color 0.12s;
