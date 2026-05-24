@@ -1,0 +1,171 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{cite}
+\usepackage{hyperref}
+
+\title{DeadLock}
+
+\author{\IEEEauthorblockN{Oliver Gaar, Julian Schmidt,\\
+Bastian Götz, Lucas Rötzer, Christoph P. Neumann}
+\IEEEauthorblockA{CyberLytics-Lab an der Fakult\"at Elektrotechnik, Medien und Informatik\\
+Ostbayerische Technische Hochschule Amberg-Weiden\\
+Amberg, Deutschland}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+DeadLock ist ein webbasiertes 2D-Plattformer-Puzzlespiel, in dem zwei Spieler in zwei wechselnden Rollen gegeneinander antreten. Als \emph{Angreifer} steuert man den Charakter durch einen Hindernisparcours vom Start zum Ziel; der Lauf wird automatisch als Replay aufgezeichnet. Als \emph{Verteidiger} sieht man diesen Lauf anschlie\ss{}end als animierten Geist und muss versuchen, ihn mit Waffen und Hindernissen zu stoppen. DeadLock unterst\"utzt sowohl einen Singleplayer- als auch einen Multiplayer-Modus (lokal und online).
+\end{abstract}
+
+\section{Einleitung}
+Klassische Plattformer zeichnen sich dadurch aus, dass sie den Spieler durch Hindernisse und Computer-Gegner herausfordern. DeadLock dreht dieses Prinzip um: Der Spieler muss als Angreifer zuerst ein Ziel erreichen und nach einem Rollenwechsel als Verteidiger versuchen, sein altes Ich aufzuhalten.
+
+Im Gegensatz zu klassischen 1v1-Echtzeitspielen interagiert der Verteidiger nicht mit einem live agierenden Gegner, sondern mit dem aufgezeichneten Lauf des Angreifers. Daraus ergeben sich zwei Eigenschaften: (1) Verteidiger-Aktionen m\"ussen nicht synchron mit dem Gegner abgestimmt werden, weshalb Netzwerk-Verz\"ogerungen das Spiel nicht beeintr\"achtigen; (2) das Spielprinzip l\"asst sich problemlos als Singleplayer-Modus nutzen.
+
+Ein \emph{Match} besteht aus mehreren Runden, die jeweils in zwei aufeinanderfolgende Phasen unterteilt sind. In der \emph{Angreifer-Phase} navigiert ein Spieler seinen Charakter durch eine tile-basierte Karte; s\"amtliche Bewegungsabl\"aufe werden f\"ur ein Replay aufgezeichnet. In der \emph{Verteidiger-Phase} sieht der Gegner dieses Replay als Geist und muss ihn durch taktischen Einsatz von Waffen und Hindernissen stoppen.
+
+Die Siegesbedingung im Singleplayer-Modus lautet: Der Spieler gewinnt, wenn er in \emph{allen} Runden sowohl in der Angreiferphase das Ziel erreicht als auch in der Verteidigerphase den Angreifer aufh\"alt; ein Misserfolg in einer Phase bedeutet die Niederlage des gesamten Matches. Im Mehrspielermodus (lokal oder online) gewinnt der Angreifer das Match, wenn er in jeder Runde ans Ziel gelangt; der Verteidiger gewinnt, sobald der Angreifer dies in einer Runde nicht schafft. Das Spiel verbindet damit zwei Spielstile (reaktionsschnelles Platforming und strategische Vorausplanung) in einem browserbasierten Single- und Multiplayer-Erlebnis.
+
+\section{Verwandte Arbeiten}
+\subsection{UvsU --- You vs You}
+Als zentrale Inspiration f\"ur DeadLock dient das Indie-Spiel \emph{UvsU: You vs You} \cite{uvsu}. In diesem Singleplayer-Titel tritt der Spieler gegen sein eigenes Spiegelbild aus der Vergangenheit an, indem abwechselnd Level absolviert und im Anschluss das zuvor gespielte Ich aufgehalten werden muss.
+
+Dieses Run-and-Catch-Konzept wurde aufgegriffen und auf ein echtes Multiplayer-Erlebnis \"ubertragen. Anstatt asynchron gegen eine Aufzeichnung zu spielen, k\"onnen in DeadLock zwei Personen direkt online nacheinander gegeneinander antreten. Zudem wird auf eine Desktop-Installation verzichtet: DeadLock l\"auft als Webanwendung im Browser und nutzt eine serverseitige Infrastruktur f\"ur Echtzeit-Matches.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.45\textwidth]{UvsU.png}
+    \caption{Titelbild des Inspirations-Spiels \emph{UvsU: You vs You} \cite{uvsu}.}
+    \label{fig:uvsu}
+\end{figure}
+
+\section{Fachliche Konzeption}
+\subsection{Personas}
+\emph{Lisa} ist Anf\"angerin in Computerspielen und legt Wert auf eine niedrige Einstiegsh\"urde. \emph{Mia} spielt mit ihrem Bruder am selben Laptop und sch\"atzt einen lokalen Modus. \emph{Carl} ist Casual-Spieler ohne Registrierungswunsch und möchte unkompliziert direkt in das Spiel starten.
+
+\subsection{Benutzerrollen}
+\emph{Anonyme Spieler} (Gast) haben Zugriff auf alle Kernfunktionen (lokales Spiel, Hot-Seat, Online-Lobby beitreten); Statistiken werden nicht persistiert. \emph{Registrierte Spieler} erhalten zus\"atzlich eine persistente Match-Historie, Rangliste sowie die M\"oglichkeit, eigene Maps im Editor zu speichern.
+
+\section{Funktionale Anforderungen}
+\subsection{Kern-Gameplay}
+
+\noindent\textbf{US1 Angreifer-Bewegung.} \emph{Als Angreifer m\"ochte ich meinen Charakter bewegen und springen k\"onnen, weil ich nur so vom Start zum Ziel gelangen kann.}
+\begin{enumerate}
+\item Given Match auf geladener Map; When A/D bzw. Pfeil-L/R; Then bewegt sich der Charakter gem\"a\ss{} der konfigurierten Laufgeschwindigkeit.
+\item Given Bodenkontakt; When Leertaste/W; Then springt der Charakter mit fest definierter Sprungh\"ohe und unterliegt anschlie\ss{}end der Schwerkraft.
+\item Given Charakter ber\"uhrt eine Plattform; Then stoppt die Bewegung in die entsprechende Richtung.
+\item Eingabe: Keyboard-Events. Ausgabe: aktualisierte Charakterposition pro Frame bei 60\,Hz.
+\item Test: Unit-Tests der Bewegungsabläufe; manuelle End-zu-End-Pr\"ufung.
+\end{enumerate}
+
+\noindent\textbf{US2 Verteidiger.} \emph{Als Verteidiger m\"ochte ich verschiedene Waffen und Hindernisse einsetzen k\"onnen, damit ich den Angreifer auf unterschiedliche Weisen davon abhalten kann, das Ziel zu erreichen.}
+\begin{enumerate}
+    \item Given Verteidiger-Phase; When Linksklick auf eine g\"ultige Tile-Position mit ausgew\"ahltem Mittel; Then wird dieses platziert und der Vorrat der jeweiligen Kategorie reduziert.
+    \item Es stehen drei separate Kategorien zur Verf\"ugung: statische Fallen, Pfeil-Projektile als aktive Angriffe und bewegliche Hindernisse.
+    \item Given Replay-Wiedergabe; When ein Geist mit einem Verteidigungsmittel kollidiert oder von einem Projektil getroffen wird; Then wird ein Leben abgezogen. Bei Verlust des letzten Lebens scheidet der Geist aus.
+    \item Auswahl des Verteidigungsmittels erfolgt \"uber eine UI oder Tastenk\"urzel (1/2/3).
+    \item Eingabe: Mausklick. Ausgabe: platzierte Entit\"aten bzw. Projektile.
+    \item Test: Unit-Tests der Platzierungs- und Projektillogik; Integrationstests f\"ur Kollisionserkennung je Waffentyp.
+\end{enumerate}
+
+\noindent\textbf{US3 Replay-Aufzeichnung.} \emph{Als Spieler m\"ochte ich, dass mein Angreifer-Run aufgezeichnet wird, weil der Verteidiger nur so gegen meinen Lauf antreten kann.}
+\begin{enumerate}
+\item Given Angreifer-Phase startet; Then beginnt die Aufzeichnung automatisch.
+\item W\"ahrend der Aufzeichnung werden Position und Aktionen des Angreifers pro Tick erfasst.
+\item Given Angreifer erreicht das Ziel oder verliert alle Leben; Then endet die Aufzeichnung und wird als serialisiertes Replay-JSON gespeichert.
+\item Eingabe: Spielerinputs und Charakterzust\"ande. Ausgabe: Replay-JSON inkl. Map-ID, Tickrate und Zustandssequenz.
+\item Test: Integrationstest mit simulierten Eingaben; Schemavalidierung des erzeugten JSON.
+\end{enumerate}
+
+\noindent\textbf{US4 Replay-Wiedergabe als Geist.} \emph{Als Verteidiger m\"ochte ich das Replay des Angreifers als Geist sehen, weil ich nur so reagieren kann.}
+\begin{enumerate}
+\item Given Verteidiger-Phase mit vorhandenem Replay; When Spieler startet die Phase; Then wird der Geist als semitransparenter Sprite abgespielt.
+\item Given Geist erreicht das Ziel; Then gewinnt der Angreifer die Runde.
+\item Eingabe: Replay-JSON. Ausgabe: animierter Geist-Sprite und Rundenergebnis.
+\item Test: Unit-Test der deterministischen Wiedergabe; manuelle Sichtpr\"ufung.
+\end{enumerate}
+
+\noindent\textbf{US5 Match-Ablauf mit Rundenwechsel.} \emph{Als Carl möchte ich ein Match spielen, bei dem Aktionen aus Vorrunden bestehen
+bleiben, weil sich so eine immer komplexer werdende Kombination aus eigenen Wegen und gegnerischen Fallen aufbaut.}
+\begin{enumerate}
+    \item \textbf{Persistenz der Aktionen:} Ein Match besteht aus abwechselnden Phasen. Sch\"usse, Fallen und Bewegungen aus vergangenen Runden bleiben als kumulatives Replay in den darauffolgenden Runden aktiv.
+    \item \textbf{Szenario Angreifer:} Given Angreifer-Phase; When der Spieler sich bewegt; Then muss er nicht nur der Map, sondern auch den aufgezeichneten Verteidiger-Aktionen der Vorrunden ausweichen, um das Ziel zu erreichen.
+    \item \textbf{Szenario Verteidiger:} Given Angreifer hat das Ziel erreicht; When Verteidiger-Phase startet; Then versucht der Verteidiger, dieses \emph{neue} Replay des Angreifers durch Hinzuf\"ugen weiterer Hindernisse und Sch\"usse aufzuhalten.
+    \item \textbf{Siegesbedingung Angreifer:} Der Angreifer gewinnt das Match sofort, wenn der Verteidiger es in seiner Phase nicht schafft, das aktuelle Replay aufzuhalten oder wenn der Angreifer in seiner Phase in allen Runden ans Ziel kommt.
+    \item \textbf{Siegesbedingung Verteidiger:} Der Verteidiger gewinnt das Match, wenn der Angreifer insgesamt 3-mal live in der eigenen Angreifer-Phase durch alte Verteidiger-Aktionen stirbt.
+    \item Eingabe: Replay-Ergebnisse aller Runden. Ausgabe: aktualisierter Rundenstand und Endbildschirm mit Sieger.
+    \item Test: Integrationstests mit skriptgesteuertem Spielablauf; Unit-Test der Siegesauswertung.
+\end{enumerate}
+
+\subsection{Multiplayer \& Backend}
+
+\noindent\textbf{US6 Lokaler Hot-Seat-Modus.} \emph{Als Mia m\"ochte ich lokal am gleichen Rechner gegen meinen Bruder spielen k\"onnen, weil ein spontaner Wettkampf ohne zus\"atzliches Ger\"at m\"oglich sein soll.}
+\begin{enumerate}
+    \item Given Hauptmen\"u; When \emph{Lokales Match} angeklickt; Then werden Spielernamen und Parameter (Rundenanzahl, Leben pro Phase, Map) konfiguriert.
+    \item Given Phase endet; Then erscheint ein \"Ubergangsbildschirm zur Best\"atigung der Ger\"ate\"ubergabe; erst nach Best\"atigung startet die n\"achste Phase.
+    \item Eingabe: Maus- und Tastatureingaben beider Spieler im Wechsel. Ausgabe: lokales Match-Ergebnis.
+    \item Test: Manueller End-zu-End-Test des Hot-Seat-Spielablaufs.
+\end{enumerate}
+
+\noindent\textbf{US7 Online-Multiplayer-Lobby.} \emph{Als Lisa m\"ochte ich online gegen Freunde antreten, weil ich auch gegen Leute spielen will, die nicht am selben Ort sind.}
+\begin{enumerate}
+\item Given Hauptmen\"u; When \emph{Lobby erstellen} gew\"ahlt; Then wird ein serverseitig eindeutiger 6-stelliger Code generiert.
+\item Given zweiter Spieler gibt den Code ein; Then wird der Lobby-Status beider Spieler in Echtzeit via Socket.IO aktualisiert.
+\item Given beide Spieler sind bereit; Then wird der Matchstart freigegeben.
+\item Eingabe: HTTP-Requests und WebSocket-Events. Ausgabe: Match-Start-Signal.
+\item Test: Integrationstest mit zwei Headless-Browsern; Unit-Test der Codegenerierung auf Kollisionsfreiheit.
+\end{enumerate}
+
+\subsection{Konto und Inhalte}
+
+\noindent\textbf{US8 Authentifizierung.} \emph{Als wiederkehrender Spieler m\"ochte ich mich registrieren und anmelden k\"onnen, damit meine Match-Historie und meine erstellten Maps persistent bleiben.}
+\begin{enumerate}
+    \item Given Hauptmen\"u; When \emph{Registrieren} gew\"ahlt; Then werden Benutzername und Passwort entgegengenommen, das Passwort serverseitig gehasht und der Benutzer in der Datenbank angelegt.
+    \item Given existierender Account; When Login mit korrekten Zugangsdaten; Then wird Benutzer eingeloggt.
+    \item Given Hauptmen\"u; When \emph{Als Gast spielen} gew\"ahlt; Then kann der Benutzer ohne Registrierung alle Kernfunktionen nutzen; es werden keine Statistiken persistiert.
+    \item Eingabe: Benutzername und Passwort. Ausgabe: Session-Token bzw. Fehlermeldung.
+    \item Test: Unit-Tests f\"ur Passwort-Hashing und Token-Validierung; Integrationstest f\"ur Login-Flow.
+\end{enumerate}
+
+\noindent\textbf{US9 Map-Editor.} \emph{Als registrierter Spieler m\"ochte ich eigene Maps im Browser erstellen und speichern k\"onnen, damit ich und andere Spieler sie in Matches nutzen k\"onnen.}
+\begin{enumerate}
+    \item Given angemeldeter Benutzer; When \emph{Map-Editor} im Hauptmen\"u gew\"ahlt; Then wird eine tile-basierte Editor-Oberfl\"ache geladen, in der Tile-Typen (Plattform, Start, Ziel, leer) platziert werden k\"onnen.
+    \item When \emph{Speichern} geklickt; Then wird gepr\"uft ob Start und Ziel vorhanden sind. Ist dies der Fall, wird ein Validierungsrun gestartet, bei dem der Ersteller die Map selbst durchspielen muss. Nur nach erfolgreichem Durchlauf wird die Map gespeichert und anderen Spielern zur Verf\"ugung gestellt. Fehlt Start oder Ziel, wird eine Fehlermeldung angezeigt.
+    \item Eingabe: Tile-Klicks und Werkzeugauswahl. Ausgabe: serialisiertes Map-JSON.
+    \item Test: Unit-Tests der Validierungslogik; Integrationstest f\"ur Speicher- und Lade-Flow.
+\end{enumerate}
+
+\subsection{WONT}
+Explizit nicht umgesetzt werden: Achievement-System, In-Game-Chat sowie jegliche Form von Monetarisierung. Diese Anforderungen werden bewusst ausgeschlossen, um den f\"unfw\"ochigen Implementierungsumfang nicht zu gef\"ahrden.
+
+\section{Nicht-funktionale Anforderungen}
+\textbf{Plattformunabh\"angigkeit:} Browserbasierte Anwendung ohne Installation; offiziell unterst\"utzt werden die jeweils aktuellen Stable-Versionen von Google Chrome und Mozilla Firefox.
+
+\textbf{Performance:} Die clientseitige Spielschleife rendert mit 60\,Hz Zielbildrate auf Standard-Hardware. Da Verteidiger-Aktionen aufgrund des asynchronen Replay-Modells nicht latenz\-kritisch sind, werden keine konkreten Round-Trip-Time-Zielwerte definiert.
+
+\textbf{Code-Qualit\"at und Testabdeckung:} Branch-Coverage $\geq 50\%$ je User Story. Frontend-Tests mit Vue Test Utils, Backend mit Jest. Typsicherheit \"uber TypeScript im gesamten Stack.
+
+\textbf{Sicherheit:} Match-Resultate werden serverseitig validiert. Passw\"orter werden ausschlie\ss{}lich als bcrypt-Hash gespeichert; Session-Tokens als signierte JWTs in HttpOnly-Cookies transportiert. Replay- und Map-JSONs werden serverseitig schemavalidiert.
+
+\textbf{Verf\"ugbarkeit:} Demo-Instanz zur Abschlusspr\"asentation zuverl\"assig erreichbar; produktive 24/7-Verf\"ugbarkeit nicht erforderlich.
+
+\section{Technisches Grobkonzept}
+DeadLock ist als 3-Schicht-Webanwendung konzipiert. Im Browser l\"auft eine Single Page Application in TypeScript auf Basis von Vue.js. Die Spiellogik (Physik, Rendering, Replay-Engine) wird mit der 2D-Game-Engine PixiJS umgesetzt.
+
+Das Backend ist in Node.js mit Express implementiert und stellt eine REST-API f\"ur Authentifizierung, Map-Verwaltung, Match-Statistik und Rangliste sowie einen Socket.IO-Endpunkt f\"ur Echtzeit-Kommunikation bereit. Persistente Daten (Benutzerkonten, Maps, Match-Historie) werden in einer PostgreSQL-Datenbank abgelegt. Serverseitige Validierung sch\"utzt vor manipulierten Match-Ergebnissen sowie ung\"ultigen Replay- und Map-Daten.
+
+Alle Komponenten werden als Docker-Images verpackt und \"uber Docker Compose lokal entwickelt. Die Bereitstellung erfolgt AWS-kompatibel; die konkrete Variante (z.\,B. EC2 mit Docker Compose oder ECS Fargate) wird in der Implementierungsphase festgelegt. Konfiguration \"uber Umgebungsvariablen, Secrets-Verwaltung \"uber AWS Secrets Manager oder Docker Secrets. Eine GitHub-Actions-Pipeline f\"uhrt Tests und Image-Builds aus.
+
+Als zentrales technisches Risiko wird die deterministische Replay-Wiedergabe identifiziert; sie wird durch eine feste Tickrate und ganzzahlige Positionsrepr\"asentation auf Tile-Ebene adressiert. Priorisiert werden in der Implementierungsphase die Kern-Stories US1--US7; US8 und US9 erweitern den Funktionsumfang anschlie\ss{}end.
+
+\begin{thebibliography}{1}
+\bibitem{uvsu} UvsU: You vs You, Steam Store-Seite. [Online]. Verf\"ugbar: \url{https://store.steampowered.com/app/2513270/UvsU_You_vs_You/}
+\end{thebibliography}
+
+\end{document}
