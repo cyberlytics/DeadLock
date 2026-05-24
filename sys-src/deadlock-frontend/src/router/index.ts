@@ -9,6 +9,7 @@ export const router = createRouter({
     { path: '/lobby/:id?',  component: () => import('@/views/LobbyView.vue') },
     { path: '/leaderboard', component: () => import('@/views/LeaderboardView.vue') },
     { path: '/maps',        component: () => import('@/views/MapsView.vue') },
+    { path: '/editor',      component: () => import('@/views/EditorView.vue') },
     { path: '/login',       component: () => import('@/views/LoginView.vue') },
     { path: '/register',    component: () => import('@/views/RegisterView.vue') },
   ],

@@ -50,6 +50,8 @@
         <button class="btn btn-local" @click="showLocalModal = true">Local</button>
         <div class="btn-divider"></div>
         <button class="btn btn-multi" @click="showMultiModal = true">Multiplayer</button>
+        <div class="btn-divider"></div>
+        <button class="btn btn-extras" @click="showExtrasModal = true">Extras</button>
       </div>
     </div>
 
@@ -64,6 +66,25 @@
       <button v-else class="nav-link" @click="auth.logout()">Sign Out</button>
     </div>
     <div class="version-badge">v0.3 · April 2026</div>
+
+    <!-- Extras Modal -->
+    <div
+      class="modal-overlay"
+      :class="{ open: showExtrasModal }"
+      @click.self="showExtrasModal = false"
+    >
+      <div class="modal modal-extras">
+        <button class="modal-close" @click="showExtrasModal = false">✕</button>
+        <div class="modal-title" style="color: var(--red)">Extras</div>
+        <div class="modal-sub">Editor · Inhalte</div>
+        <div class="modal-btn-row">
+          <button class="modal-action modal-action-red" @click="openMapEditor">
+            Map Editor
+            <span class="modal-action-label">Eigene Maps erstellen und speichern</span>
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- Multiplayer Modal -->
     <div
@@ -177,6 +198,7 @@ const auth = useAuthStore()
 
 const showLocalModal = ref(false)
 const showMultiModal = ref(false)
+const showExtrasModal = ref(false)
 const isFlashing = ref(false)
 const roomCode = ref('')
 
@@ -233,6 +255,8 @@ function triggerFlash(then: () => void) {
   })
 }
 
+function openMapEditor() { triggerFlash(() => router.push('/editor')) }
+
 function quickMatch()  { triggerFlash(() => router.push('/game?mode=local&map=cavern')) }
 function stageSelect() { triggerFlash(() => router.push('/game?mode=local')) }
 function training()    { triggerFlash(() => router.push('/game?mode=single&map=cavern')) }
@@ -247,6 +271,7 @@ function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
     showMultiModal.value = false
     showLocalModal.value = false
+    showExtrasModal.value = false
   }
 }
 
@@ -431,6 +456,9 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 .btn-multi::after { border-color: var(--teal); }
 .btn-multi:hover { background: transparent; color: var(--teal); }
 
+.btn-extras::after { border-color: var(--red); }
+.btn-extras:hover { background: var(--red); color: var(--bg); border-color: var(--red); }
+
 .btn-divider { width: 3px; height: 52px; background: var(--fg-dim); opacity: 0.25; }
 
 /* — BOTTOM NAV — */
@@ -482,6 +510,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
   content: ''; position: absolute; bottom: -8px; right: -8px;
   width: 100%; height: 100%; border: 3px solid; z-index: -1;
 }
+.modal-extras::after { border-color: var(--red); }
 .modal-multi::after { border-color: var(--teal); }
 .modal-local::after { border-color: var(--violet); }
 
@@ -522,6 +551,9 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 .modal-action-violet { border-color: var(--violet); color: var(--violet); }
 .modal-action-violet:hover { background: var(--violet); color: var(--bg); }
 .modal-action-violet:hover .modal-action-label { color: rgba(44,44,42,0.6); }
+.modal-action-red { border-color: var(--red); color: var(--red); }
+.modal-action-red:hover { background: var(--red); color: var(--bg); }
+.modal-action-red:hover .modal-action-label { color: rgba(44,44,42,0.6); }
 
 /* — ROOM CODE INPUT — */
 .or-divider {
