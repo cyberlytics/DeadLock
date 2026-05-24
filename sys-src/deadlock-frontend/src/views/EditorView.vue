@@ -29,17 +29,18 @@
       />
 
       <section class="canvas-area">
-        <div class="canvas-header">
+        <div class="canvas-header" :style="headerStyle">
           <input v-model="mapTitle" class="canvas-title-input" />
           <div class="canvas-meta">
             <span>Grid · <span class="dim-val">30 × 20</span></span>
-            <span>Tile · <span class="dim-val">36 px</span></span>
+            <span>Tile · <span class="dim-val">{{ tileSize }} px</span></span>
           </div>
         </div>
         <div class="editor-card">
           <div
             class="editor-grid"
             :class="{ 'tool-eraser': activeTool === 'eraser' }"
+            :style="gridStyle"
             @mousedown.prevent="onMouseDown"
             @mouseover="onMouseOver"
             @mouseup="isPainting = false"
@@ -54,7 +55,7 @@
               :data-idx="idx"
             ></div>
           </div>
-          <div class="overlay overlay-grid"></div>
+          <div class="overlay overlay-grid" :style="overlayStyle"></div>
           <div class="overlay overlay-scanlines"></div>
         </div>
         <div class="canvas-hint">
@@ -115,6 +116,21 @@ import { toolFromKey } from '@/game/editor/editor-toolbar'
 
 const COLS = 30
 const ROWS = 20
+
+const tileSize = ref(36)
+
+function computeTileSize() {
+  const availW = window.innerWidth  - 200 - 260 - 48   // sidebar + properties + padding
+  const availH = window.innerHeight - 68  - 76  - 100  // topbar + actionbar + header/hint
+  tileSize.value = Math.max(16, Math.floor(Math.min(availW / COLS, availH / ROWS)))
+}
+
+const gridStyle = computed(() => ({
+  gridTemplateColumns: `repeat(${COLS}, ${tileSize.value}px)`,
+  gridTemplateRows:    `repeat(${ROWS}, ${tileSize.value}px)`,
+}))
+const overlayStyle  = computed(() => ({ backgroundSize: `${tileSize.value}px ${tileSize.value}px` }))
+const headerStyle   = computed(() => ({ width: `${COLS * tileSize.value}px` }))
 
 const mapTitle = ref('UNTITLED MAP')
 const activeTool = ref('solid')
@@ -188,10 +204,13 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 onMounted(() => {
+  computeTileSize()
+  window.addEventListener('resize', computeTileSize)
   document.addEventListener('keydown', onKeydown)
   document.addEventListener('mouseup', () => { isPainting.value = false })
 })
 onUnmounted(() => {
+  window.removeEventListener('resize', computeTileSize)
   document.removeEventListener('keydown', onKeydown)
 })
 </script>
@@ -293,10 +312,6 @@ onUnmounted(() => {
 
 .editor-grid {
   display: grid;
-  grid-template-columns: repeat(30, 36px);
-  grid-template-rows: repeat(20, 36px);
-  width: calc(30 * 36px);
-  height: calc(20 * 36px);
   cursor: cell;
   user-select: none;
   position: relative;
@@ -311,7 +326,6 @@ onUnmounted(() => {
   background-image:
     linear-gradient(rgba(240,237,230,0.07) 1px, transparent 1px),
     linear-gradient(90deg, rgba(240,237,230,0.07) 1px, transparent 1px);
-  background-size: 36px 36px;
 }
 .overlay-scanlines {
   background: repeating-linear-gradient(
@@ -321,7 +335,7 @@ onUnmounted(() => {
 }
 
 /* — CELLS — */
-.cell { width: 36px; height: 36px; position: relative; }
+.cell { position: relative; }
 .cell:hover { box-shadow: inset 0 0 0 1px var(--violet); z-index: 4; }
 .cell.empty    { background: transparent; }
 .cell.solid    { background: #1e1e1c; box-shadow: inset 0 0 0 1px rgba(127,119,221,0.3); }
