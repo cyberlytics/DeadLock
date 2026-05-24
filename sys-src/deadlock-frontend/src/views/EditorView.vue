@@ -128,11 +128,12 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import EditorToolbar from '@/components/EditorToolbar.vue'
 import { createEmptyGrid, EditorTileType, type EditorTileTypeValue } from '@/game/editor/editor-grid'
 import { paintTile } from '@/game/editor/editor-paint'
 import { toolFromKey } from '@/game/editor/editor-toolbar'
+import { serializeMap, deserializeMap, editorGridToTileMapData } from '@/game/editor/editor-serial'
 import { validateMap } from '@/game/editor/editor-validation'
 import {
   createPlaytestState,
@@ -141,6 +142,9 @@ import {
   canSaveWithPlaytest,
   gridChanged,
 } from '@/game/editor/editor-playtest'
+
+const route = useRoute()
+const router = useRouter()
 
 const COLS = 30
 const ROWS = 20
@@ -211,9 +215,10 @@ function trySave() {
 }
 
 function startPlaytest() {
-  // Probelauf abgeschlossen — in echter Implementierung würde hier das Spiel starten
-  // und nach Erreichen des Ziels markPlaytestComplete aufgerufen werden
-  playtestState.value = markPlaytestComplete(playtestState.value)
+  const tileMapData = editorGridToTileMapData(grid.value, mapTitle.value)
+  sessionStorage.setItem('playtest-map', JSON.stringify(tileMapData))
+  sessionStorage.setItem('editor-draft', JSON.stringify(serializeMap(grid.value, mapTitle.value)))
+  router.push('/playtest')
 }
 
 function paint(idx: number, tool: string) {
@@ -269,6 +274,21 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 onMounted(() => {
+  const draft = sessionStorage.getItem('editor-draft')
+  if (draft) {
+    try {
+      const { grid: saved, title } = deserializeMap(JSON.parse(draft))
+      grid.value = saved
+      mapTitle.value = title
+    } catch { /* ignorieren wenn Draft korrupt */ }
+    sessionStorage.removeItem('editor-draft')
+  }
+
+  if (route.query.playtested === '1') {
+    playtestState.value = markPlaytestComplete(playtestState.value)
+    router.replace('/editor')
+  }
+
   computeTileSize()
   window.addEventListener('resize', computeTileSize)
   document.addEventListener('keydown', onKeydown)

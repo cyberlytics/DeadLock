@@ -1,4 +1,5 @@
 import { EditorTileType, type EditorTileTypeValue } from './editor-grid';
+import type { TileMapData } from '../types';
 
 const CURRENT_VERSION = 1;
 
@@ -25,6 +26,29 @@ export function serializeMap(
     }
   }
   return { version: CURRENT_VERSION, title, cols, rows, tiles };
+}
+
+export function editorGridToTileMapData(
+  grid: EditorTileTypeValue[][],
+  title: string,
+): TileMapData {
+  const rows = grid.length;
+  const cols = grid[0]?.length ?? 0;
+  let startX = 0, startY = 0, goalX = 0, goalY = 0;
+  const tiles: number[][] = [];
+
+  for (let r = 0; r < rows; r++) {
+    const row: number[] = [];
+    for (let c = 0; c < cols; c++) {
+      const cell = grid[r][c];
+      if (cell === EditorTileType.START)      { startX = c; startY = r; row.push(0); }
+      else if (cell === EditorTileType.GOAL)  { goalX  = c; goalY  = r; row.push(0); }
+      else                                    { row.push(cell); } // 0→0, 1→1, 2→2
+    }
+    tiles.push(row);
+  }
+
+  return { id: '__playtest__', name: title, width: cols, height: rows, tiles, startX, startY, goalX, goalY };
 }
 
 export function deserializeMap(raw: unknown): { grid: EditorTileTypeValue[][]; title: string } {
