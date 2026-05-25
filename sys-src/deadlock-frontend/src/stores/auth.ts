@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
 interface User {
-  id: number
+  id: string
   username: string
   email: string
 }
@@ -33,5 +33,9 @@ export const useAuthStore = defineStore('auth', () => {
     if (res.ok) user.value = await res.json()
   }
 
-  return { user, isLoggedIn, login, logout, fetchMe }
+  function setUser(data: User) {
+    user.value = data
+  }
+
+  return { user, isLoggedIn, login, logout, fetchMe, setUser }
 })

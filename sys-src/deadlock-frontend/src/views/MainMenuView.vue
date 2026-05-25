@@ -14,7 +14,16 @@
     <!-- Top bar -->
     <div class="topbar">
       <span class="topbar-tag">WAE · DeadLock · v0.3</span>
-      <div class="topbar-dot"></div>
+      <div class="topbar-right">
+        <template v-if="!auth.isLoggedIn()">
+          <RouterLink to="/login" class="nav-link">Sign In</RouterLink>
+          <RouterLink to="/register" class="nav-link">Register</RouterLink>
+        </template>
+        <template v-else>
+          <div class="topbar-dot"></div>
+          <button class="nav-link" @click="auth.logout()">Sign Out</button>
+        </template>
+      </div>
     </div>
 
     <!-- Main screen -->
@@ -59,11 +68,7 @@
     <div class="bottom-nav animate-in-delay-4">
       <RouterLink to="/leaderboard" class="nav-link">Leaderboard</RouterLink>
       <RouterLink to="/maps" class="nav-link">Maps</RouterLink>
-      <template v-if="!auth.isLoggedIn()">
-        <RouterLink to="/login" class="nav-link">Sign In</RouterLink>
-        <RouterLink to="/register" class="nav-link">Register</RouterLink>
-      </template>
-      <button v-else class="nav-link" @click="auth.logout()">Sign Out</button>
+      <button v-if="auth.isLoggedIn()" class="nav-link" @click="showOptionsModal = true">Options</button>
     </div>
     <div class="version-badge">v0.3 · April 2026</div>
 
@@ -90,35 +95,81 @@
       </div>
     </div>
 
+    <!-- Options Modal -->
+    <div
+      class="modal-overlay"
+      :class="{ open: showOptionsModal }"
+      @click.self="showOptionsModal = false"
+    >
+      <div class="modal modal-options">
+        <button class="modal-close" @click="showOptionsModal = false">✕</button>
+        <div class="modal-title" style="color: var(--violet)">Options</div>
+        <div class="modal-sub">Konto · Sicherheit</div>
+        <div class="modal-btn-row">
+          <RouterLink to="/2fa-setup" class="modal-action modal-action-violet" @click="showOptionsModal = false">
+            2-Faktor-Auth
+            <span class="modal-action-label">TOTP einrichten oder verwalten</span>
+          </RouterLink>
+          <RouterLink to="/passkey-setup" class="modal-action modal-action-violet" @click="showOptionsModal = false">
+            Passkey
+            <span class="modal-action-label">Touch ID, Face ID oder Security Key</span>
+          </RouterLink>
+        </div>
+      </div>
+    </div>
+
     <!-- Multiplayer Modal -->
     <div
       class="modal-overlay"
       :class="{ open: showMultiModal }"
-      @click.self="showMultiModal = false"
+      @click.self="closeMultiModal"
     >
       <div class="modal modal-multi">
-        <button class="modal-close" @click="showMultiModal = false">✕</button>
+        <button class="modal-close" @click="closeMultiModal">✕</button>
         <div class="modal-title" style="color: var(--teal)">Multiplayer</div>
-        <div class="modal-sub">Online 1v1 · WebSocket</div>
-        <div class="modal-btn-row">
-          <button class="modal-action modal-action-teal" @click="createRoom">
-            Create Room
-            <span class="modal-action-label">Generate invite link · Share with opponent</span>
-          </button>
-        </div>
-        <div class="or-divider"><span>or</span></div>
-        <div class="code-input-wrap">
-          <label class="code-label">Enter Room Code</label>
-          <input
-            :value="roomCode"
-            class="code-input"
-            type="text"
-            maxlength="6"
-            placeholder="_ _ _ _ _ _"
-            @input="roomCode = ($event.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
-          />
-          <button class="code-submit" @click="joinRoom">Join Room →</button>
-        </div>
+
+        <!-- Default: create / join -->
+        <template v-if="!lobbyActive">
+          <div class="modal-sub">Online 1v1 · WebSocket</div>
+          <div class="modal-btn-row">
+            <button class="modal-action modal-action-teal" @click="createRoom">
+              Create Room
+              <span class="modal-action-label">Generate invite link · Share with opponent</span>
+            </button>
+          </div>
+          <div class="or-divider"><span>or</span></div>
+          <div class="code-input-wrap">
+            <label class="code-label">Enter Room Code</label>
+            <input
+              :value="roomCode"
+              class="code-input"
+              type="text"
+              maxlength="6"
+              placeholder="_ _ _ _ _ _"
+              @input="roomCode = ($event.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
+            />
+            <button class="code-submit" @click="joinRoom">Join Room →</button>
+          </div>
+        </template>
+
+        <!-- Lobby active -->
+        <template v-else>
+          <div class="modal-sub">Room · {{ lobbyStore.lobbyId }}</div>
+          <div class="lobby-invite-wrap">
+            <div class="code-label">Einladungslink</div>
+            <div class="lobby-invite-url">{{ inviteUrl }}</div>
+          </div>
+          <div class="lobby-players-wrap">
+            <div class="code-label" style="margin-bottom: 10px;">Spieler</div>
+            <div v-for="p in lobbyStore.players" :key="p.id" class="lobby-player-row">
+              <span class="lobby-player-dot" :class="{ ready: p.status === 'ready' }"></span>
+              <span class="lobby-player-name">{{ p.name }}</span>
+              <span class="lobby-player-status">{{ p.status === 'ready' ? '✓ Bereit' : 'Verbunden' }}</span>
+            </div>
+          </div>
+          <button class="code-submit" @click="lobbyStore.setReady()">Bereit →</button>
+          <button class="lobby-leave-btn" @click="leaveLobby">← Verlassen</button>
+        </template>
       </div>
     </div>
 
@@ -193,16 +244,24 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, onUnmounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useLobbyStore } from '@/stores/lobby'
 
 const router = useRouter()
 const auth = useAuthStore()
+const lobbyStore = useLobbyStore()
+const lobbyActive = ref(false)
+
+const inviteUrl = computed(() =>
+  lobbyStore.lobbyId ? `${window.location.origin}/lobby/${lobbyStore.lobbyId}` : '',
+)
 
 const showLocalModal = ref(false)
 const showMultiModal = ref(false)
 const showExtrasModal = ref(false)
+const showOptionsModal = ref(false)
 const isFlashing = ref(false)
 const roomCode = ref('')
 
@@ -265,18 +324,40 @@ function openMapGallery()  { triggerFlash(() => router.push('/maps')) }
 function quickMatch()  { triggerFlash(() => router.push('/game?mode=local&map=cavern')) }
 function stageSelect() { triggerFlash(() => router.push('/game?mode=local')) }
 function training()    { triggerFlash(() => router.push('/game?mode=single&map=cavern')) }
-function createRoom()  { triggerFlash(() => router.push('/lobby')) }
+
+async function createRoom() {
+  const res = await fetch('/api/lobby', { method: 'POST', credentials: 'include' })
+  const { lobbyId } = await res.json()
+  const playerName = auth.user?.username ?? 'Gast'
+  lobbyStore.connect(lobbyId, playerName)
+  lobbyActive.value = true
+  showMultiModal.value = true
+}
 
 function joinRoom() {
   if (!roomCode.value) return
-  triggerFlash(() => router.push(`/lobby/${roomCode.value}`))
+  const playerName = auth.user?.username ?? 'Gast'
+  lobbyStore.connect(roomCode.value, playerName)
+  lobbyActive.value = true
+  roomCode.value = ''
+}
+
+function leaveLobby() {
+  lobbyStore.disconnect()
+  lobbyActive.value = false
+}
+
+function closeMultiModal() {
+  if (lobbyActive.value) leaveLobby()
+  showMultiModal.value = false
 }
 
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
-    showMultiModal.value = false
+    if (showMultiModal.value) closeMultiModal()
     showLocalModal.value = false
     showExtrasModal.value = false
+    showOptionsModal.value = false
   }
 }
 
@@ -360,6 +441,9 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
   font-family: 'Space Mono', monospace;
   font-size: 11px; color: var(--fg-dim);
   letter-spacing: 0.18em; text-transform: uppercase;
+}
+.topbar-right {
+  display: flex; align-items: center; gap: 24px;
 }
 .topbar-dot {
   width: 8px; height: 8px; border-radius: 50%;
@@ -518,6 +602,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 .modal-extras::after { border-color: var(--red); }
 .modal-multi::after { border-color: var(--teal); }
 .modal-local::after { border-color: var(--violet); }
+.modal-options::after { border-color: var(--violet); }
 
 .modal-title {
   font-size: 28px; font-weight: 700;
@@ -544,6 +629,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
   padding: 15px 24px; border: 3px solid; background: transparent;
   cursor: pointer; position: relative; text-align: left;
   transition: background 0.12s, color 0.12s;
+  text-decoration: none; display: block;
 }
 .modal-action-label {
   display: block; font-size: 11px; font-weight: 400;
@@ -559,6 +645,9 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 .modal-action-red { border-color: var(--red); color: var(--red); }
 .modal-action-red:hover { background: var(--red); color: var(--bg); }
 .modal-action-red:hover .modal-action-label { color: rgba(44,44,42,0.6); }
+.modal-action-signout { border-color: var(--fg-dim); color: var(--fg-dim); }
+.modal-action-signout:hover { background: var(--fg-dim); color: var(--bg); }
+.modal-action-signout:hover .modal-action-label { color: rgba(44,44,42,0.6); }
 
 /* — ROOM CODE INPUT — */
 .or-divider {
@@ -643,6 +732,43 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
   font-size: 10px; padding: 3px 6px; cursor: pointer; outline: none;
 }
 .tweak-select option { background: var(--bg); }
+
+/* — LOBBY IN MODAL — */
+.lobby-invite-wrap { margin-bottom: 20px; }
+.lobby-invite-url {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px; color: var(--teal);
+  letter-spacing: 0.05em; word-break: break-all;
+  padding: 8px 0; border-bottom: 1px solid rgba(240,237,230,0.1);
+}
+.lobby-players-wrap { margin-bottom: 20px; }
+.lobby-player-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 0; border-bottom: 1px solid rgba(240,237,230,0.07);
+}
+.lobby-player-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--fg-dim); flex-shrink: 0;
+  transition: background 0.2s;
+}
+.lobby-player-dot.ready { background: var(--teal); box-shadow: 0 0 6px var(--teal); }
+.lobby-player-name {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 14px; font-weight: 600; flex: 1;
+}
+.lobby-player-status {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px; color: var(--fg-dim); letter-spacing: 0.1em;
+}
+.lobby-leave-btn {
+  margin-top: 10px; width: 100%;
+  font-family: 'Space Mono', monospace;
+  font-size: 10px; color: var(--fg-dim);
+  letter-spacing: 0.15em; text-transform: uppercase;
+  background: none; border: none; cursor: pointer;
+  padding: 8px; transition: color 0.15s;
+}
+.lobby-leave-btn:hover { color: var(--red); }
 
 /* — ANIMATIONS — */
 @keyframes slide-up {

@@ -7,6 +7,7 @@ const config: Config = {
   testMatch: ['<rootDir>/tests/**/*.spec.ts'],
   collectCoverageFrom: ['src/**/*.ts'],
   coverageThreshold: { global: { branches: 50 } },
+  transformIgnorePatterns: ['node_modules/(?!(otplib|@otplib)/)'],
 }
 
 export default config

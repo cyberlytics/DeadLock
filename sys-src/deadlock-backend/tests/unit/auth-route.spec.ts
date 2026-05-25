@@ -138,6 +138,40 @@ describe('POST /api/auth/login', () => {
   })
 })
 
+describe('Integration: Register → Login → Token-Flow', () => {
+  it('register, then login returns a valid JWT cookie that grants access to a protected route', async () => {
+    await request(app).post('/api/auth/register').send({
+      email: 'flow@example.com',
+      username: 'flowuser',
+      password: 'securepass',
+    })
+
+    const loginRes = await request(app).post('/api/auth/login').send({
+      usernameOrEmail: 'flowuser',
+      password: 'securepass',
+    })
+    expect(loginRes.status).toBe(200)
+
+    const raw = loginRes.headers['set-cookie']
+    const cookie = Array.isArray(raw) ? raw.join(';') : (raw ?? '')
+    expect(cookie).toContain('token=')
+    expect(cookie).toContain('HttpOnly')
+
+    const meRes = await request(app).get('/api/stats/me').set('Cookie', cookie)
+    expect(meRes.status).toBe(200)
+    expect(meRes.body.username).toBe('flowuser')
+    expect(meRes.body.email).toBe('flow@example.com')
+  })
+
+  it('logout clears the cookie so requests without a cookie are unauthorized', async () => {
+    const logoutRes = await request(app).post('/api/auth/logout')
+    expect(logoutRes.status).toBe(200)
+
+    const meRes = await request(app).get('/api/stats/me')
+    expect(meRes.status).toBe(401)
+  })
+})
+
 describe('POST /api/auth/logout', () => {
   it('returns 200 and clears the token cookie', async () => {
     const res = await request(app).post('/api/auth/logout')

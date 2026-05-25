@@ -5,6 +5,9 @@ export interface IUser extends Document {
   username: string;
   passwordHash: string;
   createdAt: Date;
+  totpSecret?: string;
+  totpEnabled: boolean;
+  currentChallenge?: string;
 }
 
 const userSchema = new Schema<IUser>(
@@ -20,6 +23,9 @@ const userSchema = new Schema<IUser>(
       match: /^[a-zA-Z0-9_-]{3,20}$/,
     },
     passwordHash: { type: String, required: true },
+    totpSecret: { type: String },
+    totpEnabled: { type: Boolean, default: false },
+    currentChallenge: { type: String },
   },
   { timestamps: { createdAt: 'createdAt', updatedAt: false } },
 )
