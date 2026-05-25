@@ -1,18 +1,17 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: mongo:7
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${DB_USER:-deadlock}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-deadlock}
-      POSTGRES_DB: ${DB_NAME:-deadlock}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-deadlock}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-deadlock}
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-deadlock}
     volumes:
-      - db_data:/var/lib/postgresql/data
-      - ./deadlock-backend/src/db/migrations:/docker-entrypoint-initdb.d:ro
+      - db_data:/data/db
     ports:
-      - "5432:5432"
+      - "27017:27017"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-deadlock}"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -25,11 +24,7 @@ services:
     environment:
       NODE_ENV: development
       PORT: 3000
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_USER: ${DB_USER:-deadlock}
-      DB_PASSWORD: ${DB_PASSWORD:-deadlock}
-      DB_NAME: ${DB_NAME:-deadlock}
+      MONGODB_URI: mongodb://${MONGO_USER:-deadlock}:${MONGO_PASSWORD:-deadlock}@db:27017/${MONGO_DB:-deadlock}?authSource=admin
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
     ports:
       - "3000:3000"
