@@ -13,5 +13,7 @@ export const router = createRouter({
     { path: '/playtest',    component: () => import('@/views/PlaytestView.vue') },
     { path: '/login',       component: () => import('@/views/LoginView.vue') },
     { path: '/register',    component: () => import('@/views/RegisterView.vue') },
+    { path: '/2fa-setup',      component: () => import('@/views/TwoFactorSetupView.vue') },
+    { path: '/passkey-setup',  component: () => import('@/views/PasskeySetupView.vue') },
   ],
 })
