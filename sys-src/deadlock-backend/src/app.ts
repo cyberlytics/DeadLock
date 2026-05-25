@@ -6,6 +6,7 @@ import matchRoutes from './routes/matches'
 import leaderboardRoutes from './routes/leaderboard'
 import statsRoutes from './routes/stats'
 import lobbyRoutes from './routes/lobby'
+import mapsRoutes from './routes/maps'
 
 export function createApp() {
   const app = express()
@@ -18,6 +19,7 @@ export function createApp() {
   app.use('/api/leaderboard', leaderboardRoutes)
   app.use('/api/stats', statsRoutes)
   app.use('/api/lobby', lobbyRoutes)
+  app.use('/api/maps', mapsRoutes)
 
   return { app }
 }

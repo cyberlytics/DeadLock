@@ -1,9 +1,6 @@
-import { Pool } from 'pg'
+import mongoose from 'mongoose'
 
-export const db = new Pool({
-  host: process.env.DB_HOST ?? 'localhost',
-  port: Number(process.env.DB_PORT ?? 5432),
-  user: process.env.DB_USER ?? 'deadlock',
-  password: process.env.DB_PASSWORD ?? 'deadlock',
-  database: process.env.DB_NAME ?? 'deadlock',
-})
+export async function connectDB(): Promise<void> {
+  const uri = process.env.MONGODB_URI ?? 'mongodb://localhost:27017/deadlock'
+  await mongoose.connect(uri)
+}
