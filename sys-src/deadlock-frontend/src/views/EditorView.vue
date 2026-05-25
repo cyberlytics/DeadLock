@@ -103,6 +103,14 @@
       </div>
     </Transition>
 
+    <Transition name="toast">
+      <div v-if="saveSuccessMsg" class="success-toast">
+        <span class="success-toast-icon">✓</span>
+        <span class="success-toast-msg">{{ saveSuccessMsg }}</span>
+        <button class="error-close" @click="saveSuccessMsg = ''">✕</button>
+      </div>
+    </Transition>
+
     <footer class="action-bar">
       <div class="action-status" :class="readyToSave ? 'ready' : canSave ? 'tested' : 'draft'">
         <div class="dot"></div>
@@ -120,7 +128,9 @@
           class="btn btn-test"
           @click="startPlaytest"
         >▶ Probelauf</button>
-        <button class="btn btn-save" :disabled="!readyToSave" @click="trySave">Speichern →</button>
+        <button class="btn btn-save" :disabled="!readyToSave || isSaving" @click="trySave">
+          {{ isSaving ? 'Wird gespeichert…' : 'Speichern →' }}
+        </button>
       </div>
     </footer>
   </div>
@@ -142,6 +152,7 @@ import {
   canSaveWithPlaytest,
   gridChanged,
 } from '@/game/editor/editor-playtest'
+import { saveMap } from '@/api/maps-api'
 
 const route = useRoute()
 const router = useRouter()
@@ -187,6 +198,8 @@ const counts = computed(() => {
 
 const validationErrors = ref<string[]>([])
 const showErrors = ref(false)
+const saveSuccessMsg = ref('')
+const isSaving = ref(false)
 const playtestState = ref(createPlaytestState())
 
 const canSave = computed(() => counts.value.start > 0 && counts.value.goal > 0)
@@ -194,7 +207,7 @@ const readyToSave = computed(() => canSaveWithPlaytest(canSave.value, playtestSt
 
 let errorTimer: ReturnType<typeof setTimeout> | null = null
 
-function trySave() {
+async function trySave() {
   const result = validateMap(grid.value, mapTitle.value)
   if (!result.valid) {
     validationErrors.value = result.errors.map(e => e.message)
@@ -211,7 +224,27 @@ function trySave() {
     return
   }
   showErrors.value = false
-  // MAP-8/9: API-Aufruf folgt hier
+  isSaving.value = true
+  try {
+    await saveMap(serializeMap(grid.value, mapTitle.value))
+    saveSuccessMsg.value = `"${mapTitle.value}" gespeichert`
+    if (errorTimer) clearTimeout(errorTimer)
+    errorTimer = setTimeout(() => { saveSuccessMsg.value = '' }, 3500)
+  } catch (err: unknown) {
+    const msg = (err as Error).message
+    if (msg === 'UNAUTHORIZED') {
+      validationErrors.value = ['Bitte zuerst einloggen']
+    } else if (msg === 'NETWORK_ERROR') {
+      validationErrors.value = ['Keine Verbindung zum Server']
+    } else {
+      validationErrors.value = ['Speichern fehlgeschlagen']
+    }
+    showErrors.value = true
+    if (errorTimer) clearTimeout(errorTimer)
+    errorTimer = setTimeout(() => { showErrors.value = false }, 3500)
+  } finally {
+    isSaving.value = false
+  }
 }
 
 function startPlaytest() {
@@ -535,6 +568,24 @@ onUnmounted(() => {
   transition: color 0.15s; flex-shrink: 0;
 }
 .error-close:hover { color: var(--fg); }
+
+.success-toast {
+  position: fixed; top: 80px; left: 50%; transform: translateX(-50%);
+  z-index: 100;
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 20px;
+  background: #1a1a18;
+  border: 2px solid var(--teal);
+  box-shadow: 4px 4px 0 var(--teal);
+  white-space: nowrap;
+}
+.success-toast-icon {
+  font-family: 'Space Mono', monospace; font-size: 14px; color: var(--teal);
+}
+.success-toast-msg {
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  letter-spacing: 0.15em; text-transform: uppercase; color: var(--fg);
+}
 
 .toast-enter-active { transition: opacity 0.2s ease, transform 0.2s ease; }
 .toast-leave-active { transition: opacity 0.3s ease, transform 0.3s ease; }
