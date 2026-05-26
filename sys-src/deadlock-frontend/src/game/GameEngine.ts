@@ -116,6 +116,36 @@ export class GameEngine {
     screen.mount()
   }
 
+  runAttackerRound(
+    defenderReplays: DefenderReplayData[],
+    onGoal: (replay: ReplayData) => void,
+    onHit: () => void,
+  ) {
+    if (!this.mapData) return
+    const scene = new AttackerScene(
+      this.app,
+      this.mapData,
+      defenderReplays,
+      (replay) => { scene.destroy(); onGoal(replay) },
+      () => { scene.destroy(); onHit() },
+    )
+    scene.mount()
+  }
+
+  runDefenderRound(
+    attackerReplay: ReplayData,
+    onComplete: (defReplay: DefenderReplayData, defenderWon: boolean) => void,
+  ) {
+    if (!this.mapData) return
+    const scene = new DefenderScene(
+      this.app,
+      this.mapData,
+      attackerReplay,
+      (defReplay, defenderWon) => { scene.destroy(); onComplete(defReplay, defenderWon) },
+    )
+    scene.mount()
+  }
+
   destroy() {
     this.app.destroy()
   }
