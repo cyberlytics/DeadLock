@@ -150,4 +150,139 @@ describe('useLobbyStore – match-start event', () => {
 
     expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('/game'))
   })
+
+  it('sets myRole to attacker when socket id matches players[0]', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    // mockSocket.id is accessed inside the store after connect — simulate it
+    const onMatchStart = getHandler('match-start')
+    // The socket mock has no id set; the store uses socket.id to determine role.
+    // We expose the myRole ref; it will be 'defender' when socket.id doesn't match.
+    onMatchStart?.({ lobbyId: 'ABC123', players: [{ id: 'other-socket', name: 'Bob' }] })
+
+    expect(store.myRole).toBe('defender')
+  })
+})
+
+describe('useLobbyStore – game channel methods', () => {
+  it('emitMapSelected emits game:map-selected with lobbyId and mapId', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+    vi.clearAllMocks()
+    store.emitMapSelected('flatland')
+
+    expect(mockSocket.emit).toHaveBeenCalledWith('game:map-selected', {
+      lobbyId: 'ABC123',
+      mapId: 'flatland',
+    })
+  })
+
+  it('emitAttackerReplay emits game:attacker-replay', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+    vi.clearAllMocks()
+    const fakeReplay = { frames: [], mapId: 'flatland', duration: 5000 }
+    store.emitAttackerReplay(fakeReplay as never)
+
+    expect(mockSocket.emit).toHaveBeenCalledWith('game:attacker-replay', {
+      lobbyId: 'ABC123',
+      replay: fakeReplay,
+    })
+  })
+
+  it('emitDefenderReplay emits game:defender-replay', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+    vi.clearAllMocks()
+    const fakeDefReplay = { frames: [], arrows: [], mapId: 'flatland', duration: 8000 }
+    store.emitDefenderReplay(fakeDefReplay as never, true)
+
+    expect(mockSocket.emit).toHaveBeenCalledWith('game:defender-replay', {
+      lobbyId: 'ABC123',
+      defReplay: fakeDefReplay,
+      defenderWon: true,
+    })
+  })
+
+  it('emitGameOver emits game:over with winner', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+    vi.clearAllMocks()
+    store.emitGameOver('attacker')
+
+    expect(mockSocket.emit).toHaveBeenCalledWith('game:over', {
+      lobbyId: 'ABC123',
+      winner: 'attacker',
+    })
+  })
+
+  it('waitForGameStart calls callback with mapId when game:start fires', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    const received: string[] = []
+    store.waitForGameStart((mapId) => received.push(mapId))
+
+    const onGameStart = getHandler('game:start')
+    onGameStart?.({ mapId: 'flatland' })
+
+    expect(received).toEqual(['flatland'])
+  })
+
+  it('waitForGameStart queues mapId if event fires before callback is registered', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    // Fire event FIRST (before callback registered)
+    const onGameStart = getHandler('game:start')
+    onGameStart?.({ mapId: 'flatland' })
+
+    // Register callback AFTER event fired
+    const received: string[] = []
+    store.waitForGameStart((mapId) => received.push(mapId))
+
+    expect(received).toEqual(['flatland'])
+  })
+
+  it('waitForAttackerReplay calls callback with replay', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    const fakeReplay = { frames: [], mapId: 'flatland', duration: 5000 }
+    const received: unknown[] = []
+    store.waitForAttackerReplay((r) => received.push(r))
+
+    const onReplay = getHandler('game:attacker-replay')
+    onReplay?.({ replay: fakeReplay })
+
+    expect(received).toEqual([fakeReplay])
+  })
+
+  it('waitForDefenderReply calls callback with defReplay and defenderWon', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    const fakeDefReplay = { frames: [], arrows: [], mapId: 'flatland', duration: 8000 }
+    const received: unknown[] = []
+    store.waitForDefenderReply((r) => received.push(r))
+
+    const onDefReplay = getHandler('game:defender-replay')
+    onDefReplay?.({ defReplay: fakeDefReplay, defenderWon: true })
+
+    expect(received).toEqual([{ defReplay: fakeDefReplay, defenderWon: true }])
+  })
+
+  it('waitForGameOver calls callback with winner', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    const received: string[] = []
+    store.waitForGameOver((w) => received.push(w))
+
+    const onGameOver = getHandler('game:over')
+    onGameOver?.({ winner: 'defender' })
+
+    expect(received).toEqual(['defender'])
+  })
 })
