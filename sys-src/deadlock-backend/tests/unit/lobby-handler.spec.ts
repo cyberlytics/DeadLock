@@ -5,10 +5,13 @@ import { lobbies } from '../../src/services/lobby-state'
 
 const LOBBY_ID = 'ABCD12'
 
-// Builds lightweight socket/io test doubles that capture emitted events
+// Builds lightweight socket/io test doubles that capture emitted events.
+// broadcasts: from io.to(room).emit (goes to all in room including sender)
+// relays: from socket.to(room).emit (goes to all in room EXCLUDING sender)
 function makeTestDoubles(socketId = 'socket-1') {
   const socketEmitted: Array<{ event: string; args: unknown[] }> = []
   const broadcasts: Array<{ room: string; event: string; data: unknown }> = []
+  const relays: Array<{ room: string; event: string; data: unknown }> = []
   const handlers: Record<string, (...args: unknown[]) => void> = {}
 
   const socket = {
@@ -23,6 +26,12 @@ function makeTestDoubles(socketId = 'socket-1') {
     join: (room: string) => {
       socket.rooms.add(room)
     },
+    // socket.to(room) — excludes sender; used for relay events
+    to: (room: string) => ({
+      emit: (event: string, data?: unknown) => {
+        relays.push({ room, event, data })
+      },
+    }),
   } as unknown as Socket
 
   const io = {
@@ -39,7 +48,7 @@ function makeTestDoubles(socketId = 'socket-1') {
     handlers[event]?.(payload)
   }
 
-  return { socket, io, socketEmitted, broadcasts, handlers, trigger }
+  return { socket, io, socketEmitted, broadcasts, relays, handlers, trigger }
 }
 
 beforeEach(() => {
@@ -174,5 +183,53 @@ describe('disconnecting', () => {
   it('registers a disconnecting handler', () => {
     const { handlers } = makeTestDoubles()
     expect(typeof handlers['disconnecting']).toBe('function')
+  })
+})
+
+describe('game:map-selected', () => {
+  it('broadcasts game:start with mapId to the whole room (including sender)', () => {
+    const { trigger, broadcasts } = makeTestDoubles('s-1')
+    trigger('game:map-selected', { lobbyId: LOBBY_ID, mapId: 'flatland' })
+
+    const gameStart = broadcasts.find(b => b.event === 'game:start')
+    expect(gameStart).toBeDefined()
+    expect((gameStart?.data as { mapId: string })?.mapId).toBe('flatland')
+  })
+})
+
+describe('game:attacker-replay', () => {
+  it('relays game:attacker-replay to the room (excluding sender)', () => {
+    const { trigger, relays } = makeTestDoubles('s-1')
+    const fakeReplay = { frames: [], mapId: 'flatland', duration: 5000 }
+    trigger('game:attacker-replay', { lobbyId: LOBBY_ID, replay: fakeReplay })
+
+    const relayed = relays.find(r => r.event === 'game:attacker-replay')
+    expect(relayed).toBeDefined()
+    expect((relayed?.data as { replay: unknown })?.replay).toEqual(fakeReplay)
+  })
+})
+
+describe('game:defender-replay', () => {
+  it('relays game:defender-replay to the room (excluding sender)', () => {
+    const { trigger, relays } = makeTestDoubles('s-1')
+    const fakeDefReplay = { frames: [], arrows: [], mapId: 'flatland', duration: 8000 }
+    trigger('game:defender-replay', { lobbyId: LOBBY_ID, defReplay: fakeDefReplay, defenderWon: true })
+
+    const relayed = relays.find(r => r.event === 'game:defender-replay')
+    expect(relayed).toBeDefined()
+    const data = relayed?.data as { defReplay: unknown; defenderWon: boolean }
+    expect(data?.defReplay).toEqual(fakeDefReplay)
+    expect(data?.defenderWon).toBe(true)
+  })
+})
+
+describe('game:over', () => {
+  it('relays game:over to the room (excluding sender)', () => {
+    const { trigger, relays } = makeTestDoubles('s-1')
+    trigger('game:over', { lobbyId: LOBBY_ID, winner: 'attacker' })
+
+    const relayed = relays.find(r => r.event === 'game:over')
+    expect(relayed).toBeDefined()
+    expect((relayed?.data as { winner: string })?.winner).toBe('attacker')
   })
 })
