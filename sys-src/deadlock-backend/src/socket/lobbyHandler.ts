@@ -50,6 +50,32 @@ export function registerLobbyHandlers(io: Server, socket: Socket) {
     }
   })
 
+  // ── Game events (relayed between the two players) ──────────────────────────
+
+  // Attacker picks a map → broadcast game:start to the whole room (both players)
+  socket.on('game:map-selected', ({ lobbyId, mapId }: { lobbyId: string; mapId: string }) => {
+    io.to(lobbyId).emit('game:start', { mapId })
+  })
+
+  // Relay attacker replay to opponent (exclude sender via socket.to)
+  socket.on('game:attacker-replay', ({ lobbyId, replay }: { lobbyId: string; replay: unknown }) => {
+    socket.to(lobbyId).emit('game:attacker-replay', { replay })
+  })
+
+  // Relay defender result to opponent
+  socket.on('game:defender-replay', ({
+    lobbyId, defReplay, defenderWon,
+  }: { lobbyId: string; defReplay: unknown; defenderWon: boolean }) => {
+    socket.to(lobbyId).emit('game:defender-replay', { defReplay, defenderWon })
+  })
+
+  // Relay game-over signal to opponent
+  socket.on('game:over', ({ lobbyId, winner }: { lobbyId: string; winner: string }) => {
+    socket.to(lobbyId).emit('game:over', { winner })
+  })
+
+  // ── Lifecycle ───────────────────────────────────────────────────────────────
+
   socket.on('disconnecting', () => {
     for (const room of socket.rooms) {
       if (room === socket.id) continue
