@@ -1,10 +1,10 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { io, Socket } from 'socket.io-client'
+import { router } from '@/router'
 
 export type PlayerStatus = 'connected' | 'ready'
 
-// Spiegelt LobbyPlayer vom Backend 1:1 wider (id = Socket-ID)
 interface LobbyPlayer {
   id: string
   name: string
@@ -12,25 +12,49 @@ interface LobbyPlayer {
 }
 
 /**
- * Pinia Store für den Online-Lobby-Zustand.
- * Kapselt die Socket.io-Verbindung — LobbyView und GameView
- * kommunizieren nur über diesen Store, nie direkt mit dem Socket.
+ * Pinia store for online lobby state.
+ * Encapsulates the Socket.IO connection — views communicate only through
+ * this store, never directly with the socket.
  *
- * Lebenszyklus: connect() → setReady() → [match-start Event] → disconnect()
+ * Lifecycle: connect() → setReady() → [match-start event] → disconnect()
  */
 export const useLobbyStore = defineStore('lobby', () => {
   const lobbyId = ref<string | null>(null)
   const players = ref<LobbyPlayer[]>([])
-  // Socket wird als lokale Variable gehalten — kein ref() nötig, kein reaktiver Overhead
+  const error = ref<string | null>(null)
+  const matchStarted = ref(false)
+
+  // Socket is a local variable — no reactive overhead needed
   let socket: Socket | null = null
 
   function connect(id: string, playerName: string) {
     lobbyId.value = id
-    // Vite-Proxy leitet /socket.io an backend:3000 weiter (vite.config.ts)
+    error.value = null
+    matchStarted.value = false
+
+    // Vite proxy forwards /socket.io to backend:3000 (vite.config.ts)
     socket = io({ path: '/socket.io' })
     socket.emit('join-lobby', { lobbyId: id, playerName })
+
     socket.on('lobby-update', (updated: LobbyPlayer[]) => {
-      players.value = updated  // LobbyView reagiert reaktiv auf diese Änderung
+      players.value = updated
+    })
+
+    socket.on('lobby-full', () => {
+      error.value = 'Diese Lobby ist voll.'
+    })
+
+    socket.on('lobby-error', ({ message }: { message: string }) => {
+      error.value = message
+    })
+
+    socket.on('opponent-disconnected', () => {
+      error.value = 'Gegner hat die Verbindung getrennt.'
+    })
+
+    socket.on('match-start', ({ lobbyId: matchLobbyId }: { lobbyId: string; players: LobbyPlayer[] }) => {
+      matchStarted.value = true
+      router.push(`/game?mode=online&lobby=${matchLobbyId}`)
     })
   }
 
@@ -38,12 +62,18 @@ export const useLobbyStore = defineStore('lobby', () => {
     socket?.emit('player-ready', { lobbyId: lobbyId.value })
   }
 
+  function clearError() {
+    error.value = null
+  }
+
   function disconnect() {
     socket?.disconnect()
     socket = null
     lobbyId.value = null
     players.value = []
+    error.value = null
+    matchStarted.value = false
   }
 
-  return { lobbyId, players, connect, setReady, disconnect }
+  return { lobbyId, players, error, matchStarted, connect, setReady, clearError, disconnect }
 })
