@@ -11,28 +11,53 @@ interface LobbyPlayer {
   status: PlayerStatus
 }
 
-/**
- * Pinia store for online lobby state.
- * Encapsulates the Socket.IO connection — views communicate only through
- * this store, never directly with the socket.
- *
- * Lifecycle: connect() → setReady() → [match-start event] → disconnect()
- */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function makeChannel<T>() {
+  const queue: T[] = []
+  let listener: ((item: T) => void) | null = null
+  return {
+    receive(item: T) {
+      if (listener) {
+        listener(item)
+        listener = null
+      } else {
+        queue.push(item)
+      }
+    },
+    wait(cb: (item: T) => void) {
+      if (queue.length > 0) {
+        cb(queue.shift()!)
+      } else {
+        listener = cb
+      }
+    },
+    reset() {
+      queue.length = 0
+      listener = null
+    },
+  }
+}
+
 export const useLobbyStore = defineStore('lobby', () => {
   const lobbyId = ref<string | null>(null)
   const players = ref<LobbyPlayer[]>([])
   const error = ref<string | null>(null)
   const matchStarted = ref(false)
+  const myRole = ref<'attacker' | 'defender' | null>(null)
 
-  // Socket is a local variable — no reactive overhead needed
   let socket: Socket | null = null
+
+  const gameStartCh = makeChannel<string>()
+  const attackerReplayCh = makeChannel<unknown>()
+  const defenderReplyCh = makeChannel<{ defReplay: unknown; defenderWon: boolean }>()
+  const gameOverCh = makeChannel<string>()
 
   function connect(id: string, playerName: string) {
     lobbyId.value = id
     error.value = null
     matchStarted.value = false
+    myRole.value = null
 
-    // Vite proxy forwards /socket.io to backend:3000 (vite.config.ts)
     socket = io({ path: '/socket.io' })
     socket.emit('join-lobby', { lobbyId: id, playerName })
 
@@ -52,9 +77,26 @@ export const useLobbyStore = defineStore('lobby', () => {
       error.value = 'Gegner hat die Verbindung getrennt.'
     })
 
-    socket.on('match-start', ({ lobbyId: matchLobbyId }: { lobbyId: string; players: LobbyPlayer[] }) => {
+    socket.on('match-start', ({ lobbyId: matchLobbyId, players: matchPlayers }: { lobbyId: string; players: LobbyPlayer[] }) => {
       matchStarted.value = true
+      myRole.value = socket?.id === matchPlayers[0]?.id ? 'attacker' : 'defender'
       router.push(`/game?mode=online&lobby=${matchLobbyId}`)
+    })
+
+    socket.on('game:start', ({ mapId }: { mapId: string }) => {
+      gameStartCh.receive(mapId)
+    })
+
+    socket.on('game:attacker-replay', ({ replay }: { replay: unknown }) => {
+      attackerReplayCh.receive(replay)
+    })
+
+    socket.on('game:defender-replay', ({ defReplay, defenderWon }: { defReplay: unknown; defenderWon: boolean }) => {
+      defenderReplyCh.receive({ defReplay, defenderWon })
+    })
+
+    socket.on('game:over', ({ winner }: { winner: string }) => {
+      gameOverCh.receive(winner)
     })
   }
 
@@ -73,7 +115,62 @@ export const useLobbyStore = defineStore('lobby', () => {
     players.value = []
     error.value = null
     matchStarted.value = false
+    myRole.value = null
+    gameStartCh.reset()
+    attackerReplayCh.reset()
+    defenderReplyCh.reset()
+    gameOverCh.reset()
   }
 
-  return { lobbyId, players, error, matchStarted, connect, setReady, clearError, disconnect }
+  function emitMapSelected(mapId: string) {
+    socket?.emit('game:map-selected', { lobbyId: lobbyId.value, mapId })
+  }
+
+  function emitAttackerReplay(replay: unknown) {
+    socket?.emit('game:attacker-replay', { lobbyId: lobbyId.value, replay })
+  }
+
+  function emitDefenderReplay(defReplay: unknown, defenderWon: boolean) {
+    socket?.emit('game:defender-replay', { lobbyId: lobbyId.value, defReplay, defenderWon })
+  }
+
+  function emitGameOver(winner: string) {
+    socket?.emit('game:over', { lobbyId: lobbyId.value, winner })
+  }
+
+  function waitForGameStart(cb: (mapId: string) => void) {
+    gameStartCh.wait(cb)
+  }
+
+  function waitForAttackerReplay(cb: (replay: unknown) => void) {
+    attackerReplayCh.wait(cb)
+  }
+
+  function waitForDefenderReply(cb: (result: { defReplay: unknown; defenderWon: boolean }) => void) {
+    defenderReplyCh.wait(cb)
+  }
+
+  function waitForGameOver(cb: (winner: string) => void) {
+    gameOverCh.wait(cb)
+  }
+
+  return {
+    lobbyId,
+    players,
+    error,
+    matchStarted,
+    myRole,
+    connect,
+    setReady,
+    clearError,
+    disconnect,
+    emitMapSelected,
+    emitAttackerReplay,
+    emitDefenderReplay,
+    emitGameOver,
+    waitForGameStart,
+    waitForAttackerReplay,
+    waitForDefenderReply,
+    waitForGameOver,
+  }
 })
