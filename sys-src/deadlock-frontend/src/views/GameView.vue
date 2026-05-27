@@ -23,11 +23,18 @@
       :state="weaponState"
       @select="onWeaponSelect"
     />
+    <!-- US2: Treffer-Feedback — kurzer roter Schleier wenn ein Leben verloren geht.
+         Selbe Bild-Sprache wie der Menü-Übergang in MainMenuView. -->
+    <div
+      class="hit-flash-overlay"
+      :class="{ flash: hitFlashing }"
+      @animationend="hitFlashing = false"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick, onUnmounted } from 'vue'
+import { ref, nextTick, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MapSelection from '@/components/MapSelection.vue'
 import RoundProgressHUD from '@/components/RoundProgressHUD.vue'
@@ -48,6 +55,7 @@ const phase = ref<'attacker' | 'defender'>('attacker')
 const weaponState = ref<WeaponState | null>(null)
 const livesRemaining = ref(0)
 const livesTotal = ref(0)
+const hitFlashing = ref(false)
 
 let engine: GameEngine | null = null
 
@@ -86,6 +94,15 @@ function onHud(s: GameHudUpdate) {
   }
 }
 
+// Treffer-Flash: sobald der Lebens-Wert sinkt, kurz roten Schleier einblenden.
+// Reset-fest gegen "lives steigt von 0 zurück auf total" beim Match-Neustart.
+watch(livesRemaining, (newV, oldV) => {
+  if (oldV !== undefined && newV < oldV) {
+    hitFlashing.value = false
+    requestAnimationFrame(() => { hitFlashing.value = true })
+  }
+})
+
 function onWeaponSelect(kind: WeaponKind) {
   engine?.selectWeapon(kind)
 }
@@ -123,5 +140,19 @@ canvas {
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
+}
+
+/* — Treffer-Flash — kürzer und subtiler als der Menü-Flash (300ms statt 600ms) — */
+.hit-flash-overlay {
+  position: absolute; inset: 0; z-index: 50;
+  background: #E24B4A;
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.hit-flash-overlay.flash { animation: deadlock-hit-flash 0.3s ease-out forwards; }
+@keyframes deadlock-hit-flash {
+  0%   { opacity: 0.45; }
+  100% { opacity: 0; }
 }
 </style>
