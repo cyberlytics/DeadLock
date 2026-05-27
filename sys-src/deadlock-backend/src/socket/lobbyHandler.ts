@@ -74,6 +74,11 @@ export function registerLobbyHandlers(io: Server, socket: Socket) {
     socket.to(lobbyId).emit('game:over', { winner })
   })
 
+  // Relay live position frame to opponent for real-time spectating
+  socket.on('game:live-frame', ({ lobbyId, frame }: { lobbyId: string; frame: unknown }) => {
+    socket.to(lobbyId).emit('game:live-frame', { frame })
+  })
+
   // ── Lifecycle ───────────────────────────────────────────────────────────────
 
   socket.on('disconnecting', () => {
