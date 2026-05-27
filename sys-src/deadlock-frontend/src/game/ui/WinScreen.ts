@@ -24,9 +24,10 @@ export class WinScreen {
     const sw = this.app.screen.width
     const sh = this.app.screen.height
 
-    const accentColor = this.winner === 'attacker' ? 0x7F77DD : 0x00BBAA
-    const accentHex   = this.winner === 'attacker' ? '#7F77DD' : '#00BBAA'
-    const winnerText  = this.winner === 'attacker' ? 'ANGREIFER GEWINNT' : 'VERTEIDIGER GEWINNT'
+    // Verteidiger-Sieg = Angreifer hat alle Match-Leben verloren → aus Spielersicht "Game Over".
+    const accentColor = this.winner === 'attacker' ? 0x7F77DD : 0xE24B4A
+    const accentHex   = this.winner === 'attacker' ? '#7F77DD' : '#E24B4A'
+    const winnerText  = this.winner === 'attacker' ? 'ANGREIFER GEWINNT' : 'GAME OVER'
 
     this.container = new Container()
 
