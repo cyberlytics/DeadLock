@@ -326,4 +326,43 @@ describe('useLobbyStore – live frame methods', () => {
 
     expect(received).toHaveLength(0)
   })
+
+  it('emitLiveShot emits game:live-shot with shot payload', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+    vi.clearAllMocks()
+    store.emitLiveShot({ startX: 10, startY: 20, vx: 300, vy: 0 })
+
+    expect(mockSocket.emit).toHaveBeenCalledWith('game:live-shot', {
+      lobbyId: 'ABC123',
+      shot: { startX: 10, startY: 20, vx: 300, vy: 0 },
+    })
+  })
+
+  it('onLiveShot callback is called when game:live-shot fires', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    const received: unknown[] = []
+    store.onLiveShot((s) => received.push(s))
+
+    const handler = getHandler('game:live-shot')
+    handler?.({ shot: { startX: 5, startY: 10, vx: 200, vy: -100 } })
+
+    expect(received).toEqual([{ startX: 5, startY: 10, vx: 200, vy: -100 }])
+  })
+
+  it('offLiveShot stops the shot callback from being invoked', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    const received: unknown[] = []
+    store.onLiveShot((s) => received.push(s))
+    store.offLiveShot()
+
+    const handler = getHandler('game:live-shot')
+    handler?.({ shot: { startX: 1, startY: 2, vx: 100, vy: 0 } })
+
+    expect(received).toHaveLength(0)
+  })
 })

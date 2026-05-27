@@ -21,6 +21,7 @@ let capturedAttackerOnHit: (() => void) | null = null
 let capturedAttackerOnLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | null = null
 let capturedDefenderOnComplete: ((defReplay: DefenderReplayData, defenderWon: boolean) => void) | null = null
 let capturedDefenderOnLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | null = null
+let capturedDefenderOnLiveShot: ((startX: number, startY: number, vx: number, vy: number) => void) | null = null
 
 const mockAttackerMount = vi.fn()
 const mockAttackerDestroy = vi.fn()
@@ -28,6 +29,7 @@ const mockDefenderMount = vi.fn()
 const mockDefenderDestroy = vi.fn()
 const mockSpectatorMount = vi.fn()
 const mockSpectatorUpdateLiveFrame = vi.fn()
+const mockSpectatorAddLiveShotArrow = vi.fn()
 const mockSpectatorDestroy = vi.fn()
 let capturedCountdownOnDone: (() => void) | null = null
 
@@ -49,9 +51,11 @@ vi.mock('@/game/scenes/DefenderScene', () => ({
   DefenderScene: vi.fn().mockImplementation(
     (_app: unknown, _map: unknown, _replay: unknown,
      onComplete: (dr: DefenderReplayData, dw: boolean) => void,
-     onLiveFrame?: (x: number, y: number, f: 1 | -1) => void) => {
+     onLiveFrame?: (x: number, y: number, f: 1 | -1) => void,
+     onLiveShot?: (sx: number, sy: number, vx: number, vy: number) => void) => {
       capturedDefenderOnComplete = onComplete
       capturedDefenderOnLiveFrame = onLiveFrame ?? null
+      capturedDefenderOnLiveShot = onLiveShot ?? null
       return { mount: mockDefenderMount, destroy: mockDefenderDestroy }
     },
   ),
@@ -61,6 +65,7 @@ vi.mock('@/game/scenes/SpectatorScene', () => ({
   SpectatorScene: vi.fn().mockImplementation(() => ({
     mount: mockSpectatorMount,
     updateLiveFrame: mockSpectatorUpdateLiveFrame,
+    addLiveShotArrow: mockSpectatorAddLiveShotArrow,
     destroy: mockSpectatorDestroy,
   })),
 }))
@@ -96,6 +101,7 @@ beforeEach(() => {
   capturedAttackerOnLiveFrame = null
   capturedDefenderOnComplete = null
   capturedDefenderOnLiveFrame = null
+  capturedDefenderOnLiveShot = null
   capturedCountdownOnDone = null
 })
 
@@ -172,6 +178,7 @@ describe('GameEngine.runDefenderRound()', () => {
       expect.anything(), expect.anything(), fakeReplay,
       expect.any(Function),
       expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
+      expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
     )
   })
 
@@ -181,6 +188,13 @@ describe('GameEngine.runDefenderRound()', () => {
     engine.runDefenderRound(fakeReplay, vi.fn(), onLiveFrame)
     expect(capturedDefenderOnLiveFrame).toBe(onLiveFrame)
   })
+
+  it('forwards the onLiveShot callback to DefenderScene', () => {
+    const engine = makeEngine()
+    const onLiveShot = vi.fn()
+    engine.runDefenderRound(fakeReplay, vi.fn(), undefined, onLiveShot)
+    expect(capturedDefenderOnLiveShot).toBe(onLiveShot)
+  })
 })
 
 describe('GameEngine.startSpectator()', () => {
@@ -189,6 +203,7 @@ describe('GameEngine.startSpectator()', () => {
     const handle = engine.startSpectator(null)
     expect(mockSpectatorMount).toHaveBeenCalledOnce()
     expect(handle).toHaveProperty('updateLiveFrame')
+    expect(handle).toHaveProperty('addLiveShotArrow')
     expect(handle).toHaveProperty('stop')
   })
 
@@ -197,6 +212,13 @@ describe('GameEngine.startSpectator()', () => {
     const handle = engine.startSpectator(null)
     handle.updateLiveFrame(10, 20, 1)
     expect(mockSpectatorUpdateLiveFrame).toHaveBeenCalledWith(10, 20, 1)
+  })
+
+  it('handle.addLiveShotArrow delegates to SpectatorScene.addLiveShotArrow', () => {
+    const engine = makeEngine()
+    const handle = engine.startSpectator(null)
+    handle.addLiveShotArrow(5, 10, 300, -50)
+    expect(mockSpectatorAddLiveShotArrow).toHaveBeenCalledWith(5, 10, 300, -50)
   })
 
   it('handle.stop destroys the SpectatorScene', () => {

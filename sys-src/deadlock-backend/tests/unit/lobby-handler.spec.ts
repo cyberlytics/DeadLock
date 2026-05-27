@@ -245,3 +245,15 @@ describe('game:live-frame', () => {
     expect((relayed?.data as { frame: unknown })?.frame).toEqual(frame)
   })
 })
+
+describe('game:live-shot', () => {
+  it('relays game:live-shot to the room (excluding sender)', () => {
+    const { trigger, relays } = makeTestDoubles('s-1')
+    const shot = { startX: 10, startY: 20, vx: 300, vy: 0 }
+    trigger('game:live-shot', { lobbyId: LOBBY_ID, shot })
+
+    const relayed = relays.find(r => r.event === 'game:live-shot')
+    expect(relayed).toBeDefined()
+    expect((relayed?.data as { shot: unknown })?.shot).toEqual(shot)
+  })
+})

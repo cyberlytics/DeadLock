@@ -18,6 +18,9 @@ const mockEmitGameOver = vi.fn()
 const mockEmitLiveFrame = vi.fn()
 const mockOnLiveFrame = vi.fn()
 const mockOffLiveFrame = vi.fn()
+const mockEmitLiveShot = vi.fn()
+const mockOnLiveShot = vi.fn()
+const mockOffLiveShot = vi.fn()
 const mockWaitForAttackerReplay = vi.fn()
 const mockWaitForDefenderReply = vi.fn()
 const mockWaitForGameOver = vi.fn()
@@ -38,6 +41,9 @@ vi.mock('@/stores/lobby', () => ({
     emitLiveFrame: mockEmitLiveFrame,
     onLiveFrame: mockOnLiveFrame,
     offLiveFrame: mockOffLiveFrame,
+    emitLiveShot: mockEmitLiveShot,
+    onLiveShot: mockOnLiveShot,
+    offLiveShot: mockOffLiveShot,
     disconnect: mockDisconnect,
   }),
 }))
@@ -49,7 +55,7 @@ const mockRunAttackerRound = vi.fn()
 const mockRunDefenderRound = vi.fn()
 const mockDestroy = vi.fn()
 // startSpectator returns a handle; showYourTurn fires onDone immediately (instant countdown)
-const mockSpectatorHandle = { updateLiveFrame: vi.fn(), stop: vi.fn() }
+const mockSpectatorHandle = { updateLiveFrame: vi.fn(), addLiveShotArrow: vi.fn(), stop: vi.fn() }
 const mockStartSpectator = vi.fn().mockReturnValue(mockSpectatorHandle)
 const mockShowYourTurn = vi.fn().mockImplementation((onDone: () => void) => onDone())
 
@@ -279,6 +285,74 @@ describe('GameView online mode – attacker round transitions', () => {
     await flushPromises()
     expect(wrapper.find('canvas').exists()).toBe(true)
     expect(mockRunAttackerRound).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+})
+
+// ── Live-shot streaming ────────────────────────────────────────────────────
+
+describe('GameView online mode – live-shot streaming', () => {
+  it('registers onLiveShot when attacker starts spectating after goal', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    mockWaitForDefenderReply.mockImplementation(() => {/* hold */})
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    const [, onGoal] = mockRunAttackerRound.mock.calls[0] ?? []
+    onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    expect(mockOnLiveShot).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('calls offLiveShot when defender reply arrives (attacker side)', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = null
+    mockWaitForDefenderReply.mockImplementation((cb: (r: { defReplay: unknown; defenderWon: boolean }) => void) => {
+      defenderCb = cb
+    })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    const [, onGoal] = mockRunAttackerRound.mock.calls[0] ?? []
+    onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    defenderCb?.({ defReplay: { frames: [], arrows: [], mapId: 'flatland', duration: 1 }, defenderWon: false })
+    await flushPromises()
+
+    expect(mockOffLiveShot).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('passes onLiveShot callback to runDefenderRound (defender side)', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    // Invoke the replay callback captured by the component to trigger runDefenderRound
+    const replayCb = mockWaitForAttackerReplay.mock.calls[0]?.[0] as ((r: unknown) => void) | undefined
+    replayCb?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    // 4th arg to runDefenderRound is the onLiveShot callback
+    const onLiveShot = mockRunDefenderRound.mock.calls[0]?.[3] as
+      ((startX: number, startY: number, vx: number, vy: number) => void) | undefined
+    expect(typeof onLiveShot).toBe('function')
+
+    onLiveShot?.(10, 20, 300, 0)
+    expect(mockEmitLiveShot).toHaveBeenCalledWith({ startX: 10, startY: 20, vx: 300, vy: 0 })
     wrapper.unmount()
   })
 })
