@@ -167,10 +167,19 @@ export class DefenderScene {
 
     if (down && (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3')) {
       const key = e.code === 'Digit1' ? '1' : e.code === 'Digit2' ? '2' : '3'
-      const prev = this.weapons
-      this.weapons = selectWeapon(this.weapons, key)
-      if (this.weapons !== prev) this.emitHud()
+      this.applySelection(key)
     }
+  }
+
+  /** UI-Klick auf einen Waffen-Button: gleiche Logik wie der Hotkey. */
+  selectWeaponInput(input: string) {
+    this.applySelection(input)
+  }
+
+  private applySelection(input: string) {
+    const prev = this.weapons
+    this.weapons = selectWeapon(this.weapons, input)
+    if (this.weapons !== prev) this.emitHud()
   }
 
   private onCanvasClick = (e: MouseEvent) => {

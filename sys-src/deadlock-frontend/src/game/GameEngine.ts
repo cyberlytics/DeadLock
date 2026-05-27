@@ -25,6 +25,7 @@ export class GameEngine {
 
   private defenderReplays: DefenderReplayData[] = []
   private roundsCompleted = 0
+  private activeDefenderScene: DefenderScene | null = null
 
   private onProgress:  ((completed: number) => void) | null = null
   private onMainMenu:  (() => void) | null = null
@@ -96,6 +97,7 @@ export class GameEngine {
       (defReplay, defenderWon) => {
         this.defenderReplays.push(defReplay)
         defenderScene.destroy()
+        this.activeDefenderScene = null
 
         if (defenderWon) {
           this.startAttackerPhase()
@@ -108,7 +110,13 @@ export class GameEngine {
       },
       (hud) => this.onHud?.({ phase: 'defender', defender: hud }),
     )
+    this.activeDefenderScene = defenderScene
     defenderScene.mount()
+  }
+
+  /** Forwards a UI weapon selection (button click) to the currently active DefenderScene. */
+  selectWeapon(input: string) {
+    this.activeDefenderScene?.selectWeaponInput(input)
   }
 
   private showWinScreen(winner: 'attacker' | 'defender') {
