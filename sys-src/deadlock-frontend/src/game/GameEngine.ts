@@ -116,21 +116,16 @@ export class GameEngine {
       this.mapData!,
       attackerReplay,
       this.matchLives,
-      this.recordHit,
-      (defReplay, defenderWon) => {
+      (defReplay) => {
         this.defenderReplays.push(defReplay)
         defenderScene.destroy()
         this.activeDefenderScene = null
-
-        if (defenderWon) {
-          // Ghost-Pool leer → das Match ist vorbei.
-          this.showWinScreen('defender')
-        } else {
-          const cd = new CountdownOverlay(this.app, 'NEUE PHASE', 3, () => {
-            this.startAttackerPhase()
-          })
-          cd.mount()
-        }
+        // Verteidiger-Phase kann das Match nie beenden — sie ist rein vorbereitend.
+        // Immer in die nächste Angreifer-Phase wechseln.
+        const cd = new CountdownOverlay(this.app, 'NEUE PHASE', 3, () => {
+          this.startAttackerPhase()
+        })
+        cd.mount()
       },
       (hud) => this.onHud?.({ phase: 'defender', defender: hud }),
     )

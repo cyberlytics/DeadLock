@@ -35,8 +35,7 @@ import {
   pixelToTile,
   defenderArrowSpawnTile,
 } from '../defender/placement'
-import { intersectsTrap } from '../defender/trap'
-import { intersectsObstacle, obstacleHitbox } from '../defender/obstacle'
+import { obstacleHitbox } from '../defender/obstacle'
 import { drawTrapGraphic, drawObstacleGraphic } from '../defender/sprites'
 
 function getAction(s: MovementState): CharacterAction {
@@ -65,27 +64,23 @@ interface ObstacleEntity {
   graphic: Graphics
 }
 
-// Sekunden ohne neue Treffer nach jedem Treffer — verhindert, dass eine persistente Falle
-// in zwei aufeinander folgenden Frames mehrere Leben abzieht.
-const HIT_INVULN_SECONDS = 0.5
-
 export interface DefenderHudUpdate {
   weapons: WeaponState
   lives: LivesState
 }
 
-export interface HitResult {
-  lives: LivesState
-  eliminated: boolean
-}
-
+/**
+ * Verteidiger-Phase: rein vorbereitend. Der Geist spielt das Replay ab,
+ * der Verteidiger platziert Fallen / Pfeile / Hindernisse für *zukünftige*
+ * Angreifer-Phasen (US5 Persistenz). Lebensverluste passieren ausschließlich
+ * in der AttackerScene, nie hier — der Geist ist immun.
+ */
 export class DefenderScene {
   private app: Application
   private mapData: TileMapData
   private replay: ReplayData
-  private onComplete: (defReplay: DefenderReplayData, defenderWon: boolean) => void
+  private onComplete: (defReplay: DefenderReplayData) => void
   private onHudUpdate?: (s: DefenderHudUpdate) => void
-  private recordHit: () => HitResult
 
   private worldContainer = new Container()
   private tileMap!: TileMap
@@ -103,20 +98,18 @@ export class DefenderScene {
   private defElapsed = 0
   private defFrames: ReplayFrame[] = []
 
-  // Aufzeichnung der Platzierungen für das Replay (US2 + US5)
   private arrowPlacements: ArrowPlacement[] = []
   private trapPlacements: TrapPlacement[] = []
   private obstaclePlacements: ObstaclePlacement[] = []
 
-  // Laufzeit-Entitäten
   private activeArrows: ActiveArrow[] = []
   private traps: TrapEntity[] = []
   private obstacles: ObstacleEntity[] = []
 
-  // US2: Auswahl + Vorrat. Lives leben jetzt im GameEngine-Pool (match-wide).
   private weapons: WeaponState = createWeaponState()
+  // Match-Pool aus GameEngine — wird hier nur für die HUD-Anzeige gespiegelt,
+  // nie verändert (Verteidiger-Phase nimmt keine Treffer entgegen).
   private lives: LivesState
-  private invulnTimer = 0
 
   private finished = false
   private ticker: ((t: { deltaMS: number }) => void) | null = null
@@ -125,16 +118,14 @@ export class DefenderScene {
     app: Application,
     mapData: TileMapData,
     replay: ReplayData,
-    initialLives: LivesState,
-    recordHit: () => HitResult,
-    onComplete: (defReplay: DefenderReplayData, defenderWon: boolean) => void,
+    matchLives: LivesState,
+    onComplete: (defReplay: DefenderReplayData) => void,
     onHudUpdate?: (s: DefenderHudUpdate) => void,
   ) {
     this.app = app
     this.mapData = mapData
     this.replay = replay
-    this.lives = initialLives
-    this.recordHit = recordHit
+    this.lives = matchLives
     this.onComplete = onComplete
     this.onHudUpdate = onHudUpdate
   }
@@ -197,12 +188,9 @@ export class DefenderScene {
     if (!canPlace(this.weapons)) return
 
     if (this.weapons.selected === 'arrow') {
-      // Pfeil fliegt immer aus der Tile, in der der Verteidiger gerade steht —
-      // Klick-Position ist nur der Auslöser, keine Tile-Auswahl.
       const { tileX, tileY } = defenderArrowSpawnTile(this.defMovState.x, this.defMovState.y)
       this.placeArrow(tileX, tileY)
     } else {
-      // Falle / Block: Tile aus Klick-Position, nur leere AIR-Tiles ohne Überlappung.
       const worldClickX = e.clientX - this.worldContainer.x
       const worldClickY = e.clientY - this.worldContainer.y
       const { tileX, tileY } = pixelToTile(worldClickX, worldClickY, TILE_SIZE)
@@ -263,7 +251,6 @@ export class DefenderScene {
   private update(dt: number, deltaMS: number) {
     this.replayElapsed += deltaMS
     this.defElapsed += deltaMS
-    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt)
 
     this.ghostFrame = this.interpolate(this.replayElapsed)
     this.attackerSprite.container.x = this.ghostFrame.x + PLAYER_W / 2
@@ -295,12 +282,12 @@ export class DefenderScene {
 
     this.updateArrows(dt)
     this.updateObstacleGraphics()
-    this.checkPersistentCollisions()
 
     this.updateCamera(this.ghostFrame.x, this.ghostFrame.y)
 
+    // Phase endet ausschließlich, wenn das Angreifer-Replay komplett abgespielt ist.
     if (!this.finished && this.replayElapsed >= this.replay.duration) {
-      this.finish(false)
+      this.finish()
     }
   }
 
@@ -322,17 +309,11 @@ export class DefenderScene {
       if (arrow.x < 0 || arrow.x > worldW || arrow.y < 0 || arrow.y > worldH) {
         this.removeArrowGraphic(arrow); return false
       }
-
-      if (this.aabbHitsGhost(arrow.x - ARROW_W / 2, arrow.y - ARROW_H / 2, ARROW_W, ARROW_H)) {
-        this.removeArrowGraphic(arrow)
-        this.applyGhostHit()
-        return false
-      }
+      // Bewusst keine Ghost-Kollision in der Verteidiger-Phase — der Geist ist immun.
       return true
     })
   }
 
-  // Obstacles werden per Sinus-Easing animiert; Grafik nur neu positionieren.
   private updateObstacleGraphics() {
     for (const ob of this.obstacles) {
       const box = obstacleHitbox(ob.placement, this.defElapsed)
@@ -342,48 +323,12 @@ export class DefenderScene {
     }
   }
 
-  // Trap-Tiles + Obstacles werden jeden Frame gegen den Ghost geprüft (multi-hit mit Invuln-Cooldown).
-  private checkPersistentCollisions() {
-    if (this.invulnTimer > 0) return
-
-    for (const t of this.traps) {
-      if (intersectsTrap(t.placement, this.ghostFrame.x, this.ghostFrame.y)) {
-        this.applyGhostHit()
-        return
-      }
-    }
-    for (const ob of this.obstacles) {
-      if (intersectsObstacle(ob.placement, this.ghostFrame.x, this.ghostFrame.y, this.defElapsed)) {
-        this.applyGhostHit()
-        return
-      }
-    }
-  }
-
-  private aabbHitsGhost(x: number, y: number, w: number, h: number): boolean {
-    return (
-      x < this.ghostFrame.x + PLAYER_W &&
-      x + w > this.ghostFrame.x &&
-      y < this.ghostFrame.y + PLAYER_H &&
-      y + h > this.ghostFrame.y
-    )
-  }
-
-  private applyGhostHit() {
-    if (this.finished) return
-    const result = this.recordHit()
-    this.lives = result.lives
-    this.invulnTimer = HIT_INVULN_SECONDS
-    this.emitHud()
-    if (result.eliminated) this.finish(true)
-  }
-
   private removeArrowGraphic(arrow: ActiveArrow) {
     this.worldContainer.removeChild(arrow.graphic)
     arrow.graphic.destroy()
   }
 
-  private finish(defenderWon: boolean) {
+  private finish() {
     if (this.finished) return
     this.finished = true
     const defReplay: DefenderReplayData = {
@@ -394,7 +339,7 @@ export class DefenderScene {
       mapId: this.mapData.id,
       duration: this.defElapsed,
     }
-    this.onComplete(defReplay, defenderWon)
+    this.onComplete(defReplay)
   }
 
   private emitHud() {
@@ -447,4 +392,3 @@ export class DefenderScene {
     this.worldContainer.destroy({ children: true })
   }
 }
-
