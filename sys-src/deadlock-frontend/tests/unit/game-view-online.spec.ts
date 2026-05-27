@@ -229,6 +229,34 @@ describe('GameView online mode – attacker round transitions', () => {
     wrapper.unmount()
   })
 
+  it('always accumulates defender replay regardless of defenderWon', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = null
+    mockWaitForDefenderReply.mockImplementation((cb: (r: { defReplay: unknown; defenderWon: boolean }) => void) => {
+      defenderCb = cb
+    })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    const [, onGoal] = mockRunAttackerRound.mock.calls[0] ?? []
+    onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    const fakeDefReplay = { frames: [], arrows: [], mapId: 'flatland', duration: 1 }
+    defenderCb?.({ defReplay: fakeDefReplay, defenderWon: false })  // defender did NOT win
+    await flushPromises()
+
+    // Round 2 must receive the defender replay even though defenderWon was false
+    const [round2Replays] = mockRunAttackerRound.mock.calls[1] ?? []
+    expect(round2Replays).toHaveLength(1)
+    expect(round2Replays[0]).toEqual(fakeDefReplay)
+    wrapper.unmount()
+  })
+
   it('canvas stays in DOM across spectator→active transition (attacker side)', async () => {
     mockMyRole = 'attacker'
     mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
