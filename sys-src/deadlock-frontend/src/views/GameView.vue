@@ -15,6 +15,10 @@
     <div v-if="waitingMessage" class="waiting-overlay">
       <p class="waiting-text">{{ waitingMessage }}</p>
     </div>
+    <div v-if="gameOverWinner" class="waiting-overlay game-over-overlay">
+      <p class="waiting-text">{{ gameOverWinner === 'attacker' ? 'ANGREIFER GEWINNT' : 'VERTEIDIGER GEWINNT' }}</p>
+      <button class="game-over-btn" @click="onGameOverExit">Zum Hauptmenü</button>
+    </div>
   </div>
 </template>
 
@@ -32,6 +36,7 @@ const router = useRouter()
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const roundsCompleted = ref(0)
 const waitingMessage = ref<string | null>(null)
+const gameOverWinner = ref<'attacker' | 'defender' | null>(null)
 
 const isOnline = route.query.mode === 'online'
 const showMapSelect = ref(!route.query.map && (!isOnline || false))
@@ -82,7 +87,7 @@ if (isOnline) {
   const lobby = useLobbyStore()
 
   lobby.waitForGameOver((winner) => {
-    waitingMessage.value = winner === 'attacker' ? 'Angreifer gewinnt!' : 'Verteidiger gewinnt!'
+    gameOverWinner.value = winner as 'attacker' | 'defender'
   })
 
   if (lobby.myRole === 'defender') {
@@ -118,7 +123,7 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
       if (roundsCompleted.value >= ROUNDS_TO_WIN) {
         const lobby = useLobbyStore()
         lobby.emitGameOver('attacker')
-        waitingMessage.value = 'Du hast gewonnen!'
+        gameOverWinner.value = 'attacker'
         return
       }
       waitingMessage.value = 'Warte auf Gegner…'
@@ -133,7 +138,7 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
     () => {
       const lobby = useLobbyStore()
       lobby.emitGameOver('defender')
-      waitingMessage.value = 'Verteidiger gewinnt!'
+      gameOverWinner.value = 'defender'
     },
   )
 }
@@ -154,6 +159,12 @@ function runDefenderLoop() {
       },
     )
   })
+}
+
+function onGameOverExit() {
+  const lobby = useLobbyStore()
+  lobby.disconnect()
+  router.push('/')
 }
 
 onUnmounted(() => engine?.destroy())
@@ -189,5 +200,28 @@ canvas {
   color: #e0d6b8;
   font-size: 1.5rem;
   font-family: 'Press Start 2P', monospace;
+}
+
+.game-over-overlay {
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.game-over-btn {
+  padding: 0.75rem 2rem;
+  background: transparent;
+  border: 2px solid #7F77DD;
+  color: #7F77DD;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.9rem;
+  font-weight: bold;
+  letter-spacing: 2px;
+  cursor: pointer;
+  text-transform: uppercase;
+}
+
+.game-over-btn:hover {
+  background: #7F77DD;
+  color: #1A1A18;
 }
 </style>
