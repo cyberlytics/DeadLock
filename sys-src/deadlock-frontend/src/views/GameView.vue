@@ -51,7 +51,7 @@ const canvasRef = ref<HTMLCanvasElement | null>(null)
 const showMapSelect = ref(!route.query.map)
 const roundsCompleted = ref(0)
 
-const phase = ref<'attacker' | 'defender'>('attacker')
+const phase = ref<'attacker' | 'defender' | 'transition'>('attacker')
 const weaponState = ref<WeaponState | null>(null)
 const livesRemaining = ref(0)
 const livesTotal = ref(0)
@@ -83,6 +83,12 @@ async function initGame(mapId: string) {
 
 function onHud(s: GameHudUpdate) {
   phase.value = s.phase
+  if (s.phase === 'transition') {
+    // Während Phasen-Wechsel (Countdown-Overlay) keine phasen-spezifischen HUDs anzeigen.
+    // Lives bleiben sichtbar, weil sie match-weit gelten.
+    weaponState.value = null
+    return
+  }
   if (s.defender) {
     weaponState.value     = s.defender.weapons
     livesRemaining.value  = s.defender.lives.remaining

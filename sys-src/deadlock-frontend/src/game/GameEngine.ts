@@ -14,8 +14,10 @@ const mapModules = import.meta.glob<{ default: TileMapData }>('../assets/maps/*.
 
 export const ROUNDS_TO_WIN = 4
 
+export type GameHudPhase = 'attacker' | 'defender' | 'transition'
+
 export interface GameHudUpdate {
-  phase: 'attacker' | 'defender'
+  phase: GameHudPhase
   defender?: DefenderHudUpdate
   attacker?: AttackerHudUpdate
 }
@@ -95,6 +97,9 @@ export class GameEngine {
         if (this.roundsCompleted >= ROUNDS_TO_WIN) {
           this.showWinScreen('attacker')
         } else {
+          // Phasen-Wechsel: HUDs sollen sich nicht mehr auf die alte Phase beziehen,
+          // solange der Countdown läuft.
+          this.onHud?.({ phase: 'transition' })
           const cd = new CountdownOverlay(this.app, 'SPIELERWECHSEL', 3, () => {
             this.startDefenderPhase(attackerReplay)
           })
@@ -120,8 +125,9 @@ export class GameEngine {
         this.defenderReplays.push(defReplay)
         defenderScene.destroy()
         this.activeDefenderScene = null
-        // Verteidiger-Phase kann das Match nie beenden — sie ist rein vorbereitend.
-        // Immer in die nächste Angreifer-Phase wechseln.
+        // Phasen-Wechsel: WeaponHUD aus dem Verteidiger soll während des Countdowns nicht
+        // mehr sichtbar sein.
+        this.onHud?.({ phase: 'transition' })
         const cd = new CountdownOverlay(this.app, 'NEUE PHASE', 3, () => {
           this.startAttackerPhase()
         })
