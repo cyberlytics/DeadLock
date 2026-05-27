@@ -19,9 +19,11 @@ vi.mock('../assets/maps/*.json', () => ({}), { virtual: true })
 let capturedAttackerOnGoal: ((replay: ReplayData) => void) | null = null
 let capturedAttackerOnHit: (() => void) | null = null
 let capturedAttackerOnLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | null = null
+let capturedAttackerOnHudUpdate: ((s: unknown) => void) | null = null
 let capturedDefenderOnComplete: ((defReplay: DefenderReplayData) => void) | null = null
 let capturedDefenderOnLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | null = null
 let capturedDefenderOnLiveShot: ((startX: number, startY: number, vx: number, vy: number) => void) | null = null
+let capturedDefenderOnHudUpdate: ((s: unknown) => void) | null = null
 
 const mockAttackerMount = vi.fn()
 const mockAttackerDestroy = vi.fn()
@@ -39,10 +41,12 @@ vi.mock('@/game/scenes/AttackerScene', () => ({
      _initialLives: unknown, _recordHit: unknown,
      onGoal: (r: ReplayData) => void,
      onHit: () => void,
-     onLiveFrame?: (x: number, y: number, f: 1 | -1) => void) => {
+     onLiveFrame?: (x: number, y: number, f: 1 | -1) => void,
+     onHudUpdate?: (s: unknown) => void) => {
       capturedAttackerOnGoal = onGoal
       capturedAttackerOnHit = onHit
       capturedAttackerOnLiveFrame = onLiveFrame ?? null
+      capturedAttackerOnHudUpdate = onHudUpdate ?? null
       return { mount: mockAttackerMount, destroy: mockAttackerDestroy }
     },
   ),
@@ -54,10 +58,12 @@ vi.mock('@/game/scenes/DefenderScene', () => ({
      _matchLives: unknown,
      onComplete: (dr: DefenderReplayData) => void,
      onLiveFrame?: (x: number, y: number, f: 1 | -1) => void,
-     onLiveShot?: (sx: number, sy: number, vx: number, vy: number) => void) => {
+     onLiveShot?: (sx: number, sy: number, vx: number, vy: number) => void,
+     onHudUpdate?: (s: unknown) => void) => {
       capturedDefenderOnComplete = onComplete
       capturedDefenderOnLiveFrame = onLiveFrame ?? null
       capturedDefenderOnLiveShot = onLiveShot ?? null
+      capturedDefenderOnHudUpdate = onHudUpdate ?? null
       return { mount: mockDefenderMount, destroy: mockDefenderDestroy }
     },
   ),
@@ -101,9 +107,11 @@ beforeEach(() => {
   capturedAttackerOnGoal = null
   capturedAttackerOnHit = null
   capturedAttackerOnLiveFrame = null
+  capturedAttackerOnHudUpdate = null
   capturedDefenderOnComplete = null
   capturedDefenderOnLiveFrame = null
   capturedDefenderOnLiveShot = null
+  capturedDefenderOnHudUpdate = null
   capturedCountdownOnDone = null
 })
 
@@ -140,11 +148,12 @@ describe('GameEngine.runAttackerRound()', () => {
     const engine = makeEngine()
     const defReplays = [fakeDefReplay]
     engine.runAttackerRound(defReplays, vi.fn(), vi.fn())
-    // onLiveFrame is optional — may be undefined when not supplied
+    // onLiveFrame and onHudUpdate are optional — may be undefined when not supplied
     expect(AttackerScene).toHaveBeenCalledWith(
       expect.anything(), expect.anything(), defReplays,
       expect.anything(), expect.any(Function),
       expect.any(Function), expect.any(Function),
+      expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
       expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
     )
   })
@@ -154,6 +163,13 @@ describe('GameEngine.runAttackerRound()', () => {
     const onLiveFrame = vi.fn()
     engine.runAttackerRound([], vi.fn(), vi.fn(), onLiveFrame)
     expect(capturedAttackerOnLiveFrame).toBe(onLiveFrame)
+  })
+
+  it('forwards the onHudUpdate callback to AttackerScene', () => {
+    const engine = makeEngine()
+    const onHudUpdate = vi.fn()
+    engine.runAttackerRound([], vi.fn(), vi.fn(), undefined, onHudUpdate)
+    expect(capturedAttackerOnHudUpdate).toBe(onHudUpdate)
   })
 })
 
@@ -183,6 +199,7 @@ describe('GameEngine.runDefenderRound()', () => {
       expect.any(Function),
       expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
       expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
+      expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
     )
   })
 
@@ -198,6 +215,13 @@ describe('GameEngine.runDefenderRound()', () => {
     const onLiveShot = vi.fn()
     engine.runDefenderRound(fakeReplay, vi.fn(), undefined, onLiveShot)
     expect(capturedDefenderOnLiveShot).toBe(onLiveShot)
+  })
+
+  it('forwards the onHudUpdate callback to DefenderScene', () => {
+    const engine = makeEngine()
+    const onHudUpdate = vi.fn()
+    engine.runDefenderRound(fakeReplay, vi.fn(), undefined, undefined, onHudUpdate)
+    expect(capturedDefenderOnHudUpdate).toBe(onHudUpdate)
   })
 })
 

@@ -161,6 +161,11 @@ function handleRestart() {
   gameOverWinner.value = null
   myVoted.value = false
   opponentVoted.value = false
+  phase.value = 'attacker'
+  weaponState.value = null
+  livesRemaining.value = 0
+  livesTotal.value = 0
+  hitFlashing.value = false
   gameKey.value++  // forces Vue to unmount/remount game-container, giving PixiJS a fresh canvas
 
   const lobby = useLobbyStore()
@@ -187,6 +192,7 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
     defenderReplays,
     (replay: ReplayData) => {
       roundsCompleted.value++
+      onHud({ phase: 'transition' })
       if (roundsCompleted.value >= ROUNDS_TO_WIN) {
         lobby.emitGameOver('attacker')
         gameOverWinner.value = 'attacker'
@@ -208,6 +214,7 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
       gameOverWinner.value = 'defender'
     },
     (x, y, facing) => lobby.emitLiveFrame({ x, y, facing }),
+    (hud) => onHud({ phase: 'attacker', attacker: hud }),
   )
 }
 
@@ -216,6 +223,7 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
 function runDefenderLoop() {
   if (!engine) return
   const lobby = useLobbyStore()
+  onHud({ phase: 'transition' })
   const spectator = engine.startSpectator(null)
   lobby.onLiveFrame(({ x, y, facing }) => spectator.updateLiveFrame(x, y, facing))
   lobby.waitForAttackerReplay((replay: unknown) => {
@@ -227,11 +235,13 @@ function runDefenderLoop() {
       engine.runDefenderRound(
         replay as ReplayData,
         (defReplay, defenderWon) => {
+          onHud({ phase: 'transition' })
           lobby.emitDefenderReplay(defReplay, defenderWon)
           runDefenderLoop()
         },
         (x, y, facing) => lobby.emitLiveFrame({ x, y, facing }),
         (startX, startY, vx, vy) => lobby.emitLiveShot({ startX, startY, vx, vy }),
+        (hud) => onHud({ phase: 'defender', defender: hud }),
       )
     })
   })

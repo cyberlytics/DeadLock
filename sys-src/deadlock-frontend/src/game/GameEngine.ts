@@ -173,6 +173,7 @@ export class GameEngine {
     onGoal: (replay: ReplayData) => void,
     onHit: () => void,
     onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
+    onHudUpdate?: (s: AttackerHudUpdate) => void,
   ) {
     if (!this.mapData) return
     const scene = new AttackerScene(
@@ -184,6 +185,7 @@ export class GameEngine {
       (replay) => { scene.destroy(); onGoal(replay) },
       () => { scene.destroy(); onHit() },
       onLiveFrame,
+      onHudUpdate,
     )
     scene.mount()
   }
@@ -193,6 +195,7 @@ export class GameEngine {
     onComplete: (defReplay: DefenderReplayData, defenderWon: boolean) => void,
     onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
     onLiveShot?: (startX: number, startY: number, vx: number, vy: number) => void,
+    onHudUpdate?: (s: DefenderHudUpdate) => void,
   ) {
     if (!this.mapData) return
     const scene = new DefenderScene(
@@ -203,6 +206,7 @@ export class GameEngine {
       (defReplay) => { scene.destroy(); onComplete(defReplay, false) },
       onLiveFrame,
       onLiveShot,
+      onHudUpdate,
     )
     scene.mount()
   }
