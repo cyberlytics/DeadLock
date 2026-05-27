@@ -6,6 +6,8 @@ vi.mock('pixi.js', () => ({
   Application: vi.fn().mockImplementation(() => ({
     init: vi.fn().mockResolvedValue(undefined),
     stage: { addChild: vi.fn(), removeChild: vi.fn() },
+    screen: { width: 800, height: 600 },
+    ticker: { add: vi.fn(), remove: vi.fn() },
     destroy: vi.fn(),
   })),
 }))
@@ -16,18 +18,28 @@ vi.mock('../assets/maps/*.json', () => ({}), { virtual: true })
 // ---------- capture scene callbacks ----------
 let capturedAttackerOnGoal: ((replay: ReplayData) => void) | null = null
 let capturedAttackerOnHit: (() => void) | null = null
+let capturedAttackerOnLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | null = null
 let capturedDefenderOnComplete: ((defReplay: DefenderReplayData, defenderWon: boolean) => void) | null = null
+let capturedDefenderOnLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | null = null
 
 const mockAttackerMount = vi.fn()
 const mockAttackerDestroy = vi.fn()
 const mockDefenderMount = vi.fn()
 const mockDefenderDestroy = vi.fn()
+const mockSpectatorMount = vi.fn()
+const mockSpectatorUpdateLiveFrame = vi.fn()
+const mockSpectatorDestroy = vi.fn()
+let capturedCountdownOnDone: (() => void) | null = null
 
 vi.mock('@/game/scenes/AttackerScene', () => ({
   AttackerScene: vi.fn().mockImplementation(
-    (_app: unknown, _map: unknown, _defReplays: unknown, onGoal: (r: ReplayData) => void, onHit: () => void) => {
+    (_app: unknown, _map: unknown, _defReplays: unknown,
+     onGoal: (r: ReplayData) => void,
+     onHit: () => void,
+     onLiveFrame?: (x: number, y: number, f: 1 | -1) => void) => {
       capturedAttackerOnGoal = onGoal
       capturedAttackerOnHit = onHit
+      capturedAttackerOnLiveFrame = onLiveFrame ?? null
       return { mount: mockAttackerMount, destroy: mockAttackerDestroy }
     },
   ),
@@ -35,14 +47,33 @@ vi.mock('@/game/scenes/AttackerScene', () => ({
 
 vi.mock('@/game/scenes/DefenderScene', () => ({
   DefenderScene: vi.fn().mockImplementation(
-    (_app: unknown, _map: unknown, _replay: unknown, onComplete: (dr: DefenderReplayData, dw: boolean) => void) => {
+    (_app: unknown, _map: unknown, _replay: unknown,
+     onComplete: (dr: DefenderReplayData, dw: boolean) => void,
+     onLiveFrame?: (x: number, y: number, f: 1 | -1) => void) => {
       capturedDefenderOnComplete = onComplete
+      capturedDefenderOnLiveFrame = onLiveFrame ?? null
       return { mount: mockDefenderMount, destroy: mockDefenderDestroy }
     },
   ),
 }))
 
-// import.meta.glob mock — return empty object so loadMap isn't required for these tests
+vi.mock('@/game/scenes/SpectatorScene', () => ({
+  SpectatorScene: vi.fn().mockImplementation(() => ({
+    mount: mockSpectatorMount,
+    updateLiveFrame: mockSpectatorUpdateLiveFrame,
+    destroy: mockSpectatorDestroy,
+  })),
+}))
+
+vi.mock('@/game/ui/CountdownOverlay', () => ({
+  CountdownOverlay: vi.fn().mockImplementation(
+    (_app: unknown, _title: unknown, _sec: unknown, onDone: () => void) => {
+      capturedCountdownOnDone = onDone
+      return { mount: vi.fn().mockImplementation(() => { onDone() }) }
+    },
+  ),
+}))
+
 vi.mock('@/game/maps/TileMap', () => ({}))
 
 const { GameEngine } = await import('@/game/GameEngine')
@@ -54,7 +85,6 @@ function makeMapData() {
 function makeEngine() {
   const canvas = {} as HTMLCanvasElement
   const engine = new GameEngine(canvas)
-  // inject mapData directly via cast to bypass loadMap (avoids glob resolution)
   ;(engine as unknown as { mapData: unknown }).mapData = makeMapData()
   return engine
 }
@@ -63,7 +93,10 @@ beforeEach(() => {
   vi.clearAllMocks()
   capturedAttackerOnGoal = null
   capturedAttackerOnHit = null
+  capturedAttackerOnLiveFrame = null
   capturedDefenderOnComplete = null
+  capturedDefenderOnLiveFrame = null
+  capturedCountdownOnDone = null
 })
 
 const fakeReplay: ReplayData = { frames: [], mapId: 'test', duration: 1000 }
@@ -99,9 +132,19 @@ describe('GameEngine.runAttackerRound()', () => {
     const engine = makeEngine()
     const defReplays = [fakeDefReplay]
     engine.runAttackerRound(defReplays, vi.fn(), vi.fn())
+    // onLiveFrame is optional — may be undefined when not supplied
     expect(AttackerScene).toHaveBeenCalledWith(
-      expect.anything(), expect.anything(), defReplays, expect.any(Function), expect.any(Function),
+      expect.anything(), expect.anything(), defReplays,
+      expect.any(Function), expect.any(Function),
+      expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
     )
+  })
+
+  it('forwards the onLiveFrame callback to AttackerScene', () => {
+    const engine = makeEngine()
+    const onLiveFrame = vi.fn()
+    engine.runAttackerRound([], vi.fn(), vi.fn(), onLiveFrame)
+    expect(capturedAttackerOnLiveFrame).toBe(onLiveFrame)
   })
 })
 
@@ -126,7 +169,59 @@ describe('GameEngine.runDefenderRound()', () => {
     const engine = makeEngine()
     engine.runDefenderRound(fakeReplay, vi.fn())
     expect(DefenderScene).toHaveBeenCalledWith(
-      expect.anything(), expect.anything(), fakeReplay, expect.any(Function),
+      expect.anything(), expect.anything(), fakeReplay,
+      expect.any(Function),
+      expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
     )
+  })
+
+  it('forwards the onLiveFrame callback to DefenderScene', () => {
+    const engine = makeEngine()
+    const onLiveFrame = vi.fn()
+    engine.runDefenderRound(fakeReplay, vi.fn(), onLiveFrame)
+    expect(capturedDefenderOnLiveFrame).toBe(onLiveFrame)
+  })
+})
+
+describe('GameEngine.startSpectator()', () => {
+  it('mounts a SpectatorScene and returns a handle', () => {
+    const engine = makeEngine()
+    const handle = engine.startSpectator(null)
+    expect(mockSpectatorMount).toHaveBeenCalledOnce()
+    expect(handle).toHaveProperty('updateLiveFrame')
+    expect(handle).toHaveProperty('stop')
+  })
+
+  it('handle.updateLiveFrame delegates to SpectatorScene.updateLiveFrame', () => {
+    const engine = makeEngine()
+    const handle = engine.startSpectator(null)
+    handle.updateLiveFrame(10, 20, 1)
+    expect(mockSpectatorUpdateLiveFrame).toHaveBeenCalledWith(10, 20, 1)
+  })
+
+  it('handle.stop destroys the SpectatorScene', () => {
+    const engine = makeEngine()
+    const handle = engine.startSpectator(null)
+    handle.stop()
+    expect(mockSpectatorDestroy).toHaveBeenCalledOnce()
+  })
+
+  it('passes the attackerReplay to SpectatorScene when spectating defender phase', async () => {
+    const { SpectatorScene } = await import('@/game/scenes/SpectatorScene')
+    const engine = makeEngine()
+    engine.startSpectator(fakeReplay)
+    expect(SpectatorScene).toHaveBeenCalledWith(
+      expect.anything(), expect.anything(), fakeReplay,
+    )
+  })
+})
+
+describe('GameEngine.showYourTurn()', () => {
+  it('mounts a CountdownOverlay and calls onDone when done', () => {
+    const engine = makeEngine()
+    const onDone = vi.fn()
+    engine.showYourTurn(onDone)
+    // CountdownOverlay mock calls onDone immediately on mount()
+    expect(onDone).toHaveBeenCalledOnce()
   })
 })
