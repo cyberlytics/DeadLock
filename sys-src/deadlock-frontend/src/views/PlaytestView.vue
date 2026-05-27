@@ -19,6 +19,7 @@ import { Application } from 'pixi.js';
 import { AttackerScene } from '@/game/scenes/AttackerScene';
 import { CountdownOverlay } from '@/game/ui/CountdownOverlay';
 import type { TileMapData } from '@/game/types';
+import { createLives } from '@/game/defender/lives';
 
 const router = useRouter();
 const canvasRef = ref<HTMLCanvasElement | null>(null);
@@ -41,10 +42,15 @@ onMounted(async () => {
 
   function startScene() {
     if (!app || !mapData) return;
+    // Probelauf hat keinen Verteidiger und kein Lebenssystem — Stub mit unendlich
+    // hoher Anzahl Leben, damit der Spieler nicht versehentlich verliert.
+    const stubLives = createLives(Number.MAX_SAFE_INTEGER);
     scene = new AttackerScene(
       app,
       mapData,
       [],
+      stubLives,
+      () => ({ lives: stubLives, eliminated: false }),
       () => {
         if (!app) return;
         const overlay = new CountdownOverlay(app, 'ZIEL ERREICHT!', 2, () => {

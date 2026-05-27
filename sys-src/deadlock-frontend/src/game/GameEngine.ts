@@ -1,14 +1,32 @@
 import { Application } from 'pixi.js'
 import type { TileMapData, ReplayData, DefenderReplayData } from './types'
 import { AttackerScene } from './scenes/AttackerScene'
+import type { AttackerHudUpdate } from './scenes/AttackerScene'
 import { DefenderScene } from './scenes/DefenderScene'
+import type { DefenderHudUpdate } from './scenes/DefenderScene'
 import { CountdownOverlay } from './ui/CountdownOverlay'
 import { WinScreen } from './ui/WinScreen'
+import { createLives, takeHit, isEliminated } from './defender/lives'
+import type { LivesState } from './defender/lives'
 
 // Vite löst diesen Glob einmalig beim Build auf — alle Map-JSONs werden als lazy chunks gebündelt
 const mapModules = import.meta.glob<{ default: TileMapData }>('../assets/maps/*.json')
 
 export const ROUNDS_TO_WIN = 4
+
+export type GameHudPhase = 'attacker' | 'defender' | 'transition'
+
+export interface GameHudUpdate {
+  phase: GameHudPhase
+  defender?: DefenderHudUpdate
+  attacker?: AttackerHudUpdate
+}
+
+// Ergebnis eines Treffers — wird an die Scene zurückgegeben, damit sie auf Eliminierung reagieren kann.
+export interface HitResult {
+  lives: LivesState
+  eliminated: boolean
+}
 
 export class GameEngine {
   private app: Application
@@ -17,9 +35,15 @@ export class GameEngine {
 
   private defenderReplays: DefenderReplayData[] = []
   private roundsCompleted = 0
+  private activeDefenderScene: DefenderScene | null = null
+
+  // Match-weiter Leben-Pool: wird über alle Runden + beide Phasen geteilt.
+  // Bei 0 endet das gesamte Match (Verteidiger gewinnt).
+  private matchLives: LivesState = createLives()
 
   private onProgress:  ((completed: number) => void) | null = null
   private onMainMenu:  (() => void) | null = null
+  private onHud:       ((s: GameHudUpdate) => void) | null = null
 
   constructor(canvas: HTMLCanvasElement) {
     this.app = new Application()
@@ -38,12 +62,24 @@ export class GameEngine {
     this.mapData = mod.default
   }
 
-  start(onProgress?: (completed: number) => void, onMainMenu?: () => void) {
+  start(
+    onProgress?: (completed: number) => void,
+    onMainMenu?: () => void,
+    onHud?: (s: GameHudUpdate) => void,
+  ) {
     if (!this.mapData) return
     this.onProgress = onProgress ?? null
     this.onMainMenu = onMainMenu ?? null
+    this.onHud      = onHud      ?? null
+    this.matchLives = createLives()
     this.onProgress?.(0)
     this.startAttackerPhase()
+  }
+
+  // Wird von den Scenes bei jedem Treffer gerufen; reduziert den Match-Pool und meldet, ob das Match endet.
+  private recordHit = (): HitResult => {
+    this.matchLives = takeHit(this.matchLives)
+    return { lives: this.matchLives, eliminated: isEliminated(this.matchLives) }
   }
 
   private startAttackerPhase() {
@@ -51,15 +87,19 @@ export class GameEngine {
       this.app,
       this.mapData!,
       this.defenderReplays,
+      this.matchLives,
+      this.recordHit,
       (attackerReplay) => {
         attackerScene.destroy()
         this.roundsCompleted++
         this.onProgress?.(this.roundsCompleted)
 
         if (this.roundsCompleted >= ROUNDS_TO_WIN) {
-          // Kein Spielerwechsel-Countdown beim Sieg des Angreifers
           this.showWinScreen('attacker')
         } else {
+          // Phasen-Wechsel: HUDs sollen sich nicht mehr auf die alte Phase beziehen,
+          // solange der Countdown läuft.
+          this.onHud?.({ phase: 'transition' })
           const cd = new CountdownOverlay(this.app, 'SPIELERWECHSEL', 3, () => {
             this.startDefenderPhase(attackerReplay)
           })
@@ -70,6 +110,7 @@ export class GameEngine {
         attackerScene.destroy()
         this.showWinScreen('defender')
       },
+      (hud) => this.onHud?.({ phase: 'attacker', attacker: hud }),
     )
     attackerScene.mount()
   }
@@ -79,22 +120,28 @@ export class GameEngine {
       this.app,
       this.mapData!,
       attackerReplay,
-      (defReplay, defenderWon) => {
+      this.matchLives,
+      (defReplay) => {
         this.defenderReplays.push(defReplay)
         defenderScene.destroy()
-
-        if (defenderWon) {
-          // Kein Countdown beim Treffer — direkt neue Angreifer-Phase
+        this.activeDefenderScene = null
+        // Phasen-Wechsel: WeaponHUD aus dem Verteidiger soll während des Countdowns nicht
+        // mehr sichtbar sein.
+        this.onHud?.({ phase: 'transition' })
+        const cd = new CountdownOverlay(this.app, 'NEUE PHASE', 3, () => {
           this.startAttackerPhase()
-        } else {
-          const cd = new CountdownOverlay(this.app, 'NEUE PHASE', 3, () => {
-            this.startAttackerPhase()
-          })
-          cd.mount()
-        }
+        })
+        cd.mount()
       },
+      (hud) => this.onHud?.({ phase: 'defender', defender: hud }),
     )
+    this.activeDefenderScene = defenderScene
     defenderScene.mount()
+  }
+
+  /** Forwards a UI weapon selection (button click) to the currently active DefenderScene. */
+  selectWeapon(input: string) {
+    this.activeDefenderScene?.selectWeaponInput(input)
   }
 
   private showWinScreen(winner: 'attacker' | 'defender') {
@@ -104,6 +151,7 @@ export class GameEngine {
       () => {
         this.defenderReplays = []
         this.roundsCompleted = 0
+        this.matchLives = createLives()
         this.onProgress?.(0)
         screen.destroy()
         this.startAttackerPhase()
