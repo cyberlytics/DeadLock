@@ -10,3 +10,6 @@ export interface Lobby {
 }
 
 export const lobbies = new Map<string, Lobby>()
+
+// Tracks restart votes per lobby; cleared once both players have voted or lobby dissolves
+export const restartVotes = new Map<string, Set<string>>()

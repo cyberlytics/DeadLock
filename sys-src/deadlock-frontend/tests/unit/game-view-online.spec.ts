@@ -21,6 +21,11 @@ const mockOffLiveFrame = vi.fn()
 const mockEmitLiveShot = vi.fn()
 const mockOnLiveShot = vi.fn()
 const mockOffLiveShot = vi.fn()
+const mockEmitRestartVote = vi.fn()
+const mockOnRestartVote = vi.fn()
+const mockOffRestartVote = vi.fn()
+const mockWaitForRestart = vi.fn()
+const mockResetGameChannels = vi.fn()
 const mockWaitForAttackerReplay = vi.fn()
 const mockWaitForDefenderReply = vi.fn()
 const mockWaitForGameOver = vi.fn()
@@ -44,6 +49,11 @@ vi.mock('@/stores/lobby', () => ({
     emitLiveShot: mockEmitLiveShot,
     onLiveShot: mockOnLiveShot,
     offLiveShot: mockOffLiveShot,
+    emitRestartVote: mockEmitRestartVote,
+    onRestartVote: mockOnRestartVote,
+    offRestartVote: mockOffRestartVote,
+    waitForRestart: mockWaitForRestart,
+    resetGameChannels: mockResetGameChannels,
     disconnect: mockDisconnect,
   }),
 }))
@@ -407,7 +417,7 @@ describe('GameView online mode – game-over screen', () => {
     gameOverCb?.('attacker')
     await flushPromises()
 
-    await wrapper.find('.game-over-btn').trigger('click')
+    await wrapper.find('.exit-btn').trigger('click')
     expect(mockDisconnect).toHaveBeenCalled()
     wrapper.unmount()
   })
@@ -439,6 +449,116 @@ describe('GameView online mode – game-over screen', () => {
 
     expect(wrapper.find('.game-over-overlay').exists()).toBe(true)
     expect(mockEmitGameOver).toHaveBeenCalledWith('attacker')
+    wrapper.unmount()
+  })
+})
+
+// ── Restart voting ─────────────────────────────────────────────────────────
+
+describe('GameView online mode – restart voting', () => {
+  function mountWithGameOver(role: 'attacker' | 'defender') {
+    mockMyRole = role
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let gameOverCb: ((w: string) => void) | null = null
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+    const wrapper = mount(GameView, { attachTo: document.body })
+    return { wrapper, fireGameOver: (winner: string) => { gameOverCb?.(winner) } }
+  }
+
+  it('shows a "Neu starten" button in the game-over overlay', async () => {
+    const { wrapper, fireGameOver } = mountWithGameOver('defender')
+    await flushPromises()
+    fireGameOver('attacker')
+    await flushPromises()
+
+    expect(wrapper.find('.restart-btn').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('emits restart vote when "Neu starten" is clicked', async () => {
+    const { wrapper, fireGameOver } = mountWithGameOver('defender')
+    await flushPromises()
+    fireGameOver('attacker')
+    await flushPromises()
+
+    await wrapper.find('.restart-btn').trigger('click')
+    expect(mockEmitRestartVote).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('registers onRestartVote callback during online setup', async () => {
+    mockMyRole = 'defender'
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    expect(mockOnRestartVote).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('shows opponent-voted indicator after onRestartVote fires', async () => {
+    let restartVoteCb: (() => void) | null = null
+    mockOnRestartVote.mockImplementation((cb: () => void) => { restartVoteCb = cb })
+
+    const { wrapper, fireGameOver } = mountWithGameOver('defender')
+    await flushPromises()
+    fireGameOver('attacker')
+    await flushPromises()
+
+    restartVoteCb?.()
+    await flushPromises()
+
+    expect(wrapper.find('.opponent-voted').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('hides game-over overlay and resets state when game:restart fires', async () => {
+    let restartCb: (() => void) | null = null
+    mockWaitForRestart.mockImplementation((cb: () => void) => { restartCb = cb })
+
+    const { wrapper, fireGameOver } = mountWithGameOver('defender')
+    await flushPromises()
+    fireGameOver('attacker')
+    await flushPromises()
+
+    expect(wrapper.find('.game-over-overlay').exists()).toBe(true)
+
+    restartCb?.()
+    await flushPromises()
+
+    expect(wrapper.find('.game-over-overlay').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('calls resetGameChannels when restart is confirmed', async () => {
+    let restartCb: (() => void) | null = null
+    mockWaitForRestart.mockImplementation((cb: () => void) => { restartCb = cb })
+
+    const { wrapper, fireGameOver } = mountWithGameOver('defender')
+    await flushPromises()
+    fireGameOver('attacker')
+    await flushPromises()
+
+    restartCb?.()
+    await flushPromises()
+
+    expect(mockResetGameChannels).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('shows MapSelection again for attacker after restart', async () => {
+    let restartCb: (() => void) | null = null
+    mockWaitForRestart.mockImplementation((cb: () => void) => { restartCb = cb })
+
+    const { wrapper, fireGameOver } = mountWithGameOver('attacker')
+    await flushPromises()
+    // trigger game over from the attacker game-over path (emitGameOver)
+    fireGameOver('defender')
+    await flushPromises()
+
+    restartCb?.()
+    await flushPromises()
+
+    expect(wrapper.find('.map-selection').exists()).toBe(true)
     wrapper.unmount()
   })
 })

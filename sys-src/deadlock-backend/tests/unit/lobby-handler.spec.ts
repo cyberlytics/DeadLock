@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, jest } from '@jest/globals'
 import type { Server, Socket } from 'socket.io'
 import { registerLobbyHandlers } from '../../src/socket/lobbyHandler'
-import { lobbies } from '../../src/services/lobby-state'
+import { lobbies, restartVotes } from '../../src/services/lobby-state'
 
 const LOBBY_ID = 'ABCD12'
 
@@ -54,8 +54,9 @@ function makeTestDoubles(socketId = 'socket-1') {
 beforeEach(() => {
   lobbies.clear()
   lobbies.set(LOBBY_ID, { players: [], matchStarted: false })
+  restartVotes.clear()
 })
-afterEach(() => lobbies.clear())
+afterEach(() => { lobbies.clear(); restartVotes.clear() })
 
 describe('join-lobby', () => {
   it('adds the player to the lobby and broadcasts lobby-update', () => {
@@ -255,5 +256,42 @@ describe('game:live-shot', () => {
     const relayed = relays.find(r => r.event === 'game:live-shot')
     expect(relayed).toBeDefined()
     expect((relayed?.data as { shot: unknown })?.shot).toEqual(shot)
+  })
+})
+
+describe('game:restart-vote', () => {
+  it('relays game:restart-vote to the room (excluding sender)', () => {
+    const { trigger, relays } = makeTestDoubles('s-1')
+    trigger('game:restart-vote', { lobbyId: LOBBY_ID })
+
+    expect(relays.some(r => r.event === 'game:restart-vote')).toBe(true)
+  })
+
+  it('does not broadcast game:restart when only one player has voted', () => {
+    const { trigger, broadcasts } = makeTestDoubles('s-1')
+    trigger('game:restart-vote', { lobbyId: LOBBY_ID })
+
+    expect(broadcasts.some(b => b.event === 'game:restart')).toBe(false)
+  })
+
+  it('broadcasts game:restart to the whole room when both players have voted', () => {
+    const doubles1 = makeTestDoubles('s-1')
+    const doubles2 = makeTestDoubles('s-2')
+
+    doubles1.trigger('game:restart-vote', { lobbyId: LOBBY_ID })
+    doubles2.trigger('game:restart-vote', { lobbyId: LOBBY_ID })
+
+    const allBroadcasts = [...doubles1.broadcasts, ...doubles2.broadcasts]
+    expect(allBroadcasts.some(b => b.event === 'game:restart')).toBe(true)
+  })
+
+  it('clears the vote set after game:restart is broadcast', () => {
+    const doubles1 = makeTestDoubles('s-1')
+    const doubles2 = makeTestDoubles('s-2')
+
+    doubles1.trigger('game:restart-vote', { lobbyId: LOBBY_ID })
+    doubles2.trigger('game:restart-vote', { lobbyId: LOBBY_ID })
+
+    expect(restartVotes.has(LOBBY_ID)).toBe(false)
   })
 })

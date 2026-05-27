@@ -366,3 +366,85 @@ describe('useLobbyStore – live frame methods', () => {
     expect(received).toHaveLength(0)
   })
 })
+
+describe('useLobbyStore – restart voting', () => {
+  it('emitRestartVote emits game:restart-vote with lobbyId', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+    vi.clearAllMocks()
+    store.emitRestartVote()
+
+    expect(mockSocket.emit).toHaveBeenCalledWith('game:restart-vote', { lobbyId: 'ABC123' })
+  })
+
+  it('onRestartVote callback is called when game:restart-vote fires', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    const received: number[] = []
+    store.onRestartVote(() => received.push(1))
+
+    const handler = getHandler('game:restart-vote')
+    handler?.()
+
+    expect(received).toHaveLength(1)
+  })
+
+  it('offRestartVote stops the callback from being invoked', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    const received: number[] = []
+    store.onRestartVote(() => received.push(1))
+    store.offRestartVote()
+
+    const handler = getHandler('game:restart-vote')
+    handler?.()
+
+    expect(received).toHaveLength(0)
+  })
+
+  it('waitForRestart calls callback when game:restart fires', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    const received: number[] = []
+    store.waitForRestart(() => received.push(1))
+
+    const handler = getHandler('game:restart')
+    handler?.()
+
+    expect(received).toHaveLength(1)
+  })
+
+  it('waitForRestart queues event if it fires before callback is registered', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    const handler = getHandler('game:restart')
+    handler?.()
+
+    const received: number[] = []
+    store.waitForRestart(() => received.push(1))
+
+    expect(received).toHaveLength(1)
+  })
+
+  it('resetGameChannels clears queued events so stale data is not replayed', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    // Queue a game:start event in the channel
+    const onStart = getHandler('game:start')
+    onStart?.({ mapId: 'flatland' })
+
+    // Reset channels before registering the callback
+    store.resetGameChannels()
+
+    const received: string[] = []
+    store.waitForGameStart((mapId) => received.push(mapId))
+
+    // The queued event must NOT be replayed after reset
+    expect(received).toHaveLength(0)
+  })
+})
