@@ -19,7 +19,7 @@ vi.mock('../assets/maps/*.json', () => ({}), { virtual: true })
 let capturedAttackerOnGoal: ((replay: ReplayData) => void) | null = null
 let capturedAttackerOnHit: (() => void) | null = null
 let capturedAttackerOnLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | null = null
-let capturedDefenderOnComplete: ((defReplay: DefenderReplayData, defenderWon: boolean) => void) | null = null
+let capturedDefenderOnComplete: ((defReplay: DefenderReplayData) => void) | null = null
 let capturedDefenderOnLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | null = null
 let capturedDefenderOnLiveShot: ((startX: number, startY: number, vx: number, vy: number) => void) | null = null
 
@@ -36,6 +36,7 @@ let capturedCountdownOnDone: (() => void) | null = null
 vi.mock('@/game/scenes/AttackerScene', () => ({
   AttackerScene: vi.fn().mockImplementation(
     (_app: unknown, _map: unknown, _defReplays: unknown,
+     _initialLives: unknown, _recordHit: unknown,
      onGoal: (r: ReplayData) => void,
      onHit: () => void,
      onLiveFrame?: (x: number, y: number, f: 1 | -1) => void) => {
@@ -50,7 +51,8 @@ vi.mock('@/game/scenes/AttackerScene', () => ({
 vi.mock('@/game/scenes/DefenderScene', () => ({
   DefenderScene: vi.fn().mockImplementation(
     (_app: unknown, _map: unknown, _replay: unknown,
-     onComplete: (dr: DefenderReplayData, dw: boolean) => void,
+     _matchLives: unknown,
+     onComplete: (dr: DefenderReplayData) => void,
      onLiveFrame?: (x: number, y: number, f: 1 | -1) => void,
      onLiveShot?: (sx: number, sy: number, vx: number, vy: number) => void) => {
       capturedDefenderOnComplete = onComplete
@@ -106,7 +108,7 @@ beforeEach(() => {
 })
 
 const fakeReplay: ReplayData = { frames: [], mapId: 'test', duration: 1000 }
-const fakeDefReplay: DefenderReplayData = { frames: [], arrows: [], mapId: 'test', duration: 1000 }
+const fakeDefReplay: DefenderReplayData = { frames: [], arrowPlacements: [], traps: [], obstacles: [], mapId: 'test', duration: 1000 }
 
 describe('GameEngine.runAttackerRound()', () => {
   it('mounts an AttackerScene', () => {
@@ -141,6 +143,7 @@ describe('GameEngine.runAttackerRound()', () => {
     // onLiveFrame is optional — may be undefined when not supplied
     expect(AttackerScene).toHaveBeenCalledWith(
       expect.anything(), expect.anything(), defReplays,
+      expect.anything(), expect.any(Function),
       expect.any(Function), expect.any(Function),
       expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
     )
@@ -161,13 +164,13 @@ describe('GameEngine.runDefenderRound()', () => {
     expect(mockDefenderMount).toHaveBeenCalledOnce()
   })
 
-  it('calls onComplete with defReplay and defenderWon', () => {
+  it('calls onComplete with defReplay when defender phase ends (defenderWon always false — ghost is immune)', () => {
     const engine = makeEngine()
     const onComplete = vi.fn()
     engine.runDefenderRound(fakeReplay, onComplete)
 
-    capturedDefenderOnComplete!(fakeDefReplay, true)
-    expect(onComplete).toHaveBeenCalledWith(fakeDefReplay, true)
+    capturedDefenderOnComplete!(fakeDefReplay)
+    expect(onComplete).toHaveBeenCalledWith(fakeDefReplay, false)
   })
 
   it('passes the attackerReplay to DefenderScene', async () => {
@@ -176,6 +179,7 @@ describe('GameEngine.runDefenderRound()', () => {
     engine.runDefenderRound(fakeReplay, vi.fn())
     expect(DefenderScene).toHaveBeenCalledWith(
       expect.anything(), expect.anything(), fakeReplay,
+      expect.anything(),
       expect.any(Function),
       expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
       expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),

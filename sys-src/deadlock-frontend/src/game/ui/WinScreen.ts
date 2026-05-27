@@ -24,9 +24,10 @@ export class WinScreen {
     const sw = this.app.screen.width
     const sh = this.app.screen.height
 
-    const accentColor = this.winner === 'attacker' ? 0x7F77DD : 0x00BBAA
-    const accentHex   = this.winner === 'attacker' ? '#7F77DD' : '#00BBAA'
-    const winnerText  = this.winner === 'attacker' ? 'ANGREIFER GEWINNT' : 'VERTEIDIGER GEWINNT'
+    // Verteidiger-Sieg = Angreifer hat alle Match-Leben verloren → aus Spielersicht "Game Over".
+    const accentColor = this.winner === 'attacker' ? 0x7F77DD : 0xE24B4A
+    const accentHex   = this.winner === 'attacker' ? '#7F77DD' : '#E24B4A'
+    const winnerText  = this.winner === 'attacker' ? 'ANGREIFER GEWINNT' : 'GAME OVER'
 
     this.container = new Container()
 
@@ -67,16 +68,24 @@ export class WinScreen {
     line.rect(px + 40, py + 118, panelW - 80, 1).fill({ color: accentColor, alpha: 0.3 })
     this.container.addChild(line)
 
-    // Zwei Buttons nebeneinander
-    const btnW   = 175
     const btnH   = 48
-    const btnGap = 16
-    const leftX  = sw / 2 - btnGap / 2 - btnW
-    const rightX = sw / 2 + btnGap / 2
     const btnY   = py + 192
 
-    this.addButton(leftX,  btnY, btnW, btnH, 'NEUSTART',   accentColor, accentHex, true,  () => { this.destroy(); this.onRestart() })
-    this.addButton(rightX, btnY, btnW, btnH, 'HAUPTMENÜ',  accentColor, accentHex, false, () => { this.destroy(); this.onMainMenu() })
+    if (this.winner === 'defender') {
+      // GAME OVER: das Match ist endgültig vorbei — kein Neustart, nur zurück ins Menü.
+      const btnW = 220
+      this.addButton(sw / 2 - btnW / 2, btnY, btnW, btnH, 'HAUPTMENÜ', accentColor, accentHex, true, () => {
+        this.destroy(); this.onMainMenu()
+      })
+    } else {
+      // Angreifer-Sieg: Neustart + Hauptmenü.
+      const btnW   = 175
+      const btnGap = 16
+      const leftX  = sw / 2 - btnGap / 2 - btnW
+      const rightX = sw / 2 + btnGap / 2
+      this.addButton(leftX,  btnY, btnW, btnH, 'NEUSTART',   accentColor, accentHex, true,  () => { this.destroy(); this.onRestart() })
+      this.addButton(rightX, btnY, btnW, btnH, 'HAUPTMENÜ',  accentColor, accentHex, false, () => { this.destroy(); this.onMainMenu() })
+    }
 
     this.app.stage.addChild(this.container)
   }

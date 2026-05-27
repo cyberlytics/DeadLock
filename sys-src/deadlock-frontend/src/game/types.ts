@@ -32,19 +32,36 @@ export interface ReplayData {
   duration: number    // Gesamtdauer in ms (= letzter Timestamp + Puffer)
 }
 
-// Ein einzelner aufgezeichneter Pfeilschuss des Verteidigers
-export interface ArrowShot {
-  timestamp: number   // ms seit Phase-Start als der Schuss abgefeuert wurde
-  startX: number
-  startY: number
-  vx: number          // px/s horizontal
-  vy: number          // px/s vertikal
+// US2: drei Waffenkategorien, jeweils mit eigenem Vorrat und Verhalten
+export type WeaponKind = 'arrow' | 'trap' | 'obstacle'
+
+// Eine Platzierung des Verteidigers in einer Phase — wird im Replay gespeichert,
+// damit Folge-Runden (US5: Persistenz) die gleichen Aktionen reproduzieren können.
+export interface ArrowPlacement {
+  timestamp: number       // ms seit Phase-Start, als der Pfeil platziert wurde
+  tileX: number           // Tile-Koordinate der Quelle
+  tileY: number
+  direction: 1 | -1       // horizontale Flugrichtung (Blickrichtung des Verteidigers)
+}
+
+export interface TrapPlacement {
+  timestamp: number       // ms seit Phase-Start, als die Falle gesetzt wurde
+  tileX: number
+  tileY: number
+}
+
+export interface ObstaclePlacement {
+  timestamp: number       // ms seit Phase-Start, als das Hindernis gesetzt wurde
+  tileX: number           // Anker-Tile (oberste Position des oszillierenden Blocks)
+  tileY: number
 }
 
 // Vollständiges Replay einer Verteidiger-Phase — wird in folgende Angreifer-Phasen mitgegeben
 export interface DefenderReplayData {
-  frames: ReplayFrame[]  // Bewegung des Verteidigers
-  arrows: ArrowShot[]    // alle abgefeuerten Pfeile (Zeitpunkt + Richtung)
+  frames: ReplayFrame[]              // Bewegung des Verteidigers
+  arrowPlacements: ArrowPlacement[]  // tile-basierte Pfeil-Platzierungen
+  traps: TrapPlacement[]             // statische Fallen (bleiben für ganze Phase)
+  obstacles: ObstaclePlacement[]     // bewegliche Hindernisse (vertikal oszillierend)
   mapId: string
   duration: number
 }
@@ -69,6 +86,10 @@ export const PLAYER_W = 36            // px, Hitbox-Breite  (Sprite ist 48px bre
 export const PLAYER_H = 56            // px, Hitbox-Höhe
 export const PLAYER_SPEED = 200       // px/s horizontale Laufgeschwindigkeit
 export const JUMP_HEIGHT_TILES = 2.5    // Sprung reicht exakt 3 Kacheln hoch (bestimmt JUMP_VELOCITY)
+// Boost-Sprung (Doppel-Tap Leertaste): Höhe wird mit diesem Faktor multipliziert.
+export const JUMP_BOOST_FACTOR = 1.5
+// Maximaler Abstand zwischen den zwei Leertaste-Drücken, der noch als Doppel-Tap zählt.
+export const BOOST_JUMP_WINDOW = 0.3   // s
 export const DASH_SPEED = 600         // px/s während eines Dash-Frames
 export const DASH_DURATION = 0.2      // s, wie lange der Dash aktiv bleibt
 export const DASH_COOLDOWN = 1.5      // s, bevor erneut gedash werden kann
@@ -78,10 +99,16 @@ export const PHASE_TIME_LIMIT = 30    // s, maximale Planzeit pro Phase
 export const ARROW_W = 20             // px Länge
 export const ARROW_H = 6              // px Höhe
 
-// Verteidiger-Munition
-export const ARROW_SPEED = 500        // px/s für abgefeuerte Pfeile
-export const BOMB_FUSE = 1.5          // s bis zur Explosion
-export const BOMB_RADIUS = 128        // px Explosionsradius
-export const TRAP_COUNT = 3           // maximale Fallen pro Phase
-export const ARROW_COUNT = 5          // maximale Pfeile pro Phase
-export const BOMB_COUNT = 2           // maximale Bomben pro Phase
+// Verteidiger-Munition (US2)
+export const ARROW_SPEED = 500             // px/s für abgefeuerte Pfeile
+export const ARROW_COUNT = 5               // maximale Pfeile pro Phase
+export const STATIC_TRAP_COUNT = 2         // maximale statische Fallen pro Phase (persistieren über Runden — bewusst niedrig)
+export const OBSTACLE_COUNT = 2            // maximale Hindernisse pro Phase
+
+// Beweglicher Stein-Block (Thwomp-Stil): oszilliert vertikal zwischen Anker-Tile und
+// OBSTACLE_RANGE_TILES Kacheln darunter; volle Periode = OBSTACLE_PERIOD Sekunden
+export const OBSTACLE_RANGE_TILES = 2      // Anzahl Tiles, die der Block nach unten ausfährt
+export const OBSTACLE_PERIOD = 2000        // ms pro vollem Auf-/Ab-Zyklus (Thwomp-Geschwindigkeit)
+
+// Lebenssystem für den Angreifer-Ghost (US2). Default; in US6 konfigurierbar.
+export const DEFAULT_GHOST_LIVES = 3

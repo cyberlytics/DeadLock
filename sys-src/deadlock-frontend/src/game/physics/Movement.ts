@@ -7,13 +7,20 @@ import {
   DASH_COOLDOWN,
   TILE_SIZE,
   JUMP_HEIGHT_TILES,
+  JUMP_BOOST_FACTOR,
+  BOOST_JUMP_WINDOW,
 } from '../types'
 
 const GRAVITY = 1200  // px/s² — ergibt zusammen mit JUMP_HEIGHT_TILES ein "gutes Spielgefühl"
 
 // JUMP_VELOCITY wird aus der Kinematik-Formel h = v²/(2g) abgeleitet:
 // v = sqrt(2 * g * h), negativ weil Y-Achse nach unten zeigt
-const JUMP_VELOCITY = -Math.sqrt(2 * GRAVITY * JUMP_HEIGHT_TILES * TILE_SIZE)
+export const JUMP_VELOCITY = -Math.sqrt(2 * GRAVITY * JUMP_HEIGHT_TILES * TILE_SIZE)
+
+// Boost-Sprung erreicht JUMP_BOOST_FACTOR-fache Höhe — aus derselben Formel folgt
+// sqrt(JUMP_BOOST_FACTOR)-fache Geschwindigkeit.
+export const JUMP_BOOST_VELOCITY =
+  -Math.sqrt(2 * GRAVITY * JUMP_HEIGHT_TILES * JUMP_BOOST_FACTOR * TILE_SIZE)
 
 // Immutabler Physik-Zustand — wird pro Frame von applyMovement neu erzeugt (keine Mutation)
 export interface MovementState {
@@ -26,10 +33,18 @@ export interface MovementState {
   dashing: boolean
   dashTimer: number    // verbleibende Dash-Dauer in Sekunden
   dashCooldown: number // verbleibende Abklingzeit in Sekunden
+  // Boost-Sprung (Doppel-Tap Leertaste):
+  jumpWasHeld: boolean      // input.jump im vorigen Frame — für Edge-Detection
+  jumpEdgeAge: number       // Sekunden seit letztem Drück-Edge der Leertaste
+  boostAvailable: boolean   // true zwischen Abheben und Boost-Verbrauch / Landung
 }
 
 export function createMovementState(x: number, y: number): MovementState {
-  return { x, y, vx: 0, vy: 0, onGround: false, facing: 1, dashing: false, dashTimer: 0, dashCooldown: 0 }
+  return {
+    x, y, vx: 0, vy: 0, onGround: false, facing: 1,
+    dashing: false, dashTimer: 0, dashCooldown: 0,
+    jumpWasHeld: false, jumpEdgeAge: Number.POSITIVE_INFINITY, boostAvailable: false,
+  }
 }
 
 export interface InputState {
@@ -54,10 +69,19 @@ export function applyMovement(
   isSolid: (tx: number, ty: number) => boolean,
   isPlatform: (tx: number, ty: number) => boolean = () => false,
 ): MovementState {
-  let { x, y, vx, vy, onGround, facing, dashing, dashTimer, dashCooldown } = state
+  let {
+    x, y, vx, vy, onGround, facing, dashing, dashTimer, dashCooldown,
+    jumpWasHeld, jumpEdgeAge, boostAvailable,
+  } = state
 
   dashCooldown = Math.max(0, dashCooldown - dt)
   dashTimer = Math.max(0, dashTimer - dt)
+  jumpEdgeAge += dt
+
+  // Edge auf Leertaste: nur wenn im vorigen Frame nicht gehalten + jetzt gedrückt
+  const isJumpEdge = input.jump && !jumpWasHeld
+  // Solange wir am Boden stehen, ist kein Boost aktiv (wird beim Abheben armiert)
+  if (onGround) boostAvailable = false
 
   if (dashTimer > 0) {
     // Dash läuft noch: Geschwindigkeit in Blickrichtung halten, Schwerkraft ignoriert
@@ -77,11 +101,24 @@ export function applyMovement(
     }
   }
 
-  // Sprung nur möglich wenn Spieler auf dem Boden steht
-  if (input.jump && onGround) {
+  // Sprung-Logik (US: Boost-Jump per Doppel-Tap Leertaste):
+  //  1. Edge am Boden → normaler Sprung, Boost wird armiert
+  //  2. Edge in der Luft, Boost armiert, innerhalb BOOST_JUMP_WINDOW → Boost-Geschwindigkeit
+  //  3. Sonst: Edge ignoriert (Halten löst keinen wiederholten Sprung aus)
+  if (isJumpEdge && onGround) {
     vy = JUMP_VELOCITY
     onGround = false
+    boostAvailable = true
+    jumpEdgeAge = 0
+  } else if (isJumpEdge && !onGround && boostAvailable && jumpEdgeAge < BOOST_JUMP_WINDOW) {
+    vy = JUMP_BOOST_VELOCITY
+    boostAvailable = false
+    jumpEdgeAge = 0
+  } else if (isJumpEdge) {
+    // Einzelner Drücken-Edge in der Luft ohne armierten Boost → nur Timestamp aktualisieren
+    jumpEdgeAge = 0
   }
+  jumpWasHeld = input.jump
 
   // Schwerkraft wird während eines Dash nicht angewandt (horizontaler Glide-Effekt)
   if (!dashing) vy += GRAVITY * dt
@@ -138,5 +175,9 @@ export function applyMovement(
     }
   }
 
-  return { x: resolvedX, y: resolvedY, vx, vy, onGround, facing, dashing, dashTimer, dashCooldown }
+  return {
+    x: resolvedX, y: resolvedY, vx, vy, onGround, facing,
+    dashing, dashTimer, dashCooldown,
+    jumpWasHeld, jumpEdgeAge, boostAvailable,
+  }
 }

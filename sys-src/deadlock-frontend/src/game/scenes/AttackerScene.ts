@@ -1,12 +1,31 @@
 import { Application, Container, Graphics } from 'pixi.js'
-import type { TileMapData, ReplayData, ReplayFrame, CharacterAction, DefenderReplayData, ArrowShot } from '../types'
-import { TILE_SIZE, PLAYER_W, PLAYER_H, ARROW_W, ARROW_H } from '../types'
+import type {
+  TileMapData,
+  ReplayData,
+  ReplayFrame,
+  CharacterAction,
+  DefenderReplayData,
+  ArrowPlacement,
+  TrapPlacement,
+  ObstaclePlacement,
+} from '../types'
+import {
+  TILE_SIZE,
+  PLAYER_W,
+  PLAYER_H,
+  ARROW_SPEED,
+  ARROW_W,
+  ARROW_H,
+} from '../types'
 import { CountdownOverlay } from '../ui/CountdownOverlay'
 import { TileMap } from '../maps/TileMap'
 import { applyMovement, createMovementState } from '../physics/Movement'
 import type { MovementState } from '../physics/Movement'
 import { PlayerSprite } from '../player/PlayerSprite'
-
+import type { LivesState } from '../defender/lives'
+import { intersectsTrap } from '../defender/trap'
+import { intersectsObstacle, obstacleHitbox } from '../defender/obstacle'
+import { drawTrapGraphic, drawObstacleGraphic } from '../defender/sprites'
 
 function getAction(s: MovementState): CharacterAction {
   if (s.dashing)               return 'dash'
@@ -16,7 +35,6 @@ function getAction(s: MovementState): CharacterAction {
   return 'idle'
 }
 
-// Ein aktiver Pfeil aus einem Verteidiger-Replay
 interface DefArrow {
   x: number
   y: number
@@ -25,12 +43,34 @@ interface DefArrow {
   graphic: Graphics
 }
 
-// Zustand eines einzelnen Verteidiger-Ghosts (aus früherer Phase)
+interface SpawnedTrap {
+  placement: TrapPlacement
+  graphic: Graphics
+}
+
+interface SpawnedObstacle {
+  placement: ObstaclePlacement
+  graphic: Graphics
+}
+
 interface DefenderGhost {
   replay: DefenderReplayData
   sprite: PlayerSprite
   debugBox: Graphics
-  nextArrowIdx: number  // Index des nächsten noch nicht gespawnten Schusses
+  nextArrowIdx: number
+  nextTrapIdx: number
+  nextObstacleIdx: number
+}
+
+const HIT_INVULN_SECONDS = 0.5
+
+export interface AttackerHudUpdate {
+  lives: LivesState
+}
+
+export interface HitResult {
+  lives: LivesState
+  eliminated: boolean
 }
 
 export class AttackerScene {
@@ -39,6 +79,8 @@ export class AttackerScene {
   private defenderReplays: DefenderReplayData[]
   private onComplete: (replay: ReplayData) => void
   private onFail: () => void
+  private onHudUpdate?: (s: AttackerHudUpdate) => void
+  private recordHit: () => HitResult
 
   private tileMap!: TileMap
   private player!: PlayerSprite
@@ -48,17 +90,20 @@ export class AttackerScene {
   private input = { left: false, right: false, jump: false, dash: false }
   private ticker: ((ticker: { deltaMS: number }) => void) | null = null
 
-  // Angreifer-Replay aufzeichnen
   private elapsed = 0
   private frames: ReplayFrame[] = []
   private replayData: ReplayData | null = null
 
   private goalReached = false
-  private hitByArrow = false
+  private finishedByFailure = false
 
-  // Verteidiger-Ghosts aus vorherigen Phasen
   private defenderGhosts: DefenderGhost[] = []
   private activeArrows: DefArrow[] = []
+  private spawnedTraps: SpawnedTrap[] = []
+  private spawnedObstacles: SpawnedObstacle[] = []
+
+  private lives: LivesState
+  private invulnTimer = 0
 
   private onLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | undefined
   private liveTimer = 0
@@ -68,21 +113,26 @@ export class AttackerScene {
     app: Application,
     mapData: TileMapData,
     defenderReplays: DefenderReplayData[],
+    initialLives: LivesState,
+    recordHit: () => HitResult,
     onComplete: (replay: ReplayData) => void,
     onFail: () => void,
     onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
+    onHudUpdate?: (s: AttackerHudUpdate) => void,
   ) {
     this.app = app
     this.mapData = mapData
     this.defenderReplays = defenderReplays
+    this.lives = initialLives
+    this.recordHit = recordHit
     this.onComplete = onComplete
     this.onFail = onFail
     this.onLiveFrame = onLiveFrame
+    this.onHudUpdate = onHudUpdate
   }
 
   mount() {
     this.app.stage.addChild(this.worldContainer)
-
     this.tileMap = new TileMap(this.mapData)
     this.worldContainer.addChild(this.tileMap.container)
 
@@ -95,14 +145,16 @@ export class AttackerScene {
     this.worldContainer.addChild(this.player.container)
     this.worldContainer.addChild(this.debugBox)
 
-    // Verteidiger-Ghosts aus vorigen Phasen aufbauen
     for (const rep of this.defenderReplays) {
       const sprite = new PlayerSprite('teal')
       sprite.container.alpha = 0.45
       const dBox = new Graphics()
       this.worldContainer.addChild(sprite.container)
       this.worldContainer.addChild(dBox)
-      this.defenderGhosts.push({ replay: rep, sprite, debugBox: dBox, nextArrowIdx: 0 })
+      this.defenderGhosts.push({
+        replay: rep, sprite, debugBox: dBox,
+        nextArrowIdx: 0, nextTrapIdx: 0, nextObstacleIdx: 0,
+      })
     }
 
     window.addEventListener('keydown', this.onKey)
@@ -110,6 +162,8 @@ export class AttackerScene {
 
     this.ticker = (ticker) => this.update(ticker.deltaMS / 1000, ticker.deltaMS)
     this.app.ticker.add(this.ticker)
+
+    this.emitHud()
   }
 
   private onKey = (e: KeyboardEvent) => {
@@ -117,13 +171,14 @@ export class AttackerScene {
     if (e.code === 'KeyA' || e.code === 'ArrowLeft')  this.input.left  = down
     if (e.code === 'KeyD' || e.code === 'ArrowRight') this.input.right = down
     if (e.code === 'Space' || e.code === 'KeyW')      this.input.jump  = down
-    if (e.code === 'ShiftLeft')                        this.input.dash  = down
+    if (e.code === 'ShiftLeft')                       this.input.dash  = down
   }
 
   private update(dt: number, deltaMS: number) {
-    if (this.goalReached || this.hitByArrow) return
+    if (this.goalReached || this.finishedByFailure) return
 
     this.elapsed += deltaMS
+    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt)
 
     this.movState = applyMovement(
       this.movState, this.input, dt,
@@ -153,8 +208,9 @@ export class AttackerScene {
       .rect(this.movState.x, this.movState.y, PLAYER_W, PLAYER_H)
       .stroke({ color: 0x00ff00, width: 2 })
 
-    // Verteidiger-Ghosts + ihre Pfeile aktualisieren
     this.updateDefenderGhosts(dt)
+    this.updateObstacleGraphics()
+    this.checkPersistentCollisions()
 
     this.updateCamera()
 
@@ -163,39 +219,72 @@ export class AttackerScene {
 
   private updateDefenderGhosts(dt: number) {
     for (const ghost of this.defenderGhosts) {
-      // Ghost-Position interpolieren; friert am letzten Frame ein wenn Replay zuende
       const frame = this.interpolateDefender(ghost.replay, this.elapsed)
       ghost.sprite.container.x = frame.x + PLAYER_W / 2
       ghost.sprite.container.y = frame.y
       ghost.sprite.update(frame.facing)
-      // Teal-Umriss für Verteidiger-Ghost
       ghost.debugBox.clear()
         .rect(frame.x, frame.y, PLAYER_W, PLAYER_H)
         .stroke({ color: 0x00BBBB, width: 2, alpha: 0.5 })
 
-      // Alle Pfeile die bis zum aktuellen Zeitpunkt hätten abgefeuert werden sollen spawnen
+      const arrows = ghost.replay.arrowPlacements ?? []
       while (
-        ghost.nextArrowIdx < ghost.replay.arrows.length &&
-        ghost.replay.arrows[ghost.nextArrowIdx].timestamp <= this.elapsed
+        ghost.nextArrowIdx < arrows.length &&
+        arrows[ghost.nextArrowIdx].timestamp <= this.elapsed
       ) {
-        this.spawnDefArrow(ghost.replay.arrows[ghost.nextArrowIdx])
+        this.spawnArrowFromPlacement(arrows[ghost.nextArrowIdx])
         ghost.nextArrowIdx++
+      }
+      const traps = ghost.replay.traps ?? []
+      while (
+        ghost.nextTrapIdx < traps.length &&
+        traps[ghost.nextTrapIdx].timestamp <= this.elapsed
+      ) {
+        this.spawnTrap(traps[ghost.nextTrapIdx])
+        ghost.nextTrapIdx++
+      }
+      const obstacles = ghost.replay.obstacles ?? []
+      while (
+        ghost.nextObstacleIdx < obstacles.length &&
+        obstacles[ghost.nextObstacleIdx].timestamp <= this.elapsed
+      ) {
+        this.spawnObstacle(obstacles[ghost.nextObstacleIdx])
+        ghost.nextObstacleIdx++
       }
     }
 
     this.updateActiveArrows(dt)
   }
 
-  private spawnDefArrow(shot: ArrowShot) {
-    // Rote Pfeile: klar als feindlich erkennbar (anders als die gelben des aktiven Verteidigers)
+  private spawnArrowFromPlacement(placement: ArrowPlacement) {
     const g = new Graphics()
     g.rect(0, 0, ARROW_W, ARROW_H).fill(0xFF3333)
     g.rect(0, 0, ARROW_W, ARROW_H).stroke({ color: 0xCC0000, width: 1 })
     g.pivot.set(ARROW_W / 2, ARROW_H / 2)
-    g.x = shot.startX
-    g.y = shot.startY
+    const startX = placement.tileX * TILE_SIZE + TILE_SIZE / 2
+    const startY = placement.tileY * TILE_SIZE + TILE_SIZE / 2
+    g.x = startX
+    g.y = startY
     this.worldContainer.addChild(g)
-    this.activeArrows.push({ x: shot.startX, y: shot.startY, vx: shot.vx, vy: shot.vy, graphic: g })
+    this.activeArrows.push({
+      x: startX, y: startY,
+      vx: placement.direction * ARROW_SPEED, vy: 0,
+      graphic: g,
+    })
+  }
+
+  private spawnTrap(placement: TrapPlacement) {
+    const graphic = drawTrapGraphic(placement.tileX, placement.tileY)
+    this.worldContainer.addChild(graphic)
+    this.spawnedTraps.push({ placement, graphic })
+  }
+
+  private spawnObstacle(placement: ObstaclePlacement) {
+    const graphic = drawObstacleGraphic()
+    graphic.x = placement.tileX * TILE_SIZE
+    graphic.y = placement.tileY * TILE_SIZE
+    this.worldContainer.addChild(graphic)
+    this.spawnedObstacles.push({ placement, graphic })
   }
 
   private updateActiveArrows(dt: number) {
@@ -208,7 +297,6 @@ export class AttackerScene {
       arrow.graphic.x = arrow.x
       arrow.graphic.y = arrow.y
 
-      // Kachel-Kollision
       const tileX = Math.floor(arrow.x / TILE_SIZE)
       const tileY = Math.floor(arrow.y / TILE_SIZE)
       if (this.tileMap.isSolid(tileX, tileY)) {
@@ -216,15 +304,12 @@ export class AttackerScene {
         arrow.graphic.destroy()
         return false
       }
-
-      // Out-of-bounds
       if (arrow.x < 0 || arrow.x > worldW || arrow.y < 0 || arrow.y > worldH) {
         this.worldContainer.removeChild(arrow.graphic)
         arrow.graphic.destroy()
         return false
       }
 
-      // AABB-Kollision Pfeil ↔ Angreifer
       const aLeft   = arrow.x - ARROW_W / 2
       const aTop    = arrow.y - ARROW_H / 2
       const aRight  = aLeft + ARROW_W
@@ -240,17 +325,47 @@ export class AttackerScene {
         this.triggerHit()
         return false
       }
-
       return true
     })
   }
 
+  private updateObstacleGraphics() {
+    for (const ob of this.spawnedObstacles) {
+      const box = obstacleHitbox(ob.placement, this.elapsed)
+      if (!box) continue
+      ob.graphic.x = box.x
+      ob.graphic.y = box.y
+    }
+  }
+
+  private checkPersistentCollisions() {
+    if (this.invulnTimer > 0) return
+
+    for (const t of this.spawnedTraps) {
+      if (intersectsTrap(t.placement, this.movState.x, this.movState.y)) {
+        this.triggerHit()
+        return
+      }
+    }
+    for (const ob of this.spawnedObstacles) {
+      if (intersectsObstacle(ob.placement, this.movState.x, this.movState.y, this.elapsed)) {
+        this.triggerHit()
+        return
+      }
+    }
+  }
+
   private triggerHit() {
-    if (this.hitByArrow || this.goalReached) return
-    this.hitByArrow = true
-    // Kurze "TREFFER!"-Einblendung, dann neue Phase
-    const cd = new CountdownOverlay(this.app, 'TREFFER!', 2, () => this.onFail())
-    cd.mount()
+    if (this.finishedByFailure || this.goalReached) return
+    const result = this.recordHit()
+    this.lives = result.lives
+    this.invulnTimer = HIT_INVULN_SECONDS
+    this.emitHud()
+    if (result.eliminated) {
+      this.finishedByFailure = true
+      const cd = new CountdownOverlay(this.app, 'TREFFER!', 2, () => this.onFail())
+      cd.mount()
+    }
   }
 
   private isOnGoal(): boolean {
@@ -265,13 +380,11 @@ export class AttackerScene {
 
   private startCountdown() {
     this.goalReached = true
-
     this.replayData = {
       frames: this.frames,
       mapId: this.mapData.id,
       duration: this.elapsed + 100,
     }
-
     this.onComplete(this.replayData)
   }
 
@@ -282,7 +395,6 @@ export class AttackerScene {
     const frames = replay.frames
     if (!frames.length) return { x: 0, y: 0, facing: 1 }
     if (ms >= frames[frames.length - 1].timestamp) return frames[frames.length - 1]
-
     for (let i = 1; i < frames.length; i++) {
       if (frames[i].timestamp >= ms) {
         const prev = frames[i - 1]
@@ -296,8 +408,11 @@ export class AttackerScene {
         }
       }
     }
-
     return frames[0]
+  }
+
+  private emitHud() {
+    this.onHudUpdate?.({ lives: this.lives })
   }
 
   private updateCamera() {
@@ -305,14 +420,11 @@ export class AttackerScene {
     const worldH = this.mapData.height * TILE_SIZE
     const sw = this.app.screen.width
     const sh = this.app.screen.height
-
     const px = this.movState.x + TILE_SIZE * 0.5
     const py = this.movState.y + TILE_SIZE * 0.5
-
     this.worldContainer.x = worldW <= sw
       ? (sw - worldW) / 2
       : Math.min(0, Math.max(sw - worldW, sw / 2 - px))
-
     this.worldContainer.y = worldH <= sh
       ? (sh - worldH) / 2
       : Math.min(0, Math.max(sh - worldH, sh / 2 - py))
@@ -328,3 +440,4 @@ export class AttackerScene {
     this.worldContainer.destroy({ children: true })
   }
 }
+
