@@ -4,7 +4,7 @@
     @confirm="onMapConfirm"
     @cancel="router.push('/')"
   />
-  <div v-else class="game-container">
+  <div v-else :key="gameKey" class="game-container">
     <canvas ref="canvasRef" />
     <RoundProgressHUD
       class="hud-overlay"
@@ -30,7 +30,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick, onUnmounted } from 'vue'
+import { ref, nextTick, onUnmounted, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MapSelection from '@/components/MapSelection.vue'
 import RoundProgressHUD from '@/components/RoundProgressHUD.vue'
@@ -40,7 +40,8 @@ import type { ReplayData, DefenderReplayData } from '@/game/types'
 
 const route = useRoute()
 const router = useRouter()
-const canvasRef = ref<HTMLCanvasElement | null>(null)
+const canvasRef = shallowRef<HTMLCanvasElement | null>(null)
+const gameKey = ref(0)
 const roundsCompleted = ref(0)
 const waitingMessage = ref<string | null>(null)
 const gameOverWinner = ref<'attacker' | 'defender' | null>(null)
@@ -130,6 +131,7 @@ function handleRestart() {
   gameOverWinner.value = null
   myVoted.value = false
   opponentVoted.value = false
+  gameKey.value++  // forces Vue to unmount/remount game-container, giving PixiJS a fresh canvas
 
   const lobby = useLobbyStore()
   lobby.resetGameChannels()
