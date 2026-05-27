@@ -79,6 +79,11 @@ export function registerLobbyHandlers(io: Server, socket: Socket) {
     socket.to(lobbyId).emit('game:live-frame', { frame })
   })
 
+  // Relay live shot event to opponent so they can render the arrow in real-time
+  socket.on('game:live-shot', ({ lobbyId, shot }: { lobbyId: string; shot: unknown }) => {
+    socket.to(lobbyId).emit('game:live-shot', { shot })
+  })
+
   // ── Lifecycle ───────────────────────────────────────────────────────────────
 
   socket.on('disconnecting', () => {

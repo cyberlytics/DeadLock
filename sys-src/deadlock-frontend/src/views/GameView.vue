@@ -129,9 +129,11 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
       lobby.emitAttackerReplay(replay)
       const spectator = engine!.startSpectator(replay)
       lobby.onLiveFrame(({ x, y, facing }) => spectator.updateLiveFrame(x, y, facing))
+      lobby.onLiveShot(({ startX, startY, vx, vy }) => spectator.addLiveShotArrow(startX, startY, vx, vy))
       lobby.waitForDefenderReply(({ defReplay }) => {
         spectator.stop()
         lobby.offLiveFrame()
+        lobby.offLiveShot()
         engine!.showYourTurn(() => runAttackerLoop([...defenderReplays, defReplay]))
       })
     },
@@ -163,6 +165,7 @@ function runDefenderLoop() {
           runDefenderLoop()
         },
         (x, y, facing) => lobby.emitLiveFrame({ x, y, facing }),
+        (startX, startY, vx, vy) => lobby.emitLiveShot({ startX, startY, vx, vy }),
       )
     })
   })

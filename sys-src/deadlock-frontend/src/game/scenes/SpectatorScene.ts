@@ -1,6 +1,6 @@
 import { Application, Container, Graphics } from 'pixi.js'
 import type { TileMapData, ReplayData } from '../types'
-import { TILE_SIZE, PLAYER_W, PLAYER_H } from '../types'
+import { TILE_SIZE, PLAYER_W, PLAYER_H, ARROW_W, ARROW_H } from '../types'
 import { TileMap } from '../maps/TileMap'
 import { PlayerSprite } from '../player/PlayerSprite'
 
@@ -9,6 +9,14 @@ interface LiveSample {
   y: number
   facing: 1 | -1
   t: number  // performance.now() when the sample was received
+}
+
+interface ShotArrow {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  graphic: Graphics
 }
 
 /**
@@ -37,6 +45,9 @@ export class SpectatorScene {
   // Interpolation buffer: samples arrive ~every 50ms, we render 100ms behind real-time
   private liveSamples: LiveSample[] = []
   private readonly INTERP_DELAY = 100  // ms behind real-time
+
+  // Live arrows fired by the defender, simulated locally after receiving spawn events
+  private shotArrows: ShotArrow[] = []
 
   // Attacker replay ghost shown during defender phase
   private replayGhost: PlayerSprite | null = null
@@ -79,6 +90,16 @@ export class SpectatorScene {
 
     this.ticker = (t) => this.update(t.deltaMS)
     this.app.ticker.add(this.ticker)
+  }
+
+  addLiveShotArrow(startX: number, startY: number, vx: number, vy: number) {
+    const graphic = new Graphics()
+    graphic.rect(0, 0, ARROW_W, ARROW_H).fill(0xFFCC00)
+    graphic.pivot.set(ARROW_W / 2, ARROW_H / 2)
+    graphic.x = startX
+    graphic.y = startY
+    this.worldContainer.addChild(graphic)
+    this.shotArrows.push({ x: startX, y: startY, vx, vy, graphic })
   }
 
   updateLiveFrame(x: number, y: number, facing: 1 | -1) {
@@ -163,9 +184,39 @@ export class SpectatorScene {
       this.liveGhostDebug.clear()
     }
 
+    this.updateArrows(deltaMS / 1000)
+
     // Camera: follow live ghost when available, fall back to replay ghost, then start position
     const camPos = live ?? replayPos ?? this.tileMap.startPosition
     this.updateCamera(camPos.x, camPos.y)
+  }
+
+  private updateArrows(dt: number) {
+    const worldW = this.mapData.width  * TILE_SIZE
+    const worldH = this.mapData.height * TILE_SIZE
+
+    this.shotArrows = this.shotArrows.filter((arrow) => {
+      arrow.x += arrow.vx * dt
+      arrow.y += arrow.vy * dt
+      arrow.graphic.x = arrow.x
+      arrow.graphic.y = arrow.y
+
+      const tileX = Math.floor(arrow.x / TILE_SIZE)
+      const tileY = Math.floor(arrow.y / TILE_SIZE)
+      if (this.tileMap.isSolid(tileX, tileY)) {
+        this.worldContainer.removeChild(arrow.graphic)
+        arrow.graphic.destroy()
+        return false
+      }
+
+      if (arrow.x < 0 || arrow.x > worldW || arrow.y < 0 || arrow.y > worldH) {
+        this.worldContainer.removeChild(arrow.graphic)
+        arrow.graphic.destroy()
+        return false
+      }
+
+      return true
+    })
   }
 
   private interpolateReplay(replay: ReplayData, ms: number): { x: number; y: number; facing: 1 | -1 } {

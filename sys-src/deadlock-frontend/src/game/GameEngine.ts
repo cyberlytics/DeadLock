@@ -139,6 +139,7 @@ export class GameEngine {
     attackerReplay: ReplayData,
     onComplete: (defReplay: DefenderReplayData, defenderWon: boolean) => void,
     onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
+    onLiveShot?: (startX: number, startY: number, vx: number, vy: number) => void,
   ) {
     if (!this.mapData) return
     const scene = new DefenderScene(
@@ -147,16 +148,22 @@ export class GameEngine {
       attackerReplay,
       (defReplay, defenderWon) => { scene.destroy(); onComplete(defReplay, defenderWon) },
       onLiveFrame,
+      onLiveShot,
     )
     scene.mount()
   }
 
-  startSpectator(attackerReplay: ReplayData | null): { updateLiveFrame: (x: number, y: number, facing: 1 | -1) => void; stop: () => void } {
-    if (!this.mapData) return { updateLiveFrame: () => {}, stop: () => {} }
+  startSpectator(attackerReplay: ReplayData | null): {
+    updateLiveFrame: (x: number, y: number, facing: 1 | -1) => void
+    addLiveShotArrow: (startX: number, startY: number, vx: number, vy: number) => void
+    stop: () => void
+  } {
+    if (!this.mapData) return { updateLiveFrame: () => {}, addLiveShotArrow: () => {}, stop: () => {} }
     const scene = new SpectatorScene(this.app, this.mapData, attackerReplay)
     scene.mount()
     return {
       updateLiveFrame: (x, y, facing) => scene.updateLiveFrame(x, y, facing),
+      addLiveShotArrow: (startX, startY, vx, vy) => scene.addLiveShotArrow(startX, startY, vx, vy),
       stop: () => scene.destroy(),
     }
   }

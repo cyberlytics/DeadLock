@@ -57,6 +57,7 @@ export class DefenderScene {
   private ticker: ((t: { deltaMS: number }) => void) | null = null
 
   private onLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | undefined
+  private onLiveShot: ((startX: number, startY: number, vx: number, vy: number) => void) | undefined
   private liveTimer = 0
   private readonly LIVE_INTERVAL = 50  // ms — ~20 fps stream rate
 
@@ -66,12 +67,14 @@ export class DefenderScene {
     replay: ReplayData,
     onComplete: (defReplay: DefenderReplayData, defenderWon: boolean) => void,
     onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
+    onLiveShot?: (startX: number, startY: number, vx: number, vy: number) => void,
   ) {
     this.app = app
     this.mapData = mapData
     this.replay = replay
     this.onComplete = onComplete
     this.onLiveFrame = onLiveFrame
+    this.onLiveShot = onLiveShot
   }
 
   mount() {
@@ -145,8 +148,9 @@ export class DefenderScene {
   private spawnArrow(startX: number, startY: number, vx: number, vy: number) {
     if (this.finished || this.arrowsLeft <= 0) return
 
-    // Schuss für Replay aufzeichnen
+    // Schuss für Replay aufzeichnen + live streamen
     this.shotLog.push({ timestamp: this.defElapsed, startX, startY, vx, vy })
+    this.onLiveShot?.(startX, startY, vx, vy)
 
     // Pfeil-Grafik: gelbes Rechteck als Platzhalter für das spätere Sprite
     const graphic = new Graphics()

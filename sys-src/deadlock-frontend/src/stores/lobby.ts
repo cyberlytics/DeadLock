@@ -47,6 +47,7 @@ export const useLobbyStore = defineStore('lobby', () => {
 
   let socket: Socket | null = null
   let liveFrameListener: ((frame: { x: number; y: number; facing: 1 | -1 }) => void) | null = null
+  let liveShotListener: ((shot: { startX: number; startY: number; vx: number; vy: number }) => void) | null = null
 
   const gameStartCh = makeChannel<string>()
   const attackerReplayCh = makeChannel<unknown>()
@@ -103,6 +104,10 @@ export const useLobbyStore = defineStore('lobby', () => {
     socket.on('game:live-frame', ({ frame }: { frame: { x: number; y: number; facing: 1 | -1 } }) => {
       liveFrameListener?.(frame)
     })
+
+    socket.on('game:live-shot', ({ shot }: { shot: { startX: number; startY: number; vx: number; vy: number } }) => {
+      liveShotListener?.(shot)
+    })
   }
 
   function setReady() {
@@ -122,6 +127,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     matchStarted.value = false
     myRole.value = null
     liveFrameListener = null
+    liveShotListener = null
     gameStartCh.reset()
     attackerReplayCh.reset()
     defenderReplyCh.reset()
@@ -154,6 +160,18 @@ export const useLobbyStore = defineStore('lobby', () => {
 
   function offLiveFrame() {
     liveFrameListener = null
+  }
+
+  function emitLiveShot(shot: { startX: number; startY: number; vx: number; vy: number }) {
+    socket?.emit('game:live-shot', { lobbyId: lobbyId.value, shot })
+  }
+
+  function onLiveShot(cb: (shot: { startX: number; startY: number; vx: number; vy: number }) => void) {
+    liveShotListener = cb
+  }
+
+  function offLiveShot() {
+    liveShotListener = null
   }
 
   function waitForGameStart(cb: (mapId: string) => void) {
@@ -189,6 +207,9 @@ export const useLobbyStore = defineStore('lobby', () => {
     emitLiveFrame,
     onLiveFrame,
     offLiveFrame,
+    emitLiveShot,
+    onLiveShot,
+    offLiveShot,
     waitForGameStart,
     waitForAttackerReplay,
     waitForDefenderReply,
