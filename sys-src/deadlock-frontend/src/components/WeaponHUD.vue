@@ -10,6 +10,9 @@
       @click="$emit('select', w.kind)"
     >
       <span class="hotkey">{{ w.hotkey }}</span>
+      <!-- v-html ist hier sicher: die SVGs sind als ?raw aus dem eigenen Bundle importiert,
+           keine User-Eingabe. So greift `currentColor` und das Icon färbt sich mit dem Button. -->
+      <span class="icon" v-html="w.icon" />
       <span class="label">{{ w.label }}</span>
       <span class="count">{{ state.inventory[w.kind] }}</span>
     </button>
@@ -19,14 +22,17 @@
 <script setup lang="ts">
 import type { WeaponState } from '@/game/defender/weapon-selection'
 import type { WeaponKind } from '@/game/types'
+import arrowIcon    from '@/assets/icons/weapons-arrow-icon.svg?raw'
+import trapIcon     from '@/assets/icons/weapons-trap-icon.svg?raw'
+import obstacleIcon from '@/assets/icons/weapons-obstacle-icon.svg?raw'
 
 defineProps<{ state: WeaponState }>()
 defineEmits<{ (e: 'select', kind: WeaponKind): void }>()
 
-const weapons: { kind: WeaponKind; label: string; hotkey: string }[] = [
-  { kind: 'arrow',    label: 'Pfeil', hotkey: '1' },
-  { kind: 'trap',     label: 'Falle', hotkey: '2' },
-  { kind: 'obstacle', label: 'Block', hotkey: '3' },
+const weapons: { kind: WeaponKind; label: string; hotkey: string; icon: string }[] = [
+  { kind: 'arrow',    label: 'Pfeil', hotkey: '1', icon: arrowIcon },
+  { kind: 'trap',     label: 'Falle', hotkey: '2', icon: trapIcon },
+  { kind: 'obstacle', label: 'Block', hotkey: '3', icon: obstacleIcon },
 ]
 </script>
 
@@ -45,15 +51,16 @@ const weapons: { kind: WeaponKind; label: string; hotkey: string }[] = [
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   padding: 8px 12px;
-  min-width: 64px;
+  min-width: 72px;
   background: #2A2A28;
   border: 2px solid transparent;
   border-radius: 6px;
   color: #F0EDE6;
   font-family: 'Space Mono', monospace;
   cursor: pointer;
+  transition: border-color 0.12s, background 0.12s, color 0.12s;
 }
 
 .weapon:hover {
@@ -63,6 +70,7 @@ const weapons: { kind: WeaponKind; label: string; hotkey: string }[] = [
 .weapon.active {
   border-color: #7F77DD;
   background: #353532;
+  color: #F0EDE6;
 }
 
 .weapon.empty {
@@ -73,6 +81,20 @@ const weapons: { kind: WeaponKind; label: string; hotkey: string }[] = [
 .hotkey {
   font-size: 11px;
   opacity: 0.6;
+}
+
+.icon {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  /* currentColor in den SVGs übernimmt diese Farbe — wechselt also synchron mit dem Button-Status */
+  color: inherit;
+}
+/* Inhalt von v-html ist nicht scoped — über :deep() ansprechen. */
+.icon :deep(svg) {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .label {
