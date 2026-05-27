@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest'
 import {
   isValidPlacement,
   getOccupiedTiles,
+  defenderArrowSpawnTile,
 } from '@/game/defender/placement'
+import { TILE_SIZE, PLAYER_W, PLAYER_H } from '@/game/types'
 import type { TileMapData, ObstaclePlacement, TrapPlacement } from '@/game/types'
 import { OBSTACLE_RANGE_TILES } from '@/game/types'
 
@@ -82,5 +84,25 @@ describe('getOccupiedTiles', () => {
         direction: 1,
       }),
     ).toEqual([])
+  })
+})
+
+describe('defenderArrowSpawnTile', () => {
+  it('returns the tile the defender currently stands in (player AABB centre)', () => {
+    // Verteidiger sitzt mit linker oberer Ecke bei (3.5 * TILE, 4 * TILE);
+    // sein Mittelpunkt liegt in Tile (3, 4).
+    const defX = 3 * TILE_SIZE + TILE_SIZE / 2 - PLAYER_W / 2
+    const defY = 4 * TILE_SIZE + TILE_SIZE / 2 - PLAYER_H / 2
+    expect(defenderArrowSpawnTile(defX, defY)).toEqual({ tileX: 3, tileY: 4 })
+  })
+
+  it('is independent of the click position (arrow ignores clicked tile)', () => {
+    const defX = 7 * TILE_SIZE
+    const defY = 2 * TILE_SIZE
+    const tile = defenderArrowSpawnTile(defX, defY)
+    // Wir testen nur, dass die Funktion keine Klick-Koordinaten erwartet —
+    // Signatur akzeptiert ausschließlich die Verteidiger-Position.
+    expect(tile.tileX).toBeGreaterThanOrEqual(0)
+    expect(tile.tileY).toBeGreaterThanOrEqual(0)
   })
 })
