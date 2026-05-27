@@ -1,5 +1,5 @@
 import type { Server, Socket } from 'socket.io'
-import { lobbies } from '../services/lobby-state'
+import { lobbies, restartVotes } from '../services/lobby-state'
 
 // 10s reconnect window before a disconnect is treated as final
 const DISCONNECT_TIMEOUT = 10_000
@@ -84,11 +84,29 @@ export function registerLobbyHandlers(io: Server, socket: Socket) {
     socket.to(lobbyId).emit('game:live-shot', { shot })
   })
 
+  // Restart voting: relay vote to opponent; broadcast game:restart once both players have voted
+  socket.on('game:restart-vote', ({ lobbyId }: { lobbyId: string }) => {
+    socket.to(lobbyId).emit('game:restart-vote')
+
+    if (!restartVotes.has(lobbyId)) restartVotes.set(lobbyId, new Set())
+    restartVotes.get(lobbyId)!.add(socket.id)
+
+    if (restartVotes.get(lobbyId)!.size >= 2) {
+      restartVotes.delete(lobbyId)
+      io.to(lobbyId).emit('game:restart')
+    }
+  })
+
   // ── Lifecycle ───────────────────────────────────────────────────────────────
 
   socket.on('disconnecting', () => {
     for (const room of socket.rooms) {
       if (room === socket.id) continue
+
+      // Remove any pending restart vote for this socket
+      restartVotes.get(room)?.delete(socket.id)
+      if (restartVotes.get(room)?.size === 0) restartVotes.delete(room)
+
       const lobby = lobbies.get(room)
       if (!lobby) continue
 

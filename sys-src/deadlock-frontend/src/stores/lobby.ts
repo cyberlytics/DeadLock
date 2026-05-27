@@ -48,11 +48,13 @@ export const useLobbyStore = defineStore('lobby', () => {
   let socket: Socket | null = null
   let liveFrameListener: ((frame: { x: number; y: number; facing: 1 | -1 }) => void) | null = null
   let liveShotListener: ((shot: { startX: number; startY: number; vx: number; vy: number }) => void) | null = null
+  let restartVoteListener: (() => void) | null = null
 
   const gameStartCh = makeChannel<string>()
   const attackerReplayCh = makeChannel<unknown>()
   const defenderReplyCh = makeChannel<{ defReplay: unknown; defenderWon: boolean }>()
   const gameOverCh = makeChannel<string>()
+  const restartCh = makeChannel<void>()
 
   function connect(id: string, playerName: string) {
     lobbyId.value = id
@@ -108,6 +110,14 @@ export const useLobbyStore = defineStore('lobby', () => {
     socket.on('game:live-shot', ({ shot }: { shot: { startX: number; startY: number; vx: number; vy: number } }) => {
       liveShotListener?.(shot)
     })
+
+    socket.on('game:restart-vote', () => {
+      restartVoteListener?.()
+    })
+
+    socket.on('game:restart', () => {
+      restartCh.receive()
+    })
   }
 
   function setReady() {
@@ -128,10 +138,12 @@ export const useLobbyStore = defineStore('lobby', () => {
     myRole.value = null
     liveFrameListener = null
     liveShotListener = null
+    restartVoteListener = null
     gameStartCh.reset()
     attackerReplayCh.reset()
     defenderReplyCh.reset()
     gameOverCh.reset()
+    restartCh.reset()
   }
 
   function emitMapSelected(mapId: string) {
@@ -174,6 +186,30 @@ export const useLobbyStore = defineStore('lobby', () => {
     liveShotListener = null
   }
 
+  function emitRestartVote() {
+    socket?.emit('game:restart-vote', { lobbyId: lobbyId.value })
+  }
+
+  function onRestartVote(cb: () => void) {
+    restartVoteListener = cb
+  }
+
+  function offRestartVote() {
+    restartVoteListener = null
+  }
+
+  function waitForRestart(cb: () => void) {
+    restartCh.wait(cb)
+  }
+
+  function resetGameChannels() {
+    gameStartCh.reset()
+    attackerReplayCh.reset()
+    defenderReplyCh.reset()
+    gameOverCh.reset()
+    restartCh.reset()
+  }
+
   function waitForGameStart(cb: (mapId: string) => void) {
     gameStartCh.wait(cb)
   }
@@ -210,6 +246,11 @@ export const useLobbyStore = defineStore('lobby', () => {
     emitLiveShot,
     onLiveShot,
     offLiveShot,
+    emitRestartVote,
+    onRestartVote,
+    offRestartVote,
+    waitForRestart,
+    resetGameChannels,
     waitForGameStart,
     waitForAttackerReplay,
     waitForDefenderReply,

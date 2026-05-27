@@ -17,7 +17,14 @@
     </div>
     <div v-if="gameOverWinner" class="waiting-overlay game-over-overlay">
       <p class="waiting-text">{{ gameOverWinner === 'attacker' ? 'ANGREIFER GEWINNT' : 'VERTEIDIGER GEWINNT' }}</p>
-      <button class="game-over-btn" @click="onGameOverExit">Zum Hauptmenü</button>
+      <div class="vote-status">
+        <span v-if="myVoted" class="vote-label">Du hast abgestimmt ✓</span>
+        <span v-if="opponentVoted" class="opponent-voted vote-label">Gegner hat abgestimmt ✓</span>
+      </div>
+      <div class="game-over-actions">
+        <button class="game-over-btn restart-btn" :disabled="myVoted" @click="onRestartVoteClick">Neu starten</button>
+        <button class="game-over-btn exit-btn" @click="onGameOverExit">Zum Hauptmenü</button>
+      </div>
     </div>
   </div>
 </template>
@@ -37,6 +44,8 @@ const canvasRef = ref<HTMLCanvasElement | null>(null)
 const roundsCompleted = ref(0)
 const waitingMessage = ref<string | null>(null)
 const gameOverWinner = ref<'attacker' | 'defender' | null>(null)
+const myVoted = ref(false)
+const opponentVoted = ref(false)
 
 const isOnline = route.query.mode === 'online'
 const showMapSelect = ref(!route.query.map && (!isOnline || false))
@@ -83,13 +92,20 @@ async function onMapConfirm(mapId: string) {
 
 // ── Online mode ─────────────────────────────────────────────────────────────
 
-if (isOnline) {
+function registerOnlineListeners() {
   const lobby = useLobbyStore()
 
   lobby.waitForGameOver((winner) => {
     gameOverWinner.value = winner as 'attacker' | 'defender'
   })
 
+  lobby.onRestartVote(() => { opponentVoted.value = true })
+
+  lobby.waitForRestart(() => handleRestart())
+}
+
+function startOnlineRoleFlow() {
+  const lobby = useLobbyStore()
   if (lobby.myRole === 'defender') {
     showMapSelect.value = false
     waitingMessage.value = 'Warte auf Kartenauswahl…'
@@ -98,9 +114,27 @@ if (isOnline) {
       runDefenderLoop()
     })
   } else {
-    // attacker: show MapSelection
     showMapSelect.value = true
   }
+}
+
+if (isOnline) {
+  registerOnlineListeners()
+  startOnlineRoleFlow()
+}
+
+function handleRestart() {
+  engine?.destroy()
+  engine = null
+  roundsCompleted.value = 0
+  gameOverWinner.value = null
+  myVoted.value = false
+  opponentVoted.value = false
+
+  const lobby = useLobbyStore()
+  lobby.resetGameChannels()
+  registerOnlineListeners()
+  startOnlineRoleFlow()
 }
 
 async function startOnlineGame(mapId: string) {
@@ -171,6 +205,12 @@ function runDefenderLoop() {
   })
 }
 
+function onRestartVoteClick() {
+  const lobby = useLobbyStore()
+  lobby.emitRestartVote()
+  myVoted.value = true
+}
+
 function onGameOverExit() {
   const lobby = useLobbyStore()
   lobby.disconnect()
@@ -214,7 +254,29 @@ canvas {
 
 .game-over-overlay {
   flex-direction: column;
-  gap: 2rem;
+  gap: 1.5rem;
+}
+
+.vote-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.4rem;
+}
+
+.vote-label {
+  color: #7F77DD;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.75rem;
+  letter-spacing: 1px;
+}
+
+.game-over-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
 }
 
 .game-over-btn {
