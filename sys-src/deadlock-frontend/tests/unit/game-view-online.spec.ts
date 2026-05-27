@@ -453,6 +453,39 @@ describe('GameView online mode – game-over screen', () => {
   })
 })
 
+// ── Restart: canvas recreation ─────────────────────────────────────────────
+
+describe('GameView online mode – restart canvas recreation', () => {
+  it('recreates the canvas element after restart to avoid WebGL context reuse', async () => {
+    let gameOverCb: ((w: string) => void) | null = null
+    let restartCb: (() => void) | null = null
+
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+    mockWaitForRestart.mockImplementation((cb: () => void) => { restartCb = cb })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    const firstCanvas = wrapper.find('canvas').element
+
+    gameOverCb?.('attacker')
+    await flushPromises()
+
+    restartCb?.()
+    await flushPromises()
+
+    const secondCanvas = wrapper.find('canvas').element
+
+    // Canvas must be a fresh element so the new PixiJS Application gets a
+    // clean WebGL context rather than one from a destroyed application.
+    expect(secondCanvas).not.toBe(firstCanvas)
+
+    wrapper.unmount()
+  })
+})
+
 // ── Restart voting ─────────────────────────────────────────────────────────
 
 describe('GameView online mode – restart voting', () => {
