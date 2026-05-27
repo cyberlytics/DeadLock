@@ -98,7 +98,7 @@ export const ARROW_H = 6              // px Höhe
 // Verteidiger-Munition (US2)
 export const ARROW_SPEED = 500             // px/s für abgefeuerte Pfeile
 export const ARROW_COUNT = 5               // maximale Pfeile pro Phase
-export const STATIC_TRAP_COUNT = 3         // maximale statische Fallen pro Phase
+export const STATIC_TRAP_COUNT = 2         // maximale statische Fallen pro Phase (persistieren über Runden — bewusst niedrig)
 export const OBSTACLE_COUNT = 2            // maximale Hindernisse pro Phase
 
 // Beweglicher Stein-Block (Thwomp-Stil): oszilliert vertikal zwischen Anker-Tile und
