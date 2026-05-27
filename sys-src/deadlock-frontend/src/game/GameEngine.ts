@@ -2,6 +2,7 @@ import { Application } from 'pixi.js'
 import type { TileMapData, ReplayData, DefenderReplayData } from './types'
 import { AttackerScene } from './scenes/AttackerScene'
 import { DefenderScene } from './scenes/DefenderScene'
+import { SpectatorScene } from './scenes/SpectatorScene'
 import { CountdownOverlay } from './ui/CountdownOverlay'
 import { WinScreen } from './ui/WinScreen'
 
@@ -120,6 +121,7 @@ export class GameEngine {
     defenderReplays: DefenderReplayData[],
     onGoal: (replay: ReplayData) => void,
     onHit: () => void,
+    onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
   ) {
     if (!this.mapData) return
     const scene = new AttackerScene(
@@ -128,6 +130,7 @@ export class GameEngine {
       defenderReplays,
       (replay) => { scene.destroy(); onGoal(replay) },
       () => { scene.destroy(); onHit() },
+      onLiveFrame,
     )
     scene.mount()
   }
@@ -135,6 +138,7 @@ export class GameEngine {
   runDefenderRound(
     attackerReplay: ReplayData,
     onComplete: (defReplay: DefenderReplayData, defenderWon: boolean) => void,
+    onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
   ) {
     if (!this.mapData) return
     const scene = new DefenderScene(
@@ -142,8 +146,24 @@ export class GameEngine {
       this.mapData,
       attackerReplay,
       (defReplay, defenderWon) => { scene.destroy(); onComplete(defReplay, defenderWon) },
+      onLiveFrame,
     )
     scene.mount()
+  }
+
+  startSpectator(attackerReplay: ReplayData | null): { updateLiveFrame: (x: number, y: number, facing: 1 | -1) => void; stop: () => void } {
+    if (!this.mapData) return { updateLiveFrame: () => {}, stop: () => {} }
+    const scene = new SpectatorScene(this.app, this.mapData, attackerReplay)
+    scene.mount()
+    return {
+      updateLiveFrame: (x, y, facing) => scene.updateLiveFrame(x, y, facing),
+      stop: () => scene.destroy(),
+    }
+  }
+
+  showYourTurn(onDone: () => void) {
+    const cd = new CountdownOverlay(this.app, 'DEINE RUNDE', 3, onDone)
+    cd.mount()
   }
 
   destroy() {

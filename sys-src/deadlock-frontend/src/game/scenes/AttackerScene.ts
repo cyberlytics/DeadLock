@@ -56,10 +56,13 @@ export class AttackerScene {
   private goalReached = false
   private hitByArrow = false
 
-
   // Verteidiger-Ghosts aus vorherigen Phasen
   private defenderGhosts: DefenderGhost[] = []
   private activeArrows: DefArrow[] = []
+
+  private onLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | undefined
+  private liveTimer = 0
+  private readonly LIVE_INTERVAL = 80  // ms — ~12 fps stream rate
 
   constructor(
     app: Application,
@@ -67,12 +70,14 @@ export class AttackerScene {
     defenderReplays: DefenderReplayData[],
     onComplete: (replay: ReplayData) => void,
     onFail: () => void,
+    onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
   ) {
     this.app = app
     this.mapData = mapData
     this.defenderReplays = defenderReplays
     this.onComplete = onComplete
     this.onFail = onFail
+    this.onLiveFrame = onLiveFrame
   }
 
   mount() {
@@ -133,6 +138,12 @@ export class AttackerScene {
       facing: this.movState.facing,
       action: getAction(this.movState),
     })
+
+    this.liveTimer += deltaMS
+    if (this.liveTimer >= this.LIVE_INTERVAL && this.onLiveFrame) {
+      this.onLiveFrame(this.movState.x, this.movState.y, this.movState.facing)
+      this.liveTimer = 0
+    }
 
     this.player.container.x = this.movState.x + PLAYER_W / 2
     this.player.container.y = this.movState.y

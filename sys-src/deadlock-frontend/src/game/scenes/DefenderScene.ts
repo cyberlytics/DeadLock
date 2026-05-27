@@ -56,16 +56,22 @@ export class DefenderScene {
   private finished = false
   private ticker: ((t: { deltaMS: number }) => void) | null = null
 
+  private onLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | undefined
+  private liveTimer = 0
+  private readonly LIVE_INTERVAL = 80  // ms — ~12 fps stream rate
+
   constructor(
     app: Application,
     mapData: TileMapData,
     replay: ReplayData,
     onComplete: (defReplay: DefenderReplayData, defenderWon: boolean) => void,
+    onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
   ) {
     this.app = app
     this.mapData = mapData
     this.replay = replay
     this.onComplete = onComplete
+    this.onLiveFrame = onLiveFrame
   }
 
   mount() {
@@ -192,6 +198,12 @@ export class DefenderScene {
       facing: this.defMovState.facing,
       action: getAction(this.defMovState),
     })
+
+    this.liveTimer += deltaMS
+    if (this.liveTimer >= this.LIVE_INTERVAL && this.onLiveFrame) {
+      this.onLiveFrame(this.defMovState.x, this.defMovState.y, this.defMovState.facing)
+      this.liveTimer = 0
+    }
 
     // — Pfeile bewegen + Kollision prüfen —
     this.updateArrows(dt)
