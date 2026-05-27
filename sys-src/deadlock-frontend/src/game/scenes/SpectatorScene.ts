@@ -19,6 +19,8 @@ interface LiveSample {
  * Live ghost position is temporally interpolated: we render INTERP_DELAY ms behind
  * real-time so we always have two bracketing samples to lerp between, avoiding the
  * visible stutter that comes from snapping directly to each received position.
+ * The live ghost is hidden until the first real sample arrives to prevent it from
+ * appearing at the wrong position (e.g. the map start) during the opponent's countdown.
  */
 export class SpectatorScene {
   private app: Application
@@ -67,13 +69,13 @@ export class SpectatorScene {
     const color = this.attackerReplay ? 'teal' : 'violet'
     this.liveGhost = new PlayerSprite(color)
     this.liveGhost.container.alpha = 0.75
+    this.liveGhost.container.visible = false  // hidden until first real frame arrives
     this.worldContainer.addChild(this.liveGhost.container)
     this.worldContainer.addChild(this.liveGhostDebug)
 
-    // Seed the buffer with the map start position so the camera starts sensibly
+    // Camera starts at start position; will follow live ghost once frames arrive
     const start = this.tileMap.startPosition
-    const now = performance.now()
-    this.liveSamples.push({ x: start.x, y: start.y, facing: 1, t: now - this.INTERP_DELAY - 1 })
+    this.updateCamera(start.x, start.y)
 
     this.ticker = (t) => this.update(t.deltaMS)
     this.app.ticker.add(this.ticker)
@@ -85,9 +87,9 @@ export class SpectatorScene {
     if (this.liveSamples.length > 8) this.liveSamples.shift()
   }
 
-  private getInterpolatedLive(): { x: number; y: number; facing: 1 | -1 } {
+  private getInterpolatedLive(): { x: number; y: number; facing: 1 | -1 } | null {
     const s = this.liveSamples
-    if (s.length === 0) return { x: 0, y: 0, facing: 1 }
+    if (s.length === 0) return null
     if (s.length === 1) return s[0]
 
     const renderAt = performance.now() - this.INTERP_DELAY
@@ -128,6 +130,8 @@ export class SpectatorScene {
   }
 
   private update(deltaMS: number) {
+    let replayPos: { x: number; y: number } | null = null
+
     // Update replay ghost (attacker replay during defender phase)
     if (this.attackerReplay && this.replayGhost) {
       this.replayElapsed += deltaMS
@@ -138,19 +142,27 @@ export class SpectatorScene {
       this.replayGhostDebug.clear()
         .rect(frame.x, frame.y, PLAYER_W, PLAYER_H)
         .stroke({ color: 0x7F77DD, width: 2, alpha: 0.4 })
+      replayPos = frame
     }
 
     const live = this.getInterpolatedLive()
 
-    // Update live ghost
-    this.liveGhost.container.x = live.x + PLAYER_W / 2
-    this.liveGhost.container.y = live.y
-    this.liveGhost.update(live.facing)
-    this.liveGhostDebug.clear()
-      .rect(live.x, live.y, PLAYER_W, PLAYER_H)
-      .stroke({ color: this.attackerReplay ? 0x00BBAA : 0x7F77DD, width: 2, alpha: 0.4 })
+    if (live) {
+      this.liveGhost.container.visible = true
+      this.liveGhost.container.x = live.x + PLAYER_W / 2
+      this.liveGhost.container.y = live.y
+      this.liveGhost.update(live.facing)
+      this.liveGhostDebug.clear()
+        .rect(live.x, live.y, PLAYER_W, PLAYER_H)
+        .stroke({ color: this.attackerReplay ? 0x00BBAA : 0x7F77DD, width: 2, alpha: 0.4 })
+    } else {
+      this.liveGhost.container.visible = false
+      this.liveGhostDebug.clear()
+    }
 
-    this.updateCamera(live.x, live.y)
+    // Camera: follow live ghost when available, fall back to replay ghost, then start position
+    const camPos = live ?? replayPos ?? this.tileMap.startPosition
+    this.updateCamera(camPos.x, camPos.y)
   }
 
   private interpolateReplay(replay: ReplayData, ms: number): { x: number; y: number; facing: 1 | -1 } {

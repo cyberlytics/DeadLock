@@ -129,11 +129,10 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
       lobby.emitAttackerReplay(replay)
       const spectator = engine!.startSpectator(replay)
       lobby.onLiveFrame(({ x, y, facing }) => spectator.updateLiveFrame(x, y, facing))
-      lobby.waitForDefenderReply(({ defReplay, defenderWon }) => {
+      lobby.waitForDefenderReply(({ defReplay }) => {
         spectator.stop()
         lobby.offLiveFrame()
-        const nextReplays = defenderWon ? [...defenderReplays, defReplay] : defenderReplays
-        engine!.showYourTurn(() => runAttackerLoop(nextReplays))
+        engine!.showYourTurn(() => runAttackerLoop([...defenderReplays, defReplay]))
       })
     },
     () => {
