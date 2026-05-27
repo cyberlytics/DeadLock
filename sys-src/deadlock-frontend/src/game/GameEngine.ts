@@ -1,7 +1,9 @@
 import { Application } from 'pixi.js'
 import type { TileMapData, ReplayData, DefenderReplayData } from './types'
 import { AttackerScene } from './scenes/AttackerScene'
+import type { AttackerHudUpdate } from './scenes/AttackerScene'
 import { DefenderScene } from './scenes/DefenderScene'
+import type { DefenderHudUpdate } from './scenes/DefenderScene'
 import { CountdownOverlay } from './ui/CountdownOverlay'
 import { WinScreen } from './ui/WinScreen'
 
@@ -9,6 +11,12 @@ import { WinScreen } from './ui/WinScreen'
 const mapModules = import.meta.glob<{ default: TileMapData }>('../assets/maps/*.json')
 
 export const ROUNDS_TO_WIN = 4
+
+export interface GameHudUpdate {
+  phase: 'attacker' | 'defender'
+  defender?: DefenderHudUpdate
+  attacker?: AttackerHudUpdate
+}
 
 export class GameEngine {
   private app: Application
@@ -20,6 +28,7 @@ export class GameEngine {
 
   private onProgress:  ((completed: number) => void) | null = null
   private onMainMenu:  (() => void) | null = null
+  private onHud:       ((s: GameHudUpdate) => void) | null = null
 
   constructor(canvas: HTMLCanvasElement) {
     this.app = new Application()
@@ -38,10 +47,15 @@ export class GameEngine {
     this.mapData = mod.default
   }
 
-  start(onProgress?: (completed: number) => void, onMainMenu?: () => void) {
+  start(
+    onProgress?: (completed: number) => void,
+    onMainMenu?: () => void,
+    onHud?: (s: GameHudUpdate) => void,
+  ) {
     if (!this.mapData) return
     this.onProgress = onProgress ?? null
     this.onMainMenu = onMainMenu ?? null
+    this.onHud      = onHud      ?? null
     this.onProgress?.(0)
     this.startAttackerPhase()
   }
@@ -57,7 +71,6 @@ export class GameEngine {
         this.onProgress?.(this.roundsCompleted)
 
         if (this.roundsCompleted >= ROUNDS_TO_WIN) {
-          // Kein Spielerwechsel-Countdown beim Sieg des Angreifers
           this.showWinScreen('attacker')
         } else {
           const cd = new CountdownOverlay(this.app, 'SPIELERWECHSEL', 3, () => {
@@ -70,6 +83,7 @@ export class GameEngine {
         attackerScene.destroy()
         this.showWinScreen('defender')
       },
+      (hud) => this.onHud?.({ phase: 'attacker', attacker: hud }),
     )
     attackerScene.mount()
   }
@@ -84,7 +98,6 @@ export class GameEngine {
         defenderScene.destroy()
 
         if (defenderWon) {
-          // Kein Countdown beim Treffer — direkt neue Angreifer-Phase
           this.startAttackerPhase()
         } else {
           const cd = new CountdownOverlay(this.app, 'NEUE PHASE', 3, () => {
@@ -93,6 +106,7 @@ export class GameEngine {
           cd.mount()
         }
       },
+      (hud) => this.onHud?.({ phase: 'defender', defender: hud }),
     )
     defenderScene.mount()
   }

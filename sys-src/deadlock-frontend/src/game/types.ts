@@ -35,15 +35,6 @@ export interface ReplayData {
 // US2: drei Waffenkategorien, jeweils mit eigenem Vorrat und Verhalten
 export type WeaponKind = 'arrow' | 'trap' | 'obstacle'
 
-/** @deprecated Wird beim Umstieg auf tile-basierte Pfeile entfernt. Übergangsalias auf ArrowPlacement-Laufzeitform. */
-export interface ArrowShot {
-  timestamp: number
-  startX: number
-  startY: number
-  vx: number
-  vy: number
-}
-
 // Eine Platzierung des Verteidigers in einer Phase — wird im Replay gespeichert,
 // damit Folge-Runden (US5: Persistenz) die gleichen Aktionen reproduzieren können.
 export interface ArrowPlacement {
@@ -68,7 +59,6 @@ export interface ObstaclePlacement {
 // Vollständiges Replay einer Verteidiger-Phase — wird in folgende Angreifer-Phasen mitgegeben
 export interface DefenderReplayData {
   frames: ReplayFrame[]              // Bewegung des Verteidigers
-  arrows: ArrowShot[]                // alte Repräsentation (Übergang) — wird durch arrowPlacements ersetzt
   arrowPlacements: ArrowPlacement[]  // tile-basierte Pfeil-Platzierungen
   traps: TrapPlacement[]             // statische Fallen (bleiben für ganze Phase)
   obstacles: ObstaclePlacement[]     // bewegliche Hindernisse (vertikal oszillierend)
