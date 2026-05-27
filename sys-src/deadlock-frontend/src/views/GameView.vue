@@ -116,48 +116,56 @@ async function startOnlineGame(mapId: string) {
 
 function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
   if (!engine) return
+  const lobby = useLobbyStore()
   engine.runAttackerRound(
     defenderReplays,
     (replay: ReplayData) => {
       roundsCompleted.value++
       if (roundsCompleted.value >= ROUNDS_TO_WIN) {
-        const lobby = useLobbyStore()
         lobby.emitGameOver('attacker')
         gameOverWinner.value = 'attacker'
         return
       }
-      waitingMessage.value = 'Warte auf Gegner…'
-      const lobby = useLobbyStore()
       lobby.emitAttackerReplay(replay)
+      const spectator = engine!.startSpectator(replay)
+      lobby.onLiveFrame(({ x, y, facing }) => spectator.updateLiveFrame(x, y, facing))
       lobby.waitForDefenderReply(({ defReplay, defenderWon }) => {
-        waitingMessage.value = null
+        spectator.stop()
+        lobby.offLiveFrame()
         const nextReplays = defenderWon ? [...defenderReplays, defReplay] : defenderReplays
-        runAttackerLoop(nextReplays)
+        engine!.showYourTurn(() => runAttackerLoop(nextReplays))
       })
     },
     () => {
-      const lobby = useLobbyStore()
       lobby.emitGameOver('defender')
       gameOverWinner.value = 'defender'
     },
+    (x, y, facing) => lobby.emitLiveFrame({ x, y, facing }),
   )
 }
 
 // ── Online defender loop ───────────────────────────────────────────────────
 
 function runDefenderLoop() {
+  if (!engine) return
   const lobby = useLobbyStore()
-  waitingMessage.value = 'Warte auf Angreifer…'
+  const spectator = engine.startSpectator(null)
+  lobby.onLiveFrame(({ x, y, facing }) => spectator.updateLiveFrame(x, y, facing))
   lobby.waitForAttackerReplay((replay: unknown) => {
-    waitingMessage.value = null
+    spectator.stop()
+    lobby.offLiveFrame()
     if (!engine) return
-    engine.runDefenderRound(
-      replay as ReplayData,
-      (defReplay, defenderWon) => {
-        lobby.emitDefenderReplay(defReplay, defenderWon)
-        runDefenderLoop()
-      },
-    )
+    engine.showYourTurn(() => {
+      if (!engine) return
+      engine.runDefenderRound(
+        replay as ReplayData,
+        (defReplay, defenderWon) => {
+          lobby.emitDefenderReplay(defReplay, defenderWon)
+          runDefenderLoop()
+        },
+        (x, y, facing) => lobby.emitLiveFrame({ x, y, facing }),
+      )
+    })
   })
 }
 
