@@ -58,7 +58,7 @@ export class DefenderScene {
 
   private onLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | undefined
   private liveTimer = 0
-  private readonly LIVE_INTERVAL = 80  // ms — ~12 fps stream rate
+  private readonly LIVE_INTERVAL = 50  // ms — ~20 fps stream rate
 
   constructor(
     app: Application,
