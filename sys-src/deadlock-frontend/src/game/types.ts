@@ -114,7 +114,7 @@ export const OBSTACLE_COUNT = 2            // maximale Hindernisse pro Phase
 // Beweglicher Stein-Block (Thwomp-Stil): oszilliert vertikal zwischen Anker-Tile und
 // OBSTACLE_RANGE_TILES Kacheln darunter; volle Periode = OBSTACLE_PERIOD Sekunden
 export const OBSTACLE_RANGE_TILES = 2      // Anzahl Tiles, die der Block nach unten ausfährt
-export const OBSTACLE_PERIOD = 2           // s pro vollem Auf-/Ab-Zyklus
+export const OBSTACLE_PERIOD = 2000        // ms pro vollem Auf-/Ab-Zyklus (Thwomp-Geschwindigkeit)
 
 // Lebenssystem für den Angreifer-Ghost (US2). Default; in US6 konfigurierbar.
 export const DEFAULT_GHOST_LIVES = 3
