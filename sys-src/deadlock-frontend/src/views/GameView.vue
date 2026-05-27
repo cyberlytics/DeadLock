@@ -4,9 +4,6 @@
     @confirm="onMapConfirm"
     @cancel="router.push('/')"
   />
-  <div v-else-if="waitingMessage" class="waiting-overlay">
-    <p class="waiting-text">{{ waitingMessage }}</p>
-  </div>
   <div v-else class="game-container">
     <canvas ref="canvasRef" />
     <RoundProgressHUD
@@ -14,6 +11,10 @@
       :rounds-completed="roundsCompleted"
       :total-rounds="ROUNDS_TO_WIN"
     />
+    <!-- Overlay sits on top of canvas — canvas is never unmounted between phases -->
+    <div v-if="waitingMessage" class="waiting-overlay">
+      <p class="waiting-text">{{ waitingMessage }}</p>
+    </div>
   </div>
 </template>
 
@@ -98,12 +99,12 @@ if (isOnline) {
 }
 
 async function startOnlineGame(mapId: string) {
-  waitingMessage.value = null  // reveal canvas before nextTick so canvasRef is set
-  await nextTick()
+  await nextTick()  // canvas is already in DOM (overlay sits on top of it)
   if (!canvasRef.value) return
   engine = new GameEngine(canvasRef.value)
   await engine.init()
   await engine.loadMap(mapId)
+  waitingMessage.value = null
 }
 
 // ── Online attacker loop ───────────────────────────────────────────────────
@@ -178,9 +179,10 @@ canvas {
 }
 
 .waiting-overlay {
-  position: fixed; inset: 0;
+  position: absolute; inset: 0;
   background: #1A1A18;
   display: flex; align-items: center; justify-content: center;
+  z-index: 10;
 }
 
 .waiting-text {
