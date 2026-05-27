@@ -233,3 +233,15 @@ describe('game:over', () => {
     expect((relayed?.data as { winner: string })?.winner).toBe('attacker')
   })
 })
+
+describe('game:live-frame', () => {
+  it('relays game:live-frame to the room (excluding sender)', () => {
+    const { trigger, relays } = makeTestDoubles('s-1')
+    const frame = { x: 100, y: 200, facing: 1 }
+    trigger('game:live-frame', { lobbyId: LOBBY_ID, frame })
+
+    const relayed = relays.find(r => r.event === 'game:live-frame')
+    expect(relayed).toBeDefined()
+    expect((relayed?.data as { frame: unknown })?.frame).toEqual(frame)
+  })
+})
