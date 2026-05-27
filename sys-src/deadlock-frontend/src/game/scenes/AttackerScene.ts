@@ -22,7 +22,6 @@ import { TileMap } from '../maps/TileMap'
 import { applyMovement, createMovementState } from '../physics/Movement'
 import type { MovementState } from '../physics/Movement'
 import { PlayerSprite } from '../player/PlayerSprite'
-import { createLives, takeHit, isEliminated } from '../defender/lives'
 import type { LivesState } from '../defender/lives'
 import { intersectsTrap } from '../defender/trap'
 import { intersectsObstacle, obstacleHitbox } from '../defender/obstacle'
@@ -69,6 +68,11 @@ export interface AttackerHudUpdate {
   lives: LivesState
 }
 
+export interface HitResult {
+  lives: LivesState
+  eliminated: boolean
+}
+
 export class AttackerScene {
   private app: Application
   private mapData: TileMapData
@@ -76,6 +80,7 @@ export class AttackerScene {
   private onComplete: (replay: ReplayData) => void
   private onFail: () => void
   private onHudUpdate?: (s: AttackerHudUpdate) => void
+  private recordHit: () => HitResult
 
   private tileMap!: TileMap
   private player!: PlayerSprite
@@ -97,13 +102,15 @@ export class AttackerScene {
   private spawnedTraps: SpawnedTrap[] = []
   private spawnedObstacles: SpawnedObstacle[] = []
 
-  private lives: LivesState = createLives()
+  private lives: LivesState
   private invulnTimer = 0
 
   constructor(
     app: Application,
     mapData: TileMapData,
     defenderReplays: DefenderReplayData[],
+    initialLives: LivesState,
+    recordHit: () => HitResult,
     onComplete: (replay: ReplayData) => void,
     onFail: () => void,
     onHudUpdate?: (s: AttackerHudUpdate) => void,
@@ -111,6 +118,8 @@ export class AttackerScene {
     this.app = app
     this.mapData = mapData
     this.defenderReplays = defenderReplays
+    this.lives = initialLives
+    this.recordHit = recordHit
     this.onComplete = onComplete
     this.onFail = onFail
     this.onHudUpdate = onHudUpdate
@@ -336,10 +345,11 @@ export class AttackerScene {
 
   private triggerHit() {
     if (this.finishedByFailure || this.goalReached) return
-    this.lives = takeHit(this.lives)
+    const result = this.recordHit()
+    this.lives = result.lives
     this.invulnTimer = HIT_INVULN_SECONDS
     this.emitHud()
-    if (isEliminated(this.lives)) {
+    if (result.eliminated) {
       this.finishedByFailure = true
       const cd = new CountdownOverlay(this.app, 'TREFFER!', 2, () => this.onFail())
       cd.mount()

@@ -28,12 +28,12 @@ import {
   canPlace,
 } from '../defender/weapon-selection'
 import type { WeaponState } from '../defender/weapon-selection'
-import { createLives, takeHit, isEliminated } from '../defender/lives'
 import type { LivesState } from '../defender/lives'
 import {
   isValidPlacement,
   collectOccupied,
   pixelToTile,
+  defenderArrowSpawnTile,
 } from '../defender/placement'
 import { intersectsTrap } from '../defender/trap'
 import { intersectsObstacle, obstacleHitbox } from '../defender/obstacle'
@@ -74,12 +74,18 @@ export interface DefenderHudUpdate {
   lives: LivesState
 }
 
+export interface HitResult {
+  lives: LivesState
+  eliminated: boolean
+}
+
 export class DefenderScene {
   private app: Application
   private mapData: TileMapData
   private replay: ReplayData
   private onComplete: (defReplay: DefenderReplayData, defenderWon: boolean) => void
   private onHudUpdate?: (s: DefenderHudUpdate) => void
+  private recordHit: () => HitResult
 
   private worldContainer = new Container()
   private tileMap!: TileMap
@@ -107,9 +113,9 @@ export class DefenderScene {
   private traps: TrapEntity[] = []
   private obstacles: ObstacleEntity[] = []
 
-  // US2: Auswahl + Vorrat + Lebenssystem
+  // US2: Auswahl + Vorrat. Lives leben jetzt im GameEngine-Pool (match-wide).
   private weapons: WeaponState = createWeaponState()
-  private lives: LivesState = createLives()
+  private lives: LivesState
   private invulnTimer = 0
 
   private finished = false
@@ -119,12 +125,16 @@ export class DefenderScene {
     app: Application,
     mapData: TileMapData,
     replay: ReplayData,
+    initialLives: LivesState,
+    recordHit: () => HitResult,
     onComplete: (defReplay: DefenderReplayData, defenderWon: boolean) => void,
     onHudUpdate?: (s: DefenderHudUpdate) => void,
   ) {
     this.app = app
     this.mapData = mapData
     this.replay = replay
+    this.lives = initialLives
+    this.recordHit = recordHit
     this.onComplete = onComplete
     this.onHudUpdate = onHudUpdate
   }
@@ -186,22 +196,24 @@ export class DefenderScene {
     if (this.finished) return
     if (!canPlace(this.weapons)) return
 
-    // Klick-Position in Welt-Koordinaten (worldContainer kann durch Kamera versetzt sein)
-    const worldClickX = e.clientX - this.worldContainer.x
-    const worldClickY = e.clientY - this.worldContainer.y
+    if (this.weapons.selected === 'arrow') {
+      // Pfeil fliegt immer aus der Tile, in der der Verteidiger gerade steht —
+      // Klick-Position ist nur der Auslöser, keine Tile-Auswahl.
+      const { tileX, tileY } = defenderArrowSpawnTile(this.defMovState.x, this.defMovState.y)
+      this.placeArrow(tileX, tileY)
+    } else {
+      // Falle / Block: Tile aus Klick-Position, nur leere AIR-Tiles ohne Überlappung.
+      const worldClickX = e.clientX - this.worldContainer.x
+      const worldClickY = e.clientY - this.worldContainer.y
+      const { tileX, tileY } = pixelToTile(worldClickX, worldClickY, TILE_SIZE)
+      const occupied = collectOccupied([
+        ...this.trapPlacements.map((p) => ({ kind: 'trap' as const, ...p })),
+        ...this.obstaclePlacements.map((p) => ({ kind: 'obstacle' as const, ...p })),
+      ])
+      if (!isValidPlacement(this.mapData, tileX, tileY, occupied)) return
 
-    const { tileX, tileY } = pixelToTile(worldClickX, worldClickY, TILE_SIZE)
-    const occupied = collectOccupied([
-      ...this.trapPlacements.map((p) => ({ kind: 'trap' as const, ...p })),
-      ...this.obstaclePlacements.map((p) => ({ kind: 'obstacle' as const, ...p })),
-    ])
-
-    if (!isValidPlacement(this.mapData, tileX, tileY, occupied)) return
-
-    switch (this.weapons.selected) {
-      case 'arrow':    this.placeArrow(tileX, tileY); break
-      case 'trap':     this.placeTrap(tileX, tileY); break
-      case 'obstacle': this.placeObstacle(tileX, tileY); break
+      if (this.weapons.selected === 'trap') this.placeTrap(tileX, tileY)
+      else                                  this.placeObstacle(tileX, tileY)
     }
 
     this.weapons = consumeWeapon(this.weapons, this.weapons.selected)
@@ -359,10 +371,11 @@ export class DefenderScene {
 
   private applyGhostHit() {
     if (this.finished) return
-    this.lives = takeHit(this.lives)
+    const result = this.recordHit()
+    this.lives = result.lives
     this.invulnTimer = HIT_INVULN_SECONDS
     this.emitHud()
-    if (isEliminated(this.lives)) this.finish(true)
+    if (result.eliminated) this.finish(true)
   }
 
   private removeArrowGraphic(arrow: ActiveArrow) {

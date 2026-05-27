@@ -6,6 +6,8 @@ import { DefenderScene } from './scenes/DefenderScene'
 import type { DefenderHudUpdate } from './scenes/DefenderScene'
 import { CountdownOverlay } from './ui/CountdownOverlay'
 import { WinScreen } from './ui/WinScreen'
+import { createLives, takeHit, isEliminated } from './defender/lives'
+import type { LivesState } from './defender/lives'
 
 // Vite löst diesen Glob einmalig beim Build auf — alle Map-JSONs werden als lazy chunks gebündelt
 const mapModules = import.meta.glob<{ default: TileMapData }>('../assets/maps/*.json')
@@ -18,6 +20,12 @@ export interface GameHudUpdate {
   attacker?: AttackerHudUpdate
 }
 
+// Ergebnis eines Treffers — wird an die Scene zurückgegeben, damit sie auf Eliminierung reagieren kann.
+export interface HitResult {
+  lives: LivesState
+  eliminated: boolean
+}
+
 export class GameEngine {
   private app: Application
   private canvas: HTMLCanvasElement
@@ -26,6 +34,10 @@ export class GameEngine {
   private defenderReplays: DefenderReplayData[] = []
   private roundsCompleted = 0
   private activeDefenderScene: DefenderScene | null = null
+
+  // Match-weiter Leben-Pool: wird über alle Runden + beide Phasen geteilt.
+  // Bei 0 endet das gesamte Match (Verteidiger gewinnt).
+  private matchLives: LivesState = createLives()
 
   private onProgress:  ((completed: number) => void) | null = null
   private onMainMenu:  (() => void) | null = null
@@ -57,8 +69,15 @@ export class GameEngine {
     this.onProgress = onProgress ?? null
     this.onMainMenu = onMainMenu ?? null
     this.onHud      = onHud      ?? null
+    this.matchLives = createLives()
     this.onProgress?.(0)
     this.startAttackerPhase()
+  }
+
+  // Wird von den Scenes bei jedem Treffer gerufen; reduziert den Match-Pool und meldet, ob das Match endet.
+  private recordHit = (): HitResult => {
+    this.matchLives = takeHit(this.matchLives)
+    return { lives: this.matchLives, eliminated: isEliminated(this.matchLives) }
   }
 
   private startAttackerPhase() {
@@ -66,6 +85,8 @@ export class GameEngine {
       this.app,
       this.mapData!,
       this.defenderReplays,
+      this.matchLives,
+      this.recordHit,
       (attackerReplay) => {
         attackerScene.destroy()
         this.roundsCompleted++
@@ -94,13 +115,16 @@ export class GameEngine {
       this.app,
       this.mapData!,
       attackerReplay,
+      this.matchLives,
+      this.recordHit,
       (defReplay, defenderWon) => {
         this.defenderReplays.push(defReplay)
         defenderScene.destroy()
         this.activeDefenderScene = null
 
         if (defenderWon) {
-          this.startAttackerPhase()
+          // Ghost-Pool leer → das Match ist vorbei.
+          this.showWinScreen('defender')
         } else {
           const cd = new CountdownOverlay(this.app, 'NEUE PHASE', 3, () => {
             this.startAttackerPhase()
@@ -126,6 +150,7 @@ export class GameEngine {
       () => {
         this.defenderReplays = []
         this.roundsCompleted = 0
+        this.matchLives = createLives()
         this.onProgress?.(0)
         screen.destroy()
         this.startAttackerPhase()
