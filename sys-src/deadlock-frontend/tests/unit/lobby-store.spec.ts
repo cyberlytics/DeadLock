@@ -286,3 +286,44 @@ describe('useLobbyStore – game channel methods', () => {
     expect(received).toEqual(['defender'])
   })
 })
+
+describe('useLobbyStore – live frame methods', () => {
+  it('emitLiveFrame emits game:live-frame with lobbyId and frame', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+    vi.clearAllMocks()
+    store.emitLiveFrame({ x: 100, y: 200, facing: 1 })
+
+    expect(mockSocket.emit).toHaveBeenCalledWith('game:live-frame', {
+      lobbyId: 'ABC123',
+      frame: { x: 100, y: 200, facing: 1 },
+    })
+  })
+
+  it('onLiveFrame callback is called when game:live-frame fires', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    const received: unknown[] = []
+    store.onLiveFrame((f) => received.push(f))
+
+    const handler = getHandler('game:live-frame')
+    handler?.({ frame: { x: 50, y: 80, facing: -1 } })
+
+    expect(received).toEqual([{ x: 50, y: 80, facing: -1 }])
+  })
+
+  it('offLiveFrame stops the callback from being invoked', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    const received: unknown[] = []
+    store.onLiveFrame((f) => received.push(f))
+    store.offLiveFrame()
+
+    const handler = getHandler('game:live-frame')
+    handler?.({ frame: { x: 10, y: 20, facing: 1 } })
+
+    expect(received).toHaveLength(0)
+  })
+})
