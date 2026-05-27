@@ -125,4 +125,69 @@ describe('GameView online mode – defender role', () => {
     expect(mockWaitForAttackerReplay).toHaveBeenCalled()
     wrapper.unmount()
   })
+
+  it('canvas stays in DOM while waiting overlay is shown (no canvas destroy/recreate between rounds)', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    // waitForAttackerReplay keeps a reference so we can trigger it later
+    let replayCallback: ((r: unknown) => void) | null = null
+    mockWaitForAttackerReplay.mockImplementation((cb: (r: unknown) => void) => {
+      replayCallback = cb
+    })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    // Canvas must be in the DOM even while waiting for the attacker replay
+    expect(wrapper.find('canvas').exists()).toBe(true)
+
+    // Simulate attacker replay arriving
+    replayCallback?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    // Canvas must still be in the DOM — NOT destroyed by the overlay switch
+    expect(wrapper.find('canvas').exists()).toBe(true)
+    // runDefenderRound must have been called (engine still valid)
+    expect(mockRunDefenderRound).toHaveBeenCalledOnce()
+
+    wrapper.unmount()
+  })
+
+  it('canvas stays in DOM while attacker waits for defender reply', async () => {
+    mockMyRole = 'attacker'
+    // Attacker: map selected → waitForGameStart fires immediately
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let defenderCallback: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = null
+    mockWaitForDefenderReply.mockImplementation((cb: (r: { defReplay: unknown; defenderWon: boolean }) => void) => {
+      defenderCallback = cb
+    })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    // Confirm map (attacker flow)
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    // Canvas must be present even while waiting for defender
+    expect(wrapper.find('canvas').exists()).toBe(true)
+
+    // Simulate attacker round completing (goal reached)
+    const [,onGoal] = mockRunAttackerRound.mock.calls[0] ?? []
+    onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    // Canvas must still be there during "Warte auf Gegner" overlay
+    expect(wrapper.find('canvas').exists()).toBe(true)
+
+    // Defender sends result back
+    defenderCallback?.({ defReplay: { frames: [], arrows: [], mapId: 'flatland', duration: 1000 }, defenderWon: false })
+    await flushPromises()
+
+    // Canvas still there, second attacker round started
+    expect(wrapper.find('canvas').exists()).toBe(true)
+    expect(mockRunAttackerRound).toHaveBeenCalledTimes(2)
+
+    wrapper.unmount()
+  })
 })
