@@ -132,9 +132,12 @@ export class SpectatorScene {
   private update(deltaMS: number) {
     let replayPos: { x: number; y: number } | null = null
 
-    // Update replay ghost (attacker replay during defender phase)
+    // Update replay ghost (attacker replay during defender phase).
+    // Only advance once live frames have arrived — this gates the replay clock to the
+    // moment the defender actually starts playing (after their countdown), keeping both
+    // sides in sync.
     if (this.attackerReplay && this.replayGhost) {
-      this.replayElapsed += deltaMS
+      if (this.liveSamples.length > 0) this.replayElapsed += deltaMS
       const frame = this.interpolateReplay(this.attackerReplay, this.replayElapsed)
       this.replayGhost.container.x = frame.x + PLAYER_W / 2
       this.replayGhost.container.y = frame.y
