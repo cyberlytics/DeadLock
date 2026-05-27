@@ -1,6 +1,9 @@
 import {
   TileType,
   OBSTACLE_RANGE_TILES,
+  TILE_SIZE,
+  PLAYER_W,
+  PLAYER_H,
 } from '../types'
 import type {
   TileMapData,
@@ -68,6 +71,14 @@ export function pixelToTile(worldX: number, worldY: number, tileSize: number): T
     tileX: Math.floor(worldX / tileSize),
     tileY: Math.floor(worldY / tileSize),
   }
+}
+
+/**
+ * Tile, in der der Verteidiger gerade steht — Pfeile entstehen immer hier, unabhängig
+ * von der Klick-Position. defX/defY sind die linke obere Ecke der Hitbox.
+ */
+export function defenderArrowSpawnTile(defX: number, defY: number): TileCoord {
+  return pixelToTile(defX + PLAYER_W / 2, defY + PLAYER_H / 2, TILE_SIZE)
 }
 
 // Nur zur Vollständigkeit: gibt die Anzeige-Reihenfolge der Waffen im HUD wieder
