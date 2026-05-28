@@ -114,12 +114,19 @@ export class DefenderScene {
   private finished = false
   private ticker: ((t: { deltaMS: number }) => void) | null = null
 
+  private onLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | undefined
+  private onLiveShot: ((startX: number, startY: number, vx: number, vy: number) => void) | undefined
+  private liveTimer = 0
+  private readonly LIVE_INTERVAL = 50  // ms — ~20 fps stream rate
+
   constructor(
     app: Application,
     mapData: TileMapData,
     replay: ReplayData,
     matchLives: LivesState,
     onComplete: (defReplay: DefenderReplayData) => void,
+    onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
+    onLiveShot?: (startX: number, startY: number, vx: number, vy: number) => void,
     onHudUpdate?: (s: DefenderHudUpdate) => void,
   ) {
     this.app = app
@@ -127,6 +134,8 @@ export class DefenderScene {
     this.replay = replay
     this.lives = matchLives
     this.onComplete = onComplete
+    this.onLiveFrame = onLiveFrame
+    this.onLiveShot = onLiveShot
     this.onHudUpdate = onHudUpdate
   }
 
@@ -220,6 +229,7 @@ export class DefenderScene {
 
     const startX = tileX * TILE_SIZE + TILE_SIZE / 2
     const startY = tileY * TILE_SIZE + TILE_SIZE / 2
+    this.onLiveShot?.(startX, startY, direction * ARROW_SPEED, 0)
     const graphic = new Graphics()
     graphic.rect(0, 0, ARROW_W, ARROW_H).fill(0xFFCC00)
     graphic.rect(0, 0, ARROW_W, ARROW_H).stroke({ color: 0xFF8800, width: 1 })
@@ -279,6 +289,12 @@ export class DefenderScene {
       facing: this.defMovState.facing,
       action: getAction(this.defMovState),
     })
+
+    this.liveTimer += deltaMS
+    if (this.liveTimer >= this.LIVE_INTERVAL && this.onLiveFrame) {
+      this.onLiveFrame(this.defMovState.x, this.defMovState.y, this.defMovState.facing)
+      this.liveTimer = 0
+    }
 
     this.updateArrows(dt)
     this.updateObstacleGraphics()

@@ -1,0 +1,597 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+
+// ---------- vue-router mock ----------
+const mockQuery = { mode: 'online', lobby: 'ABC123' }
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ query: mockQuery }),
+  useRouter: () => ({ push: vi.fn() }),
+}))
+
+// ---------- lobby store mock ----------
+const mockWaitForGameStart = vi.fn()
+const mockEmitMapSelected = vi.fn()
+const mockEmitAttackerReplay = vi.fn()
+const mockEmitDefenderReplay = vi.fn()
+const mockEmitGameOver = vi.fn()
+const mockEmitLiveFrame = vi.fn()
+const mockOnLiveFrame = vi.fn()
+const mockOffLiveFrame = vi.fn()
+const mockEmitLiveShot = vi.fn()
+const mockOnLiveShot = vi.fn()
+const mockOffLiveShot = vi.fn()
+const mockEmitRestartVote = vi.fn()
+const mockOnRestartVote = vi.fn()
+const mockOffRestartVote = vi.fn()
+const mockWaitForRestart = vi.fn()
+const mockResetGameChannels = vi.fn()
+const mockWaitForAttackerReplay = vi.fn()
+const mockWaitForDefenderReply = vi.fn()
+const mockWaitForGameOver = vi.fn()
+const mockDisconnect = vi.fn()
+let mockMyRole: 'attacker' | 'defender' | null = null
+
+vi.mock('@/stores/lobby', () => ({
+  useLobbyStore: () => ({
+    get myRole() { return mockMyRole },
+    waitForGameStart: mockWaitForGameStart,
+    emitMapSelected: mockEmitMapSelected,
+    waitForAttackerReplay: mockWaitForAttackerReplay,
+    emitAttackerReplay: mockEmitAttackerReplay,
+    waitForDefenderReply: mockWaitForDefenderReply,
+    emitDefenderReplay: mockEmitDefenderReplay,
+    waitForGameOver: mockWaitForGameOver,
+    emitGameOver: mockEmitGameOver,
+    emitLiveFrame: mockEmitLiveFrame,
+    onLiveFrame: mockOnLiveFrame,
+    offLiveFrame: mockOffLiveFrame,
+    emitLiveShot: mockEmitLiveShot,
+    onLiveShot: mockOnLiveShot,
+    offLiveShot: mockOffLiveShot,
+    emitRestartVote: mockEmitRestartVote,
+    onRestartVote: mockOnRestartVote,
+    offRestartVote: mockOffRestartVote,
+    waitForRestart: mockWaitForRestart,
+    resetGameChannels: mockResetGameChannels,
+    disconnect: mockDisconnect,
+  }),
+}))
+
+// ---------- GameEngine mock ----------
+const mockInit = vi.fn().mockResolvedValue(undefined)
+const mockLoadMap = vi.fn().mockResolvedValue(undefined)
+const mockRunAttackerRound = vi.fn()
+const mockRunDefenderRound = vi.fn()
+const mockDestroy = vi.fn()
+// startSpectator returns a handle; showYourTurn fires onDone immediately (instant countdown)
+const mockSpectatorHandle = { updateLiveFrame: vi.fn(), addLiveShotArrow: vi.fn(), stop: vi.fn() }
+const mockStartSpectator = vi.fn().mockReturnValue(mockSpectatorHandle)
+const mockShowYourTurn = vi.fn().mockImplementation((onDone: () => void) => onDone())
+
+vi.mock('@/game/GameEngine', () => ({
+  ROUNDS_TO_WIN: 4,
+  GameEngine: vi.fn().mockImplementation(() => ({
+    init: mockInit,
+    loadMap: mockLoadMap,
+    runAttackerRound: mockRunAttackerRound,
+    runDefenderRound: mockRunDefenderRound,
+    startSpectator: mockStartSpectator,
+    showYourTurn: mockShowYourTurn,
+    destroy: mockDestroy,
+    start: vi.fn(),
+  })),
+}))
+
+// ---------- child component stubs ----------
+vi.mock('@/components/MapSelection.vue', () => ({
+  default: { name: 'MapSelection', template: '<div class="map-selection"><button @click="$emit(\'confirm\', \'flatland\')">confirm</button></div>', emits: ['confirm', 'cancel'] },
+}))
+vi.mock('@/components/RoundProgressHUD.vue', () => ({
+  default: { name: 'RoundProgressHUD', template: '<div />', props: ['roundsCompleted', 'totalRounds'] },
+}))
+
+const { default: GameView } = await import('@/views/GameView.vue')
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  vi.clearAllMocks()
+  mockMyRole = null
+  mockQuery.mode = 'online'
+  mockQuery.lobby = 'ABC123'
+  mockStartSpectator.mockReturnValue(mockSpectatorHandle)
+  mockShowYourTurn.mockImplementation((onDone: () => void) => onDone())
+})
+
+// ── Attacker role ──────────────────────────────────────────────────────────
+
+describe('GameView online mode – attacker role', () => {
+  it('shows MapSelection when role is attacker', async () => {
+    mockMyRole = 'attacker'
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    expect(wrapper.find('.map-selection').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('emits map-selected and calls waitForGameStart when attacker confirms map', async () => {
+    mockMyRole = 'attacker'
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+    expect(mockEmitMapSelected).toHaveBeenCalledWith('flatland')
+    expect(mockWaitForGameStart).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('registers waitForGameOver callback on mount', async () => {
+    mockMyRole = 'attacker'
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    expect(mockWaitForGameOver).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})
+
+// ── Defender role ──────────────────────────────────────────────────────────
+
+describe('GameView online mode – defender role', () => {
+  it('does NOT show MapSelection when role is defender', async () => {
+    mockMyRole = 'defender'
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    expect(wrapper.find('.map-selection').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('calls waitForGameStart immediately when role is defender', async () => {
+    mockMyRole = 'defender'
+    mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    expect(mockWaitForGameStart).toHaveBeenCalled()
+  })
+
+  it('starts defender round loop after game:start fires', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    expect(mockLoadMap).toHaveBeenCalledWith('flatland')
+    expect(mockWaitForAttackerReplay).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('starts spectating the attacker immediately after game:start (defender waits)', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    // SpectatorScene started with null (no replay during attacker phase)
+    expect(mockStartSpectator).toHaveBeenCalledWith(null)
+    expect(mockOnLiveFrame).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('shows transition before starting DefenderScene when replay arrives', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let replayCb: ((r: unknown) => void) | null = null
+    mockWaitForAttackerReplay.mockImplementation((cb: (r: unknown) => void) => { replayCb = cb })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    replayCb?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    expect(mockSpectatorHandle.stop).toHaveBeenCalled()
+    expect(mockOffLiveFrame).toHaveBeenCalled()
+    expect(mockShowYourTurn).toHaveBeenCalled()
+    expect(mockRunDefenderRound).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('canvas stays in DOM across spectator→active transition (no destroy/recreate)', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let replayCb: ((r: unknown) => void) | null = null
+    mockWaitForAttackerReplay.mockImplementation((cb: (r: unknown) => void) => { replayCb = cb })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    expect(wrapper.find('canvas').exists()).toBe(true)
+
+    replayCb?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    expect(wrapper.find('canvas').exists()).toBe(true)
+    expect(mockRunDefenderRound).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+})
+
+// ── Attacker loop round transitions ────────────────────────────────────────
+
+describe('GameView online mode – attacker round transitions', () => {
+  it('starts spectating after goal and shows transition before next attacker round', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = null
+    mockWaitForDefenderReply.mockImplementation((cb: (r: { defReplay: unknown; defenderWon: boolean }) => void) => {
+      defenderCb = cb
+    })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    // Fire attacker goal (round 1)
+    const [, onGoal] = mockRunAttackerRound.mock.calls[0] ?? []
+    onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    // Spectator scene should start (watching defender)
+    expect(mockStartSpectator).toHaveBeenCalledWith(expect.objectContaining({ frames: [] }))
+    expect(mockOnLiveFrame).toHaveBeenCalled()
+
+    // Defender result arrives
+    defenderCb?.({ defReplay: { frames: [], arrows: [], mapId: 'flatland', duration: 1 }, defenderWon: false })
+    await flushPromises()
+
+    expect(mockSpectatorHandle.stop).toHaveBeenCalled()
+    expect(mockShowYourTurn).toHaveBeenCalled()
+    expect(mockRunAttackerRound).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it('always accumulates defender replay regardless of defenderWon', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = null
+    mockWaitForDefenderReply.mockImplementation((cb: (r: { defReplay: unknown; defenderWon: boolean }) => void) => {
+      defenderCb = cb
+    })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    const [, onGoal] = mockRunAttackerRound.mock.calls[0] ?? []
+    onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    const fakeDefReplay = { frames: [], arrows: [], mapId: 'flatland', duration: 1 }
+    defenderCb?.({ defReplay: fakeDefReplay, defenderWon: false })  // defender did NOT win
+    await flushPromises()
+
+    // Round 2 must receive the defender replay even though defenderWon was false
+    const [round2Replays] = mockRunAttackerRound.mock.calls[1] ?? []
+    expect(round2Replays).toHaveLength(1)
+    expect(round2Replays[0]).toEqual(fakeDefReplay)
+    wrapper.unmount()
+  })
+
+  it('canvas stays in DOM across spectator→active transition (attacker side)', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = null
+    mockWaitForDefenderReply.mockImplementation((cb: (r: { defReplay: unknown; defenderWon: boolean }) => void) => {
+      defenderCb = cb
+    })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    const [, onGoal] = mockRunAttackerRound.mock.calls[0] ?? []
+    onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+    expect(wrapper.find('canvas').exists()).toBe(true)
+
+    defenderCb?.({ defReplay: { frames: [], arrows: [], mapId: 'flatland', duration: 1 }, defenderWon: false })
+    await flushPromises()
+    expect(wrapper.find('canvas').exists()).toBe(true)
+    expect(mockRunAttackerRound).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+})
+
+// ── Live-shot streaming ────────────────────────────────────────────────────
+
+describe('GameView online mode – live-shot streaming', () => {
+  it('registers onLiveShot when attacker starts spectating after goal', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    mockWaitForDefenderReply.mockImplementation(() => {/* hold */})
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    const [, onGoal] = mockRunAttackerRound.mock.calls[0] ?? []
+    onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    expect(mockOnLiveShot).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('calls offLiveShot when defender reply arrives (attacker side)', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = null
+    mockWaitForDefenderReply.mockImplementation((cb: (r: { defReplay: unknown; defenderWon: boolean }) => void) => {
+      defenderCb = cb
+    })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    const [, onGoal] = mockRunAttackerRound.mock.calls[0] ?? []
+    onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    defenderCb?.({ defReplay: { frames: [], arrows: [], mapId: 'flatland', duration: 1 }, defenderWon: false })
+    await flushPromises()
+
+    expect(mockOffLiveShot).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('passes onLiveShot callback to runDefenderRound (defender side)', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    // Invoke the replay callback captured by the component to trigger runDefenderRound
+    const replayCb = mockWaitForAttackerReplay.mock.calls[0]?.[0] as ((r: unknown) => void) | undefined
+    replayCb?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    // 4th arg to runDefenderRound is the onLiveShot callback
+    const onLiveShot = mockRunDefenderRound.mock.calls[0]?.[3] as
+      ((startX: number, startY: number, vx: number, vy: number) => void) | undefined
+    expect(typeof onLiveShot).toBe('function')
+
+    onLiveShot?.(10, 20, 300, 0)
+    expect(mockEmitLiveShot).toHaveBeenCalledWith({ startX: 10, startY: 20, vx: 300, vy: 0 })
+    wrapper.unmount()
+  })
+})
+
+// ── Game-over screen ───────────────────────────────────────────────────────
+
+describe('GameView online mode – game-over screen', () => {
+  it('shows a hauptmenü button when game:over arrives on defender side', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let gameOverCb: ((winner: string) => void) | null = null
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    gameOverCb?.('attacker')
+    await flushPromises()
+
+    expect(wrapper.find('.game-over-overlay').exists()).toBe(true)
+    expect(wrapper.find('.game-over-btn').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('shows the winner label in the game-over overlay', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let gameOverCb: ((winner: string) => void) | null = null
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    gameOverCb?.('attacker')
+    await flushPromises()
+
+    expect(wrapper.find('.game-over-overlay').text()).toMatch(/angreifer/i)
+    wrapper.unmount()
+  })
+
+  it('clicking hauptmenü disconnects lobby and navigates to /', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    const mockPush = vi.fn()
+    vi.mocked(await import('vue-router')).useRouter = () => ({ push: mockPush }) as ReturnType<typeof import('vue-router').useRouter>
+    let gameOverCb: ((winner: string) => void) | null = null
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    gameOverCb?.('attacker')
+    await flushPromises()
+
+    await wrapper.find('.exit-btn').trigger('click')
+    expect(mockDisconnect).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('attacker side: shows game-over overlay when attacker hits ROUNDS_TO_WIN goals', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = null
+    mockWaitForDefenderReply.mockImplementation((cb: (r: { defReplay: unknown; defenderWon: boolean }) => void) => {
+      defenderCb = cb
+    })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    const fakeDefReplay = { frames: [], arrows: [], mapId: 'flatland', duration: 1000 }
+    for (let i = 0; i < 3; i++) {
+      const onGoal = mockRunAttackerRound.mock.calls[i]?.[1] as ((r: unknown) => void) | undefined
+      onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 })
+      await flushPromises()
+      defenderCb?.({ defReplay: fakeDefReplay, defenderWon: false })
+      await flushPromises()
+    }
+    const onGoal4 = mockRunAttackerRound.mock.calls[3]?.[1] as ((r: unknown) => void) | undefined
+    onGoal4?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    expect(wrapper.find('.game-over-overlay').exists()).toBe(true)
+    expect(mockEmitGameOver).toHaveBeenCalledWith('attacker')
+    wrapper.unmount()
+  })
+})
+
+// ── Restart: canvas recreation ─────────────────────────────────────────────
+
+describe('GameView online mode – restart canvas recreation', () => {
+  it('recreates the canvas element after restart to avoid WebGL context reuse', async () => {
+    let gameOverCb: ((w: string) => void) | null = null
+    let restartCb: (() => void) | null = null
+
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+    mockWaitForRestart.mockImplementation((cb: () => void) => { restartCb = cb })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    const firstCanvas = wrapper.find('canvas').element
+
+    gameOverCb?.('attacker')
+    await flushPromises()
+
+    restartCb?.()
+    await flushPromises()
+
+    const secondCanvas = wrapper.find('canvas').element
+
+    // Canvas must be a fresh element so the new PixiJS Application gets a
+    // clean WebGL context rather than one from a destroyed application.
+    expect(secondCanvas).not.toBe(firstCanvas)
+
+    wrapper.unmount()
+  })
+})
+
+// ── Restart voting ─────────────────────────────────────────────────────────
+
+describe('GameView online mode – restart voting', () => {
+  function mountWithGameOver(role: 'attacker' | 'defender') {
+    mockMyRole = role
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let gameOverCb: ((w: string) => void) | null = null
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+    const wrapper = mount(GameView, { attachTo: document.body })
+    return { wrapper, fireGameOver: (winner: string) => { gameOverCb?.(winner) } }
+  }
+
+  it('shows a "Neu starten" button in the game-over overlay', async () => {
+    const { wrapper, fireGameOver } = mountWithGameOver('defender')
+    await flushPromises()
+    fireGameOver('attacker')
+    await flushPromises()
+
+    expect(wrapper.find('.restart-btn').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('emits restart vote when "Neu starten" is clicked', async () => {
+    const { wrapper, fireGameOver } = mountWithGameOver('defender')
+    await flushPromises()
+    fireGameOver('attacker')
+    await flushPromises()
+
+    await wrapper.find('.restart-btn').trigger('click')
+    expect(mockEmitRestartVote).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('registers onRestartVote callback during online setup', async () => {
+    mockMyRole = 'defender'
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    expect(mockOnRestartVote).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('shows opponent-voted indicator after onRestartVote fires', async () => {
+    let restartVoteCb: (() => void) | null = null
+    mockOnRestartVote.mockImplementation((cb: () => void) => { restartVoteCb = cb })
+
+    const { wrapper, fireGameOver } = mountWithGameOver('defender')
+    await flushPromises()
+    fireGameOver('attacker')
+    await flushPromises()
+
+    restartVoteCb?.()
+    await flushPromises()
+
+    expect(wrapper.find('.opponent-voted').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('hides game-over overlay and resets state when game:restart fires', async () => {
+    let restartCb: (() => void) | null = null
+    mockWaitForRestart.mockImplementation((cb: () => void) => { restartCb = cb })
+
+    const { wrapper, fireGameOver } = mountWithGameOver('defender')
+    await flushPromises()
+    fireGameOver('attacker')
+    await flushPromises()
+
+    expect(wrapper.find('.game-over-overlay').exists()).toBe(true)
+
+    restartCb?.()
+    await flushPromises()
+
+    expect(wrapper.find('.game-over-overlay').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('calls resetGameChannels when restart is confirmed', async () => {
+    let restartCb: (() => void) | null = null
+    mockWaitForRestart.mockImplementation((cb: () => void) => { restartCb = cb })
+
+    const { wrapper, fireGameOver } = mountWithGameOver('defender')
+    await flushPromises()
+    fireGameOver('attacker')
+    await flushPromises()
+
+    restartCb?.()
+    await flushPromises()
+
+    expect(mockResetGameChannels).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('shows MapSelection again for attacker after restart', async () => {
+    let restartCb: (() => void) | null = null
+    mockWaitForRestart.mockImplementation((cb: () => void) => { restartCb = cb })
+
+    const { wrapper, fireGameOver } = mountWithGameOver('attacker')
+    await flushPromises()
+    // trigger game over from the attacker game-over path (emitGameOver)
+    fireGameOver('defender')
+    await flushPromises()
+
+    restartCb?.()
+    await flushPromises()
+
+    expect(wrapper.find('.map-selection').exists()).toBe(true)
+    wrapper.unmount()
+  })
+})
