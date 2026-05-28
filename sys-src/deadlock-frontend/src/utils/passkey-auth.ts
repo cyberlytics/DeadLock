@@ -1,5 +1,5 @@
 import { startAuthentication } from '@simplewebauthn/browser';
-import type { AuthenticationResponseJSON } from '@simplewebauthn/browser';
+import type { AuthenticationResponseJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 
 export interface PasskeyLoginResult {
   id: string;
@@ -7,7 +7,7 @@ export interface PasskeyLoginResult {
   email: string;
 }
 
-type AuthenticateFn = (opts: { optionsJSON: unknown }) => Promise<AuthenticationResponseJSON>;
+type AuthenticateFn = (opts: { optionsJSON: PublicKeyCredentialRequestOptionsJSON }) => Promise<AuthenticationResponseJSON>;
 
 export async function passkeyLogin(
   usernameOrEmail: string,

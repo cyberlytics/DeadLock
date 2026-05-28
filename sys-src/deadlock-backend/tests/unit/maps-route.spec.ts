@@ -108,8 +108,9 @@ describe('GET /api/maps', () => {
   })
 
   it('returns all saved maps ordered by newest first', async () => {
-    await MapModel.create({ title: 'Map A', cols: 2, rows: 2, tiles: [0, 0, 0, 0] })
-    await MapModel.create({ title: 'Map B', cols: 2, rows: 2, tiles: [0, 0, 0, 0] })
+    // Explicit timestamps prevent same-millisecond createdAt making the sort non-deterministic
+    await MapModel.create({ title: 'Map A', cols: 2, rows: 2, tiles: [0, 0, 0, 0], createdAt: new Date(1000) })
+    await MapModel.create({ title: 'Map B', cols: 2, rows: 2, tiles: [0, 0, 0, 0], createdAt: new Date(2000) })
     const res = await request(app).get('/api/maps')
     expect(res.status).toBe(200)
     expect(res.body).toHaveLength(2)
