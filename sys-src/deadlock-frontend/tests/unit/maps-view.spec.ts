@@ -12,6 +12,7 @@ const customMap = {
 
 vi.mock('@/api/maps-api', () => ({
   getMaps: vi.fn(),
+  deleteMap: vi.fn().mockResolvedValue(undefined),
   savedMapToTileMapData: vi.fn().mockReturnValue({
     width: 3, height: 2,
     tiles: [[0, 1, 0], [0, 1, 0]],
@@ -19,7 +20,7 @@ vi.mock('@/api/maps-api', () => ({
   }),
 }))
 
-import { getMaps } from '@/api/maps-api'
+import { getMaps, deleteMap } from '@/api/maps-api'
 
 beforeEach(() => {
   vi.mocked(getMaps).mockResolvedValue([customMap])
@@ -102,5 +103,40 @@ describe('MapsView — custom maps section', () => {
     const customTab = wrapper.findAll('[data-testid="section-tab"]').find(t => t.text().includes('Eigene'))
     await customTab!.trigger('click')
     expect(wrapper.find('[data-testid="custom-maps-loading"]').exists()).toBe(true)
+  })
+})
+
+describe('MapsView — delete custom map', () => {
+  async function mountAndSwitchToCustom() {
+    const wrapper = mount(MapsView)
+    await flushPromises()
+    const customTab = wrapper.findAll('[data-testid="section-tab"]').find(t => t.text().includes('Eigene'))
+    await customTab!.trigger('click')
+    return wrapper
+  }
+
+  it('renders a delete button for each custom map', async () => {
+    const wrapper = await mountAndSwitchToCustom()
+    expect(wrapper.find('[data-testid="delete-map-btn"]').exists()).toBe(true)
+  })
+
+  it('calls deleteMap with the map id when delete button is clicked', async () => {
+    const wrapper = await mountAndSwitchToCustom()
+    await wrapper.find('[data-testid="delete-map-btn"]').trigger('click')
+    expect(deleteMap).toHaveBeenCalledWith('abc123')
+  })
+
+  it('removes the map from the list after successful deletion', async () => {
+    const wrapper = await mountAndSwitchToCustom()
+    await wrapper.find('[data-testid="delete-map-btn"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="custom-maps-section"]').text()).not.toContain('MEINE KARTE')
+  })
+
+  it('shows empty state after deleting the last map', async () => {
+    const wrapper = await mountAndSwitchToCustom()
+    await wrapper.find('[data-testid="delete-map-btn"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="custom-maps-empty"]').exists()).toBe(true)
   })
 })
