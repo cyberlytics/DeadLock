@@ -110,23 +110,25 @@
         <div class="detail-tag" :style="{ borderColor: detailColor, color: detailColor }">{{ detailTag }}</div>
       </div>
 
-      <div class="map-card-preview" :style="{ boxShadow: `6px 6px 0 ${detailColor}` }">
-        <div class="map-grid" :style="detailGridStyle">
-          <div
-            v-for="(tile, i) in detailTiles"
-            :key="i"
-            :class="['tile', `tile-${tile.type}`, { 'face-top': tile.faceTop }]"
-          ></div>
+      <div class="detail-body">
+        <div class="map-card-preview" :style="{ boxShadow: `6px 6px 0 ${detailColor}` }">
+          <div class="map-grid" :style="detailGridStyle">
+            <div
+              v-for="(tile, i) in detailTiles"
+              :key="i"
+              :class="['tile', `tile-${tile.type}`, { 'face-top': tile.faceTop }]"
+            ></div>
+          </div>
+          <div class="overlay overlay-grid"></div>
+          <div class="overlay overlay-scanlines"></div>
         </div>
-        <div class="overlay overlay-grid"></div>
-        <div class="overlay overlay-scanlines"></div>
-      </div>
 
-      <div class="stats">
-        <div class="stat-box" v-for="stat in detailStats" :key="stat.label">
-          <span class="stat-label">{{ stat.label }}</span>
-          <span class="stat-value">{{ stat.value }}</span>
-        </div>
+        <aside class="detail-sidebar">
+          <div class="stat-box" v-for="stat in detailStats" :key="stat.label">
+            <span class="stat-label">{{ stat.label }}</span>
+            <span class="stat-value">{{ stat.value }}</span>
+          </div>
+        </aside>
       </div>
     </div><!-- detail -->
 
@@ -530,8 +532,27 @@ const detailStats = computed(() => {
   letter-spacing: 0.22em; text-transform: uppercase; padding: 4px 12px; border: 2px solid;
 }
 
+/* — DETAIL BODY — */
+.detail-body {
+  display: flex; gap: 24px; align-items: flex-start;
+}
+.detail-sidebar {
+  display: flex; flex-direction: column; gap: 0;
+  flex-shrink: 0; width: 180px;
+}
+.detail-sidebar .stat-box {
+  font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  border: 3px solid var(--fg); padding: 12px 16px; cursor: default; line-height: 1.4;
+}
+.detail-sidebar .stat-box:not(:first-child) { margin-top: -3px; }
+.detail-sidebar .stat-box:hover { background: var(--fg); color: var(--bg); }
+.detail-sidebar .stat-label { display: block; font-size: 8px; color: var(--fg-dim); letter-spacing: 0.2em; margin-bottom: 4px; font-weight: 400; }
+.detail-sidebar .stat-box:hover .stat-label { color: rgba(44,44,42,0.55); }
+.detail-sidebar .stat-value { font-size: 20px; }
+
 /* — MAP PREVIEW — */
-.map-card-preview { position: relative; border: 3px solid var(--fg); line-height: 0; overflow: auto; width: 100%; }
+.map-card-preview { position: relative; border: 3px solid var(--fg); line-height: 0; overflow: auto; flex: 1; min-width: 0; }
 .map-grid { }
 .overlay { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .overlay-grid {
@@ -558,16 +579,4 @@ const detailStats = computed(() => {
 @keyframes glow-teal { from { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.15), 0 0 8px 2px rgba(29,158,117,0.45); } to { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35), 0 0 20px 8px rgba(29,158,117,0.85); } }
 @keyframes glow-red  { from { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.15), 0 0 8px 2px rgba(226,75,74,0.45);  } to { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35), 0 0 20px 8px rgba(226,75,74,0.85);  } }
 
-/* — STATS — */
-.stats { display: flex; gap: 0; margin-top: 16px; }
-.stat-box {
-  font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700;
-  letter-spacing: 0.1em; text-transform: uppercase;
-  border: 3px solid var(--fg); padding: 9px 20px; cursor: default; line-height: 1.4;
-}
-.stat-box:not(:first-child) { margin-left: -3px; }
-.stat-box:hover { background: var(--fg); color: var(--bg); }
-.stat-label { display: block; font-size: 8px; color: var(--fg-dim); letter-spacing: 0.2em; margin-bottom: 2px; font-weight: 400; }
-.stat-box:hover .stat-label { color: rgba(44,44,42,0.55); }
-.stat-value { font-size: 16px; }
 </style>
