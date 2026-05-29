@@ -21,7 +21,37 @@
       </button>
     </div>
 
-    <!-- Map panels -->
+    <!-- Eigene Karten -->
+    <div class="custom-section">
+      <div class="custom-section-header">
+        <span class="custom-section-label"><span class="accent">//</span> Eigene Karten</span>
+        <a href="/editor" class="custom-section-cta">+ Neue Karte</a>
+      </div>
+
+      <div v-if="customLoading" data-testid="custom-maps-loading" class="custom-status">
+        Karten werden geladen…
+      </div>
+      <div
+        v-else-if="customMaps.length === 0"
+        data-testid="custom-maps-empty"
+        class="custom-status"
+      >
+        Noch keine eigenen Karten. Erstelle deine erste Karte im Editor!
+      </div>
+      <div v-else data-testid="custom-maps-section" class="custom-grid">
+        <div
+          v-for="map in customMaps"
+          :key="map._id"
+          class="custom-card"
+        >
+          <div class="custom-card-name">{{ map.title }}</div>
+          <div class="custom-card-meta">{{ map.cols }} × {{ map.rows }} Tiles</div>
+          <div class="custom-card-date">{{ map.createdAt ? new Date(map.createdAt).toLocaleDateString('de-DE') : '' }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Eingebaute Maps -->
     <div
       v-for="tab in tabs"
       :key="tab.id"
@@ -78,7 +108,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { getMaps } from '@/api/maps-api'
+import type { SavedMap } from '@/api/maps-api'
 
 const COLS = 30
 const TILE = 32
@@ -272,6 +304,17 @@ const tabs = [
 ]
 
 const activeTab = ref('cavern')
+
+const customMaps = ref<SavedMap[]>([])
+const customLoading = ref(true)
+
+onMounted(async () => {
+  try {
+    customMaps.value = await getMaps()
+  } finally {
+    customLoading.value = false
+  }
+})
 </script>
 
 <style scoped>
@@ -302,6 +345,60 @@ const activeTab = ref('cavern')
 .page-wordmark { font-size: 48px; font-weight: 700; letter-spacing: 0.04em; line-height: 1; }
 .page-wordmark .dead { color: var(--fg); }
 .page-wordmark .lock { color: var(--teal); }
+
+/* — EIGENE KARTEN — */
+.custom-section {
+  position: relative; z-index: 1; width: 100%;
+  max-width: 960px; margin-bottom: 48px;
+}
+.custom-section-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 16px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid rgba(127,119,221,0.35);
+}
+.custom-section-label {
+  font-family: 'Space Mono', monospace; font-size: 11px;
+  letter-spacing: 0.26em; text-transform: uppercase; color: var(--fg-dim);
+}
+.accent { color: var(--violet); }
+.custom-section-cta {
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--violet); text-decoration: none; border: 2px solid var(--violet);
+  padding: 5px 14px; transition: background 0.15s, color 0.15s;
+}
+.custom-section-cta:hover { background: var(--violet); color: var(--bg); }
+.custom-status {
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  letter-spacing: 0.14em; color: var(--fg-dim); padding: 16px 0;
+}
+.custom-grid {
+  display: flex; flex-wrap: wrap; gap: 16px;
+}
+.custom-card {
+  border: 2px solid rgba(127,119,221,0.4);
+  background: rgba(127,119,221,0.06);
+  padding: 14px 18px; min-width: 180px;
+  box-shadow: 4px 4px 0 rgba(127,119,221,0.25);
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+.custom-card:hover {
+  border-color: var(--violet);
+  box-shadow: 4px 4px 0 var(--violet);
+}
+.custom-card-name {
+  font-size: 15px; font-weight: 700; letter-spacing: 0.06em;
+  color: var(--fg); margin-bottom: 6px;
+}
+.custom-card-meta {
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  color: var(--violet); letter-spacing: 0.14em; text-transform: uppercase;
+}
+.custom-card-date {
+  font-family: 'Space Mono', monospace; font-size: 9px;
+  color: var(--fg-dim); margin-top: 4px; letter-spacing: 0.1em;
+}
 
 /* — TAB BAR — */
 .tab-bar {
