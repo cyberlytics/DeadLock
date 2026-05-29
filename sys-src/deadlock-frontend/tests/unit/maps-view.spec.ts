@@ -30,6 +30,16 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+describe('MapsView — navigation', () => {
+  it('renders a back link to the main menu', async () => {
+    const wrapper = mount(MapsView)
+    await flushPromises()
+    const backLink = wrapper.find('[data-testid="back-link"]')
+    expect(backLink.exists()).toBe(true)
+    expect(backLink.attributes('href')).toBe('/')
+  })
+})
+
 describe('MapsView — section tabs', () => {
   it('renders two section tabs: Vorgefertigte Karten and Eigene Karten', async () => {
     const wrapper = mount(MapsView)
