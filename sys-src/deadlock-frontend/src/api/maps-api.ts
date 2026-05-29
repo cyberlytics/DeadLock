@@ -36,6 +36,18 @@ export async function getMaps(): Promise<SavedMap[]> {
   return res.json() as Promise<SavedMap[]>;
 }
 
+export async function deleteMap(id: string): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/maps/${id}`, { method: 'DELETE', credentials: 'include' });
+  } catch {
+    throw new Error('NETWORK_ERROR');
+  }
+  if (res.status === 401) throw new Error('UNAUTHORIZED');
+  if (res.status === 403) throw new Error('FORBIDDEN');
+  if (res.status === 404) throw new Error('NOT_FOUND');
+}
+
 export async function saveMap(data: SerializedMap): Promise<SavedMap> {
   let res: Response;
   try {
