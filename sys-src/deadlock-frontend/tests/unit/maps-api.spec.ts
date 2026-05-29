@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { saveMap, getMaps, savedMapToTileMapData } from '@/api/maps-api';
+import { saveMap, getMaps, savedMapToTileMapData, deleteMap } from '@/api/maps-api';
 
 const validData = {
   version: 1 as const,
@@ -79,6 +79,43 @@ const savedMapFixture = {
   // row 1: EMPTY(0) SOLID(1) GOAL(4)
   tiles: [3, 1, 0, 0, 1, 4],
 };
+
+describe('deleteMap', () => {
+  it('sends a DELETE request to /api/maps/:id with credentials', async () => {
+    const fetchSpy = mockFetch(204, null)
+    vi.stubGlobal('fetch', fetchSpy)
+    await deleteMap('abc123')
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/maps/abc123',
+      expect.objectContaining({ method: 'DELETE', credentials: 'include' }),
+    )
+  })
+
+  it('resolves without error on 204', async () => {
+    vi.stubGlobal('fetch', mockFetch(204, null))
+    await expect(deleteMap('abc123')).resolves.toBeUndefined()
+  })
+
+  it('throws UNAUTHORIZED when the server returns 401', async () => {
+    vi.stubGlobal('fetch', mockFetch(401, { error: 'Unauthorized' }))
+    await expect(deleteMap('abc123')).rejects.toThrow('UNAUTHORIZED')
+  })
+
+  it('throws FORBIDDEN when the server returns 403', async () => {
+    vi.stubGlobal('fetch', mockFetch(403, { error: 'Forbidden' }))
+    await expect(deleteMap('abc123')).rejects.toThrow('FORBIDDEN')
+  })
+
+  it('throws NOT_FOUND when the server returns 404', async () => {
+    vi.stubGlobal('fetch', mockFetch(404, { error: 'Not found' }))
+    await expect(deleteMap('abc123')).rejects.toThrow('NOT_FOUND')
+  })
+
+  it('throws NETWORK_ERROR when fetch rejects', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    await expect(deleteMap('abc123')).rejects.toThrow('NETWORK_ERROR')
+  })
+})
 
 describe('getMaps', () => {
   it('sends a GET request to /api/maps with credentials', async () => {
