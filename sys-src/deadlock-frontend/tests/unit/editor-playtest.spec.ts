@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   createPlaytestState,
   markPlaytestComplete,
+  markSaved,
   resetPlaytest,
   canSaveWithPlaytest,
   gridChanged,
@@ -55,6 +56,33 @@ describe('canSaveWithPlaytest', () => {
   it('returns true when validation passed and playtest completed', () => {
     const state = markPlaytestComplete(createPlaytestState());
     expect(canSaveWithPlaytest(true, state)).toBe(true);
+  });
+});
+
+describe('markSaved', () => {
+  it('sets saved to true', () => {
+    const state = markPlaytestComplete(createPlaytestState());
+    expect(markSaved(state).saved).toBe(true);
+  });
+
+  it('does not mutate the original state', () => {
+    const state = markPlaytestComplete(createPlaytestState());
+    markSaved(state);
+    expect((state as { saved?: boolean }).saved).toBeFalsy();
+  });
+});
+
+describe('canSaveWithPlaytest — after saving', () => {
+  it('returns false when map has already been saved', () => {
+    const state = markSaved(markPlaytestComplete(createPlaytestState()));
+    expect(canSaveWithPlaytest(true, state)).toBe(false);
+  });
+});
+
+describe('resetPlaytest — resets saved flag', () => {
+  it('sets saved back to false after markSaved', () => {
+    const state = markSaved(markPlaytestComplete(createPlaytestState()));
+    expect(resetPlaytest(state).saved).toBe(false);
   });
 });
 
