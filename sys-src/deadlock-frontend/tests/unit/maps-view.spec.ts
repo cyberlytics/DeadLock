@@ -120,22 +120,45 @@ describe('MapsView — delete custom map', () => {
     expect(wrapper.find('[data-testid="delete-map-btn"]').exists()).toBe(true)
   })
 
-  it('calls deleteMap with the map id when delete button is clicked', async () => {
+  it('shows a confirmation dialog when delete button is clicked', async () => {
     const wrapper = await mountAndSwitchToCustom()
     await wrapper.find('[data-testid="delete-map-btn"]').trigger('click')
+    expect(wrapper.find('[data-testid="delete-confirm-dialog"]').exists()).toBe(true)
+  })
+
+  it('does NOT call deleteMap before the user confirms', async () => {
+    const wrapper = await mountAndSwitchToCustom()
+    await wrapper.find('[data-testid="delete-map-btn"]').trigger('click')
+    expect(deleteMap).not.toHaveBeenCalled()
+  })
+
+  it('calls deleteMap after the user confirms', async () => {
+    const wrapper = await mountAndSwitchToCustom()
+    await wrapper.find('[data-testid="delete-map-btn"]').trigger('click')
+    await wrapper.find('[data-testid="delete-confirm-btn"]').trigger('click')
     expect(deleteMap).toHaveBeenCalledWith('abc123')
   })
 
-  it('removes the map from the list after successful deletion', async () => {
+  it('closes the dialog and does NOT delete when the user cancels', async () => {
     const wrapper = await mountAndSwitchToCustom()
     await wrapper.find('[data-testid="delete-map-btn"]').trigger('click')
+    await wrapper.find('[data-testid="delete-cancel-btn"]').trigger('click')
+    expect(deleteMap).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="delete-confirm-dialog"]').exists()).toBe(false)
+  })
+
+  it('removes the map from the list after confirmation', async () => {
+    const wrapper = await mountAndSwitchToCustom()
+    await wrapper.find('[data-testid="delete-map-btn"]').trigger('click')
+    await wrapper.find('[data-testid="delete-confirm-btn"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="custom-maps-section"]').text()).not.toContain('MEINE KARTE')
   })
 
-  it('shows empty state after deleting the last map', async () => {
+  it('shows empty state after confirming deletion of the last map', async () => {
     const wrapper = await mountAndSwitchToCustom()
     await wrapper.find('[data-testid="delete-map-btn"]').trigger('click')
+    await wrapper.find('[data-testid="delete-confirm-btn"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="custom-maps-empty"]').exists()).toBe(true)
   })
