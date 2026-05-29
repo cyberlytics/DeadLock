@@ -315,7 +315,7 @@ const detailRows = computed(() =>
   selectedBuiltin.value?.rows ?? selectedCustom.value?.rows ?? 20
 )
 
-const TILE = 32
+const TILE = 40
 const detailGridStyle = computed(() => ({
   display: 'grid',
   gridTemplateColumns: `repeat(${detailCols.value}, ${TILE}px)`,
@@ -552,7 +552,9 @@ const detailStats = computed(() => {
 .detail-sidebar .stat-value { font-size: 20px; }
 
 /* — MAP PREVIEW — */
-.map-card-preview { position: relative; border: 3px solid var(--fg); line-height: 0; overflow: auto; flex: 1; min-width: 0; }
+.map-card-preview { position: relative; border: 3px solid var(--fg); line-height: 0; overflow: auto; flex-shrink: 0; }
+/* — TILES — */
+.tile { width: 100%; height: 100%; }
 .map-grid { }
 .overlay { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .overlay-grid {
@@ -567,8 +569,6 @@ const detailStats = computed(() => {
   );
 }
 
-/* — TILES — */
-.tile { width: 32px; height: 32px; }
 .tile-empty    { background: transparent; }
 .tile-solid    { background: #1E1E1C; box-shadow: inset 0 0 0 1px rgba(127,119,221,0.3); }
 .tile-solid.face-top { box-shadow: inset 0 0 0 1px rgba(127,119,221,0.3), inset 0 3px 0 rgba(127,119,221,0.55); }
