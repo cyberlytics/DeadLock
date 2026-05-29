@@ -436,11 +436,11 @@ const detailStats = computed(() => {
 .new-map-btn:hover { background: var(--violet); color: var(--bg); }
 
 /* — CARDS GRID — */
-.cards-grid-wrap { position: relative; z-index: 1; width: 100%; max-width: 960px; }
+.cards-grid-wrap { position: relative; z-index: 1; width: 100%; }
 .cards-grid {
   position: relative; z-index: 1;
   display: flex; flex-wrap: wrap; gap: 16px;
-  max-width: 960px; width: 100%;
+  width: 100%;
 }
 .map-card-item {
   border: 2px solid rgba(240,237,230,0.2);
@@ -520,7 +520,7 @@ const detailStats = computed(() => {
 /* — DETAIL — */
 .detail {
   position: relative; z-index: 1;
-  margin-top: 40px; width: 100%; max-width: 960px;
+  margin-top: 40px; width: 100%;
   border-top: 2px solid rgba(240,237,230,0.12); padding-top: 32px;
 }
 .detail-header { margin-bottom: 16px; display: flex; align-items: center; gap: 16px; }
@@ -531,7 +531,7 @@ const detailStats = computed(() => {
 }
 
 /* — MAP PREVIEW — */
-.map-card-preview { position: relative; border: 3px solid var(--fg); line-height: 0; overflow: auto; }
+.map-card-preview { position: relative; border: 3px solid var(--fg); line-height: 0; overflow: auto; width: 100%; }
 .map-grid { }
 .overlay { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .overlay-grid {
