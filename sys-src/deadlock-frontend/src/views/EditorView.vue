@@ -30,12 +30,21 @@
 
       <section class="canvas-area">
         <div class="canvas-header" :style="headerStyle">
-          <input v-model="mapTitle" class="canvas-title-input" />
+          <div class="title-wrap">
+            <input v-model="mapTitle" class="canvas-title-input" />
+            <div
+              v-if="isDuplicateTitle"
+              data-testid="duplicate-title-warning"
+              class="duplicate-warning"
+            >
+              ⚠ Eine Karte mit diesem Namen existiert bereits
+            </div>
+          </div>
           <div class="canvas-meta">
             <span>Grid · <span class="dim-val">30 × 20</span></span>
             <span>Tile · <span class="dim-val">{{ tileSize }} px</span></span>
           </div>
-        </div>
+        </div><!-- canvas-header -->
         <div class="editor-card">
           <div
             class="editor-grid"
@@ -137,7 +146,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import EditorToolbar from '@/components/EditorToolbar.vue'
 import { createEmptyGrid, EditorTileType, type EditorTileTypeValue } from '@/game/editor/editor-grid'
@@ -153,7 +162,8 @@ import {
   canSaveWithPlaytest,
   gridChanged,
 } from '@/game/editor/editor-playtest'
-import { saveMap } from '@/api/maps-api'
+import { saveMap, getMaps } from '@/api/maps-api'
+import type { SavedMap } from '@/api/maps-api'
 
 const route = useRoute()
 const router = useRouter()
@@ -205,6 +215,11 @@ const playtestState = ref(createPlaytestState())
 
 const canSave = computed(() => counts.value.start > 0 && counts.value.goal > 0)
 const readyToSave = computed(() => canSaveWithPlaytest(canSave.value, playtestState.value))
+
+const existingMaps = ref<SavedMap[]>([])
+const isDuplicateTitle = computed(() =>
+  existingMaps.value.some(m => m.title.trim().toLowerCase() === mapTitle.value.trim().toLowerCase())
+)
 
 let errorTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -324,6 +339,7 @@ onMounted(() => {
     router.replace('/editor')
   }
 
+  getMaps().then(maps => { existingMaps.value = maps }).catch(() => {})
   computeTileSize()
   window.addEventListener('resize', computeTileSize)
   document.addEventListener('keydown', onKeydown)
@@ -417,6 +433,12 @@ onUnmounted(() => {
   transition: border-color 0.15s;
 }
 .canvas-title-input:hover, .canvas-title-input:focus { border-bottom-color: var(--violet); }
+.title-wrap { display: flex; flex-direction: column; gap: 4px; }
+.duplicate-warning {
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  letter-spacing: 0.12em; color: #ffaa44;
+  display: flex; align-items: center; gap: 6px;
+}
 .canvas-meta {
   font-family: 'Space Mono', monospace; font-size: 10px;
   color: var(--fg-dim); letter-spacing: 0.18em; text-transform: uppercase;
