@@ -3,6 +3,9 @@
     <div class="bg-grid"></div>
 
     <div class="page-header">
+      <div class="page-header-top">
+        <a data-testid="back-link" href="/" class="back-link">← Hauptmenü</a>
+      </div>
       <div class="page-title"><span>//</span> Karten-Galerie</div>
       <div class="page-wordmark"><span class="dead">DEAD</span><span class="lock">LOCK</span></div>
     </div>
@@ -355,6 +358,14 @@ const detailStats = computed(() => {
 
 /* — HEADER — */
 .page-header { position: relative; z-index: 1; align-self: flex-start; margin-bottom: 32px; }
+.page-header-top { margin-bottom: 16px; }
+.back-link {
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--fg-dim); text-decoration: none;
+  transition: color 0.15s;
+}
+.back-link:hover { color: var(--fg); }
 .page-title {
   font-size: 13px; font-family: 'Space Mono', monospace;
   letter-spacing: 0.22em; color: var(--fg-dim); text-transform: uppercase; margin-bottom: 6px;
