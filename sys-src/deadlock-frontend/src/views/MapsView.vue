@@ -59,7 +59,12 @@
           <div class="card-label" style="color: var(--violet)">{{ map.title.toUpperCase() }}</div>
           <div class="card-tag" style="border-color: var(--violet); color: var(--violet)">Custom</div>
           <div class="card-desc">{{ map.cols }} × {{ map.rows }} Tiles · {{ map.createdAt ? new Date(map.createdAt).toLocaleDateString('de-DE') : '' }}</div>
-          <div class="card-badge" style="color: var(--violet)">Eigene Map</div>
+          <button
+            data-testid="delete-map-btn"
+            class="delete-btn"
+            @click.stop="onDeleteMap(map._id)"
+            title="Karte löschen"
+          >✕</button>
         </div>
       </div>
     </div>
@@ -95,7 +100,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { getMaps } from '@/api/maps-api'
+import { getMaps, deleteMap } from '@/api/maps-api'
 import type { SavedMap } from '@/api/maps-api'
 
 // ——— Section state ———
@@ -214,6 +219,12 @@ onMounted(async () => {
   try { customMaps.value = await getMaps() }
   finally { customLoading.value = false }
 })
+
+async function onDeleteMap(id: string) {
+  await deleteMap(id)
+  customMaps.value = customMaps.value.filter(m => m._id !== id)
+  if (selectedId.value === id) selectedId.value = null
+}
 
 function customTiles(map: SavedMap): { type: TileType; faceTop: boolean }[] {
   const result: { type: TileType; faceTop: boolean }[] = []
@@ -358,6 +369,7 @@ const detailStats = computed(() => {
   border: 2px solid rgba(240,237,230,0.2);
   background: rgba(26,26,24,0.6);
   padding: 16px 20px; min-width: 200px; flex: 1;
+  position: relative;
   cursor: pointer; user-select: none;
   transition: border-color 0.15s, box-shadow 0.15s, transform 0.12s;
   box-shadow: 4px 4px 0 rgba(240,237,230,0.08);
@@ -377,6 +389,15 @@ const detailStats = computed(() => {
 .card-badge {
   font-family: 'Space Mono', monospace; font-size: 9px; color: var(--fg-dim); letter-spacing: 0.12em;
 }
+.delete-btn {
+  position: absolute; top: 8px; right: 8px;
+  background: none; border: 2px solid rgba(226,75,74,0.4);
+  color: rgba(226,75,74,0.6); font-size: 11px; cursor: pointer;
+  width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  line-height: 1;
+}
+.delete-btn:hover { background: var(--red); color: var(--bg); border-color: var(--red); }
 
 /* — STATUS — */
 .status-msg {
