@@ -2,15 +2,24 @@
   <div class="page">
     <div class="bg-grid"></div>
 
-    <div class="page-header">
-      <div class="page-header-row">
-        <div>
-          <div class="page-title"><span>//</span> Karten-Galerie</div>
-          <div class="page-wordmark"><span class="dead">DEAD</span><span class="lock">LOCK</span></div>
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-block">
+          <span class="brand-eyebrow">WAE · Karten-Galerie</span>
+          <div class="brand-wordmark"><span class="dead">DEAD</span><span class="lock">LOCK</span></div>
         </div>
-        <a data-testid="back-link" href="/" class="back-link">← Hauptmenü</a>
+        <nav class="breadcrumb">
+          <a href="/" class="crumb">Hauptmenü</a>
+          <span class="sep">/</span>
+          <span class="crumb-active">Galerie</span>
+        </nav>
       </div>
-    </div>
+      <div class="topbar-right">
+        <a data-testid="back-link" href="/" class="back-link">← Zurück</a>
+      </div>
+    </header>
+
+    <main class="content">
 
     <!-- Section tabs -->
     <div class="section-tabs">
@@ -119,7 +128,9 @@
           <span class="stat-value">{{ stat.value }}</span>
         </div>
       </div>
-    </div>
+    </div><!-- detail -->
+
+    </main>
   </div>
 </template>
 
@@ -343,11 +354,10 @@ const detailStats = computed(() => {
 
 <style scoped>
 .page {
+  position: fixed; inset: 0;
   background: var(--bg); color: var(--fg);
   font-family: 'Space Grotesk', sans-serif;
-  min-height: 100vh;
-  display: flex; flex-direction: column; align-items: center;
-  padding: 40px 20px 60px; position: relative; overflow-x: auto;
+  display: flex; flex-direction: column;
 }
 
 .bg-grid {
@@ -358,32 +368,48 @@ const detailStats = computed(() => {
   background-size: 60px 60px;
 }
 
-/* — HEADER — */
-.page-header { position: relative; z-index: 1; width: 100%; max-width: 960px; margin-bottom: 32px; }
-.page-header-row {
-  display: flex; align-items: flex-end; justify-content: space-between;
+/* — TOPBAR — */
+.topbar {
+  position: relative; z-index: 10;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 16px 32px; border-bottom: 1px solid rgba(240,237,230,0.08);
+  height: 68px; flex-shrink: 0;
 }
+.topbar-left { display: flex; align-items: center; gap: 36px; }
+.brand-block { display: flex; flex-direction: column; gap: 2px; }
+.brand-eyebrow {
+  font-family: 'Space Mono', monospace; font-size: 9px;
+  letter-spacing: 0.28em; text-transform: uppercase; color: var(--fg-dim);
+}
+.brand-wordmark { font-size: 20px; font-weight: 700; letter-spacing: 0.06em; line-height: 1; }
+.dead { color: var(--fg); }
+.lock { color: var(--teal); }
+.breadcrumb {
+  display: flex; align-items: center; gap: 10px;
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  letter-spacing: 0.18em; text-transform: uppercase; color: var(--fg-dim);
+}
+.sep { opacity: 0.4; }
+.crumb { color: var(--fg-dim); text-decoration: none; transition: color 0.15s; }
+.crumb:hover { color: var(--fg); }
+.crumb-active { color: var(--violet); }
 .back-link {
   font-family: 'Space Mono', monospace; font-size: 10px;
   letter-spacing: 0.2em; text-transform: uppercase;
-  color: var(--fg-dim); text-decoration: none;
-  padding-bottom: 6px;
-  transition: color 0.15s;
+  color: var(--fg-dim); text-decoration: none; transition: color 0.15s;
 }
 .back-link:hover { color: var(--fg); }
-.page-title {
-  font-size: 13px; font-family: 'Space Mono', monospace;
-  letter-spacing: 0.22em; color: var(--fg-dim); text-transform: uppercase; margin-bottom: 6px;
+
+/* — MAIN CONTENT — */
+.content {
+  position: relative; z-index: 5;
+  flex: 1; overflow-y: auto; overflow-x: hidden;
+  padding: 32px 32px 60px;
 }
-.page-title span { color: var(--violet); }
-.page-wordmark { font-size: 48px; font-weight: 700; letter-spacing: 0.04em; line-height: 1; }
-.page-wordmark .dead { color: var(--fg); }
-.page-wordmark .lock { color: var(--teal); }
 
 /* — SECTION TABS — */
 .section-tabs {
-  position: relative; z-index: 1;
-  display: flex; gap: 0; margin-bottom: 32px; align-self: flex-start; align-items: center;
+  display: flex; gap: 0; margin-bottom: 32px; align-items: center;
 }
 .section-tab {
   font-family: 'Space Mono', monospace; font-size: 11px;
