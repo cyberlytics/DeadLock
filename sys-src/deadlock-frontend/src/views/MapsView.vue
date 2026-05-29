@@ -62,12 +62,32 @@
           <button
             data-testid="delete-map-btn"
             class="delete-btn"
-            @click.stop="onDeleteMap(map._id)"
+            @click.stop="requestDelete(map._id, map.title)"
             title="Karte löschen"
           >✕</button>
         </div>
       </div>
     </div>
+
+    <!-- Confirmation dialog -->
+    <Transition name="dialog">
+      <div v-if="confirmDeleteId" class="dialog-backdrop" @click.self="cancelDelete">
+        <div data-testid="delete-confirm-dialog" class="dialog">
+          <div class="dialog-title">Karte löschen?</div>
+          <div class="dialog-msg">
+            <span class="dialog-map-name">„{{ confirmDeleteTitle }}"</span> wird unwiderruflich gelöscht.
+          </div>
+          <div class="dialog-actions">
+            <button data-testid="delete-cancel-btn" class="dialog-btn dialog-btn--cancel" @click="cancelDelete">
+              Abbrechen
+            </button>
+            <button data-testid="delete-confirm-btn" class="dialog-btn dialog-btn--confirm" @click="confirmDelete">
+              Löschen
+            </button>
+          </div>
+        </div>
+      </div>
+    </Transition>
 
     <!-- Detail view -->
     <div v-if="selectedId && detailTiles.length" data-testid="map-detail" class="detail">
@@ -220,7 +240,22 @@ onMounted(async () => {
   finally { customLoading.value = false }
 })
 
-async function onDeleteMap(id: string) {
+const confirmDeleteId = ref<string | null>(null)
+const confirmDeleteTitle = ref('')
+
+function requestDelete(id: string, title: string) {
+  confirmDeleteId.value = id
+  confirmDeleteTitle.value = title
+}
+
+function cancelDelete() {
+  confirmDeleteId.value = null
+}
+
+async function confirmDelete() {
+  if (!confirmDeleteId.value) return
+  const id = confirmDeleteId.value
+  confirmDeleteId.value = null
   await deleteMap(id)
   customMaps.value = customMaps.value.filter(m => m._id !== id)
   if (selectedId.value === id) selectedId.value = null
@@ -398,6 +433,41 @@ const detailStats = computed(() => {
   line-height: 1;
 }
 .delete-btn:hover { background: var(--red); color: var(--bg); border-color: var(--red); }
+
+/* — CONFIRMATION DIALOG — */
+.dialog-backdrop {
+  position: fixed; inset: 0; z-index: 100;
+  background: rgba(26,26,24,0.75);
+  display: flex; align-items: center; justify-content: center;
+  backdrop-filter: blur(2px);
+}
+.dialog {
+  background: var(--bg); border: 3px solid var(--red);
+  box-shadow: 8px 8px 0 var(--red);
+  padding: 32px 40px; min-width: 320px; max-width: 480px;
+}
+.dialog-title {
+  font-family: 'Space Mono', monospace; font-size: 13px;
+  letter-spacing: 0.24em; text-transform: uppercase;
+  color: var(--red); margin-bottom: 16px;
+}
+.dialog-msg {
+  font-size: 14px; color: var(--fg); line-height: 1.5; margin-bottom: 28px;
+}
+.dialog-map-name { color: var(--violet); font-weight: 700; }
+.dialog-actions { display: flex; gap: 12px; justify-content: flex-end; }
+.dialog-btn {
+  font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 700;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  padding: 10px 24px; border: 3px solid; background: transparent; cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.dialog-btn--cancel { border-color: var(--fg-dim); color: var(--fg-dim); }
+.dialog-btn--cancel:hover { border-color: var(--fg); color: var(--fg); }
+.dialog-btn--confirm { border-color: var(--red); color: var(--red); }
+.dialog-btn--confirm:hover { background: var(--red); color: var(--bg); }
+.dialog-enter-active, .dialog-leave-active { transition: opacity 0.15s ease; }
+.dialog-enter-from, .dialog-leave-to { opacity: 0; }
 
 /* — STATUS — */
 .status-msg {
