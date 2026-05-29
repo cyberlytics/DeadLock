@@ -1,5 +1,6 @@
 import { Application } from 'pixi.js'
 import type { TileMapData, ReplayData, DefenderReplayData } from './types'
+import { savedMapToTileMapData } from '@/api/maps-api'
 import { AttackerScene } from './scenes/AttackerScene'
 import type { AttackerHudUpdate } from './scenes/AttackerScene'
 import { DefenderScene } from './scenes/DefenderScene'
@@ -58,9 +59,19 @@ export class GameEngine {
   async loadMap(mapId: string) {
     const key = `../assets/maps/${mapId}.json`
     const loader = mapModules[key]
-    if (!loader) throw new Error(`Unknown map: ${mapId}`)
-    const mod = await loader()
-    this.mapData = mod.default
+    if (loader) {
+      const mod = await loader()
+      this.mapData = mod.default
+      return
+    }
+    let res: Response
+    try {
+      res = await fetch(`/api/maps/${mapId}`, { credentials: 'include' })
+    } catch {
+      throw new Error('NETWORK_ERROR')
+    }
+    if (!res.ok) throw new Error(`Unknown map: ${mapId}`)
+    this.mapData = savedMapToTileMapData(await res.json())
   }
 
   start(
