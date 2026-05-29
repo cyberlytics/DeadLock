@@ -51,4 +51,19 @@ router.get('/:id', async (req, res) => {
   res.json(map.toJSON())
 })
 
+router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    res.status(400).json({ error: 'Invalid id' })
+    return
+  }
+  const map = await MapModel.findById(req.params.id)
+  if (!map) { res.status(404).json({ error: 'Not found' }); return }
+  if (map.creatorId?.toString() !== req.userId) {
+    res.status(403).json({ error: 'Forbidden' })
+    return
+  }
+  await map.deleteOne()
+  res.status(204).send()
+})
+
 export default router
