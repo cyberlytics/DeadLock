@@ -84,7 +84,7 @@ describe('MapsView — custom maps section', () => {
     await flushPromises()
     const customTab = wrapper.findAll('[data-testid="section-tab"]').find(t => t.text().includes('Eigene'))
     await customTab!.trigger('click')
-    expect(wrapper.find('[data-testid="custom-maps-section"]').text()).toContain('Meine Karte')
+    expect(wrapper.find('[data-testid="custom-maps-section"]').text()).toContain('MEINE KARTE')
   })
 
   it('shows a placeholder when no custom maps exist', async () => {
