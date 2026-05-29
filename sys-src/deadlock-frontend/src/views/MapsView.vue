@@ -118,7 +118,7 @@
             :class="['tile', `tile-${tile.type}`, { 'face-top': tile.faceTop }]"
           ></div>
         </div>
-        <div class="overlay overlay-grid"></div>
+        <div class="overlay overlay-grid" :style="{ backgroundSize: `${detailTileSize}px ${detailTileSize}px` }"></div>
         <div class="overlay overlay-scanlines"></div>
       </div>
 
@@ -135,7 +135,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { getMaps, deleteMap } from '@/api/maps-api'
 import type { SavedMap } from '@/api/maps-api'
 
@@ -252,8 +252,13 @@ const customMaps = ref<SavedMap[]>([])
 const customLoading = ref(true)
 
 onMounted(async () => {
+  window.addEventListener('resize', onResize)
   try { customMaps.value = await getMaps() }
   finally { customLoading.value = false }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', onResize)
 })
 
 const confirmDeleteId = ref<string | null>(null)
@@ -313,16 +318,33 @@ const detailRows = computed(() =>
   selectedBuiltin.value?.rows ?? selectedCustom.value?.rows ?? 20
 )
 
-const TILE = 32
-const detailGridStyle = computed(() => ({
-  display: 'grid',
-  gridTemplateColumns: `repeat(${detailCols.value}, ${TILE}px)`,
-  gridTemplateRows:    `repeat(${detailRows.value}, ${TILE}px)`,
-  width:  `${detailCols.value * TILE}px`,
-  height: `${detailRows.value * TILE}px`,
-  position: 'relative' as const,
-  zIndex: 1,
-}))
+const windowW = ref(window.innerWidth)
+const windowH = ref(window.innerHeight)
+
+function onResize() {
+  windowW.value = window.innerWidth
+  windowH.value = window.innerHeight
+}
+
+const detailTileSize = computed(() => {
+  // 64px = 2×32px horizontal padding; 68px topbar; 200px for tabs + header + stats
+  const availW = windowW.value - 64
+  const availH = windowH.value - 68 - 200
+  return Math.max(16, Math.floor(Math.min(availW / detailCols.value, availH / detailRows.value, 48)))
+})
+
+const detailGridStyle = computed(() => {
+  const t = detailTileSize.value
+  return {
+    display: 'grid',
+    gridTemplateColumns: `repeat(${detailCols.value}, ${t}px)`,
+    gridTemplateRows:    `repeat(${detailRows.value}, ${t}px)`,
+    width:  `${detailCols.value * t}px`,
+    height: `${detailRows.value * t}px`,
+    position: 'relative' as const,
+    zIndex: 1,
+  }
+})
 
 const detailColor = computed(() =>
   selectedBuiltin.value?.color ?? 'var(--violet)'
@@ -547,7 +569,7 @@ const detailStats = computed(() => {
 }
 
 /* — TILES — */
-.tile { width: 32px; height: 32px; }
+.tile { width: 100%; height: 100%; }
 .tile-empty    { background: transparent; }
 .tile-solid    { background: #1E1E1C; box-shadow: inset 0 0 0 1px rgba(127,119,221,0.3); }
 .tile-solid.face-top { box-shadow: inset 0 0 0 1px rgba(127,119,221,0.3), inset 0 3px 0 rgba(127,119,221,0.55); }
