@@ -1,10 +1,13 @@
 import { Router } from 'express'
-import { v4 as uuidv4 } from 'uuid'
+import { lobbies } from '../services/lobby-state'
+import { generateLobbyCode } from '../utils/lobby-code'
 
 const router = Router()
 
 router.post('/', (_req, res) => {
-  const lobbyId = uuidv4()
+  const activeCodes = new Set(lobbies.keys())
+  const lobbyId = generateLobbyCode(activeCodes)
+  lobbies.set(lobbyId, { players: [], matchStarted: false })
   res.json({ lobbyId })
 })
 
