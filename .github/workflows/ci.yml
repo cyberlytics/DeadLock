@@ -1,0 +1,157 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  # ── Lint + Type-check ─────────────────────────────────────────────────────
+
+  lint-frontend:
+    name: Lint · Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sys-src/deadlock-frontend/package-lock.json
+      - run: npm ci
+        working-directory: sys-src/deadlock-frontend
+      - run: npm run lint
+        working-directory: sys-src/deadlock-frontend
+      - run: npx vue-tsc --noEmit
+        working-directory: sys-src/deadlock-frontend
+
+  lint-backend:
+    name: Lint · Backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sys-src/deadlock-backend/package-lock.json
+      - run: npm ci
+        working-directory: sys-src/deadlock-backend
+      - run: npm run lint
+        working-directory: sys-src/deadlock-backend
+      - run: npx tsc --noEmit
+        working-directory: sys-src/deadlock-backend
+
+  # ── Unit tests ────────────────────────────────────────────────────────────
+
+  test-frontend:
+    name: Test · Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sys-src/deadlock-frontend/package-lock.json
+      - run: npm ci
+        working-directory: sys-src/deadlock-frontend
+      - name: Run unit tests with coverage
+        run: npm test -- --coverage
+        working-directory: sys-src/deadlock-frontend
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-frontend
+          path: sys-src/deadlock-frontend/coverage/
+          retention-days: 7
+
+  test-backend:
+    name: Test · Backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sys-src/deadlock-backend/package-lock.json
+      - run: npm ci
+        working-directory: sys-src/deadlock-backend
+      - name: Run unit tests with coverage
+        run: npm test
+        working-directory: sys-src/deadlock-backend
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-backend
+          path: sys-src/deadlock-backend/coverage/
+          retention-days: 7
+
+  # ── Docker build + push ───────────────────────────────────────────────────
+  # Runs only on main and develop, after all lint and test jobs pass.
+  # Images are pushed to the GitHub Container Registry (ghcr.io).
+  # On main: tags sha-<hash>, main, latest
+  # On develop: tags sha-<hash>, develop
+
+  build-frontend:
+    name: Build · Frontend image
+    needs: [lint-frontend, lint-backend, test-frontend, test-backend]
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository }}/frontend
+          tags: |
+            type=sha,prefix=sha-
+            type=ref,event=branch
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: sys-src/deadlock-frontend
+          target: prod
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+
+  build-backend:
+    name: Build · Backend image
+    needs: [lint-frontend, lint-backend, test-frontend, test-backend]
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository }}/backend
+          tags: |
+            type=sha,prefix=sha-
+            type=ref,event=branch
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: sys-src/deadlock-backend
+          target: prod
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
