@@ -3,11 +3,13 @@
     <div class="bg-grid"></div>
 
     <div class="page-header">
-      <div class="page-header-top">
+      <div class="page-header-row">
+        <div>
+          <div class="page-title"><span>//</span> Karten-Galerie</div>
+          <div class="page-wordmark"><span class="dead">DEAD</span><span class="lock">LOCK</span></div>
+        </div>
         <a data-testid="back-link" href="/" class="back-link">← Hauptmenü</a>
       </div>
-      <div class="page-title"><span>//</span> Karten-Galerie</div>
-      <div class="page-wordmark"><span class="dead">DEAD</span><span class="lock">LOCK</span></div>
     </div>
 
     <!-- Section tabs -->
@@ -357,12 +359,15 @@ const detailStats = computed(() => {
 }
 
 /* — HEADER — */
-.page-header { position: relative; z-index: 1; align-self: flex-start; margin-bottom: 32px; }
-.page-header-top { margin-bottom: 16px; }
+.page-header { position: relative; z-index: 1; width: 100%; max-width: 960px; margin-bottom: 32px; }
+.page-header-row {
+  display: flex; align-items: flex-end; justify-content: space-between;
+}
 .back-link {
   font-family: 'Space Mono', monospace; font-size: 10px;
   letter-spacing: 0.2em; text-transform: uppercase;
   color: var(--fg-dim); text-decoration: none;
+  padding-bottom: 6px;
   transition: color 0.15s;
 }
 .back-link:hover { color: var(--fg); }
