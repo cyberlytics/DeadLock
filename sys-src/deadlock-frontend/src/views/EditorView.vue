@@ -115,8 +115,8 @@
       <div class="action-status" :class="readyToSave ? 'ready' : canSave ? 'tested' : 'draft'">
         <div class="dot"></div>
         <span>{{
+          playtestState.saved ? 'Gespeichert · Grid ändern um erneut zu speichern' :
           readyToSave ? 'Bereit · Karte kann gespeichert werden' :
-          canSave && playtestState.completed ? 'Bereit · Karte kann gespeichert werden' :
           canSave ? 'Probelauf erforderlich · Karte erst testen' :
           'Entwurf · Fehlende Pflicht-Tiles'
         }}</span>
@@ -148,6 +148,7 @@ import { validateMap } from '@/game/editor/editor-validation'
 import {
   createPlaytestState,
   markPlaytestComplete,
+  markSaved,
   resetPlaytest,
   canSaveWithPlaytest,
   gridChanged,
@@ -227,6 +228,7 @@ async function trySave() {
   isSaving.value = true
   try {
     await saveMap(serializeMap(grid.value, mapTitle.value))
+    playtestState.value = markSaved(playtestState.value)
     saveSuccessMsg.value = `"${mapTitle.value}" gespeichert`
     if (errorTimer) clearTimeout(errorTimer)
     errorTimer = setTimeout(() => { saveSuccessMsg.value = '' }, 3500)

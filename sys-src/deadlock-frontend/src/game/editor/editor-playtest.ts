@@ -2,22 +2,27 @@ import type { EditorTileTypeValue } from './editor-grid';
 
 export interface PlaytestState {
   completed: boolean;
+  saved: boolean;
 }
 
 export function createPlaytestState(): PlaytestState {
-  return { completed: false };
+  return { completed: false, saved: false };
 }
 
 export function markPlaytestComplete(state: PlaytestState): PlaytestState {
   return { ...state, completed: true };
 }
 
+export function markSaved(state: PlaytestState): PlaytestState {
+  return { ...state, saved: true };
+}
+
 export function resetPlaytest(state: PlaytestState): PlaytestState {
-  return { ...state, completed: false };
+  return { completed: false, saved: false };
 }
 
 export function canSaveWithPlaytest(validationPassed: boolean, state: PlaytestState): boolean {
-  return validationPassed && state.completed;
+  return validationPassed && state.completed && !state.saved;
 }
 
 export function gridChanged(
