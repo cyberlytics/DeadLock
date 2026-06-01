@@ -32,9 +32,9 @@ import type { LivesState } from '../defender/lives'
 import {
   isValidPlacement,
   collectOccupied,
-  pixelToTile,
   defenderArrowSpawnTile,
   defenderTrapSpawnTile,
+  defenderObstacleAnchorTile,
 } from '../defender/placement'
 import { obstacleHitbox } from '../defender/obstacle'
 import { intersectsTrap } from '../defender/trap'
@@ -198,7 +198,7 @@ export class DefenderScene {
     if (this.weapons !== prev) this.emitHud()
   }
 
-  private onCanvasClick = (e: MouseEvent) => {
+  private onCanvasClick = (_e: MouseEvent) => {
     if (this.finished) return
     if (!canPlace(this.weapons)) return
 
@@ -214,9 +214,7 @@ export class DefenderScene {
       if (!isValidPlacement(this.mapData, tileX, tileY, occupied)) return
       this.placeTrap(tileX, tileY)
     } else {
-      const worldClickX = e.clientX - this.worldContainer.x
-      const worldClickY = e.clientY - this.worldContainer.y
-      const { tileX, tileY } = pixelToTile(worldClickX, worldClickY, TILE_SIZE)
+      const { tileX, tileY } = defenderObstacleAnchorTile(this.defMovState.x, this.defMovState.y)
       const occupied = collectOccupied([
         ...this.trapPlacements.map((p) => ({ kind: 'trap' as const, ...p })),
         ...this.obstaclePlacements.map((p) => ({ kind: 'obstacle' as const, ...p })),
