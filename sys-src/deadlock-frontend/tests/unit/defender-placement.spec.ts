@@ -4,6 +4,7 @@ import {
   getOccupiedTiles,
   defenderArrowSpawnTile,
   defenderTrapSpawnTile,
+  defenderObstacleAnchorTile,
 } from '@/game/defender/placement'
 import { TILE_SIZE, PLAYER_W, PLAYER_H } from '@/game/types'
 import type { TileMapData, ObstaclePlacement, TrapPlacement } from '@/game/types'
@@ -130,5 +131,33 @@ describe('defenderTrapSpawnTile', () => {
     const defX = 5 * TILE_SIZE + 3
     const defY = 2 * TILE_SIZE + 9
     expect(defenderTrapSpawnTile(defX, defY)).toEqual(defenderArrowSpawnTile(defX, defY))
+  })
+})
+
+describe('defenderObstacleAnchorTile', () => {
+  it('places the anchor OBSTACLE_RANGE_TILES above the defender, same column', () => {
+    // Verteidiger steht in Tile (3, 5)
+    const defX = 3 * TILE_SIZE + TILE_SIZE / 2 - PLAYER_W / 2
+    const defY = 5 * TILE_SIZE + TILE_SIZE / 2 - PLAYER_H / 2
+    expect(defenderObstacleAnchorTile(defX, defY)).toEqual({
+      tileX: 3,
+      tileY: 5 - OBSTACLE_RANGE_TILES,
+    })
+  })
+
+  it('ensures the obstacle bottom strikes the defender tile at full oscillation', () => {
+    // Geometrische Konsequenz: das letzte überstrichene Tile ist die Standfläche
+    // des Verteidigers. Wenn der Block ganz unten ist, deckt er genau dieses Tile.
+    const defX = 4 * TILE_SIZE
+    const defY = 6 * TILE_SIZE
+    const anchor = defenderObstacleAnchorTile(defX, defY)
+    const swept = getOccupiedTiles({
+      kind: 'obstacle',
+      timestamp: 0,
+      tileX: anchor.tileX,
+      tileY: anchor.tileY,
+    })
+    const last = swept[swept.length - 1]
+    expect(last).toEqual({ tileX: 4, tileY: 6 })
   })
 })
