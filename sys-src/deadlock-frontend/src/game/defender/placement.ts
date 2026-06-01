@@ -86,6 +86,15 @@ export function defenderArrowSpawnTile(defX: number, defY: number): TileCoord {
   return pixelToTile(defX + PLAYER_W / 2, defY + PLAYER_H / 2, TILE_SIZE)
 }
 
+/**
+ * Tile, in der der Verteidiger gerade steht — Fallen werden direkt unter dem
+ * Verteidiger gesetzt, nicht an der Klick-Position. Damit ist die Reichweite
+ * an die Spielfigur gebunden und nicht an die Maus.
+ */
+export function defenderTrapSpawnTile(defX: number, defY: number): TileCoord {
+  return pixelToTile(defX + PLAYER_W / 2, defY + PLAYER_H / 2, TILE_SIZE)
+}
+
 // Nur zur Vollständigkeit: gibt die Anzeige-Reihenfolge der Waffen im HUD wieder
 export const WEAPON_HOTKEYS: Record<'1' | '2' | '3', WeaponKind> = {
   '1': 'arrow',

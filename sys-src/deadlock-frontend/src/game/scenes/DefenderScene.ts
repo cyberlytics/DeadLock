@@ -34,6 +34,7 @@ import {
   collectOccupied,
   pixelToTile,
   defenderArrowSpawnTile,
+  defenderTrapSpawnTile,
 } from '../defender/placement'
 import { obstacleHitbox } from '../defender/obstacle'
 import { intersectsTrap } from '../defender/trap'
@@ -204,6 +205,14 @@ export class DefenderScene {
     if (this.weapons.selected === 'arrow') {
       const { tileX, tileY } = defenderArrowSpawnTile(this.defMovState.x, this.defMovState.y)
       this.placeArrow(tileX, tileY)
+    } else if (this.weapons.selected === 'trap') {
+      const { tileX, tileY } = defenderTrapSpawnTile(this.defMovState.x, this.defMovState.y)
+      const occupied = collectOccupied([
+        ...this.trapPlacements.map((p) => ({ kind: 'trap' as const, ...p })),
+        ...this.obstaclePlacements.map((p) => ({ kind: 'obstacle' as const, ...p })),
+      ])
+      if (!isValidPlacement(this.mapData, tileX, tileY, occupied)) return
+      this.placeTrap(tileX, tileY)
     } else {
       const worldClickX = e.clientX - this.worldContainer.x
       const worldClickY = e.clientY - this.worldContainer.y
@@ -213,9 +222,7 @@ export class DefenderScene {
         ...this.obstaclePlacements.map((p) => ({ kind: 'obstacle' as const, ...p })),
       ])
       if (!isValidPlacement(this.mapData, tileX, tileY, occupied)) return
-
-      if (this.weapons.selected === 'trap') this.placeTrap(tileX, tileY)
-      else                                  this.placeObstacle(tileX, tileY)
+      this.placeObstacle(tileX, tileY)
     }
 
     this.weapons = consumeWeapon(this.weapons, this.weapons.selected)
