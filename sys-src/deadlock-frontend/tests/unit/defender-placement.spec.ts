@@ -3,6 +3,7 @@ import {
   isValidPlacement,
   getOccupiedTiles,
   defenderArrowSpawnTile,
+  defenderTrapSpawnTile,
 } from '@/game/defender/placement'
 import { TILE_SIZE, PLAYER_W, PLAYER_H } from '@/game/types'
 import type { TileMapData, ObstaclePlacement, TrapPlacement } from '@/game/types'
@@ -114,5 +115,20 @@ describe('defenderArrowSpawnTile', () => {
     // Signatur akzeptiert ausschließlich die Verteidiger-Position.
     expect(tile.tileX).toBeGreaterThanOrEqual(0)
     expect(tile.tileY).toBeGreaterThanOrEqual(0)
+  })
+})
+
+describe('defenderTrapSpawnTile', () => {
+  it('returns the tile the defender currently stands in (player AABB centre)', () => {
+    // Verteidiger so positioniert, dass sein Hitbox-Mittelpunkt in Tile (3, 4) liegt.
+    const defX = 3 * TILE_SIZE + TILE_SIZE / 2 - PLAYER_W / 2
+    const defY = 4 * TILE_SIZE + TILE_SIZE / 2 - PLAYER_H / 2
+    expect(defenderTrapSpawnTile(defX, defY)).toEqual({ tileX: 3, tileY: 4 })
+  })
+
+  it('matches the arrow spawn tile — both anchor on the defender position', () => {
+    const defX = 5 * TILE_SIZE + 3
+    const defY = 2 * TILE_SIZE + 9
+    expect(defenderTrapSpawnTile(defX, defY)).toEqual(defenderArrowSpawnTile(defX, defY))
   })
 })
