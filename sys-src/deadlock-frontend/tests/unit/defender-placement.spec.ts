@@ -56,6 +56,16 @@ describe('isValidPlacement', () => {
     const occupied = [{ tileX: 1, tileY: 1 }]
     expect(isValidPlacement(tinyMap, 2, 1, occupied)).toBe(true)
   })
+
+  it('rejects the map start tile', () => {
+    // tinyMap.startX = 0, tinyMap.startY = 1 — AIR-Tile direkt über dem Boden
+    expect(isValidPlacement(tinyMap, 0, 1, [])).toBe(false)
+  })
+
+  it('rejects the map goal tile', () => {
+    // tinyMap.goalX = 3, tinyMap.goalY = 1
+    expect(isValidPlacement(tinyMap, 3, 1, [])).toBe(false)
+  })
 })
 
 describe('getOccupiedTiles', () => {
