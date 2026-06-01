@@ -24,6 +24,8 @@ export type PlacementInput =
 /**
  * Prüft, ob auf (tileX, tileY) ein Verteidigungsmittel platziert werden darf.
  * US2 AC1: nur leere AIR-Tiles innerhalb der Map; keine Überlappung mit anderen Platzierungen.
+ * Start- und Zielfeld sind ebenfalls gesperrt, damit der Angreifer beim Spawn
+ * bzw. am Ziel nicht zwangsläufig Schaden nimmt.
  * Pfeile blockieren keine Tiles — sie sollten daher nicht in `occupied` enthalten sein.
  */
 export function isValidPlacement(
@@ -38,6 +40,9 @@ export function isValidPlacement(
   const row = map.tiles[tileY]
   if (!row) return false
   if (row[tileX] !== TileType.AIR) return false
+
+  if (tileX === map.startX && tileY === map.startY) return false
+  if (tileX === map.goalX  && tileY === map.goalY)  return false
 
   return !occupied.some((t) => t.tileX === tileX && t.tileY === tileY)
 }
