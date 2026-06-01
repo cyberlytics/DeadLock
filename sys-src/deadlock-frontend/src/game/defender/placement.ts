@@ -24,6 +24,8 @@ export type PlacementInput =
 /**
  * Prüft, ob auf (tileX, tileY) ein Verteidigungsmittel platziert werden darf.
  * US2 AC1: nur leere AIR-Tiles innerhalb der Map; keine Überlappung mit anderen Platzierungen.
+ * Start- und Zielfeld sind ebenfalls gesperrt, damit der Angreifer beim Spawn
+ * bzw. am Ziel nicht zwangsläufig Schaden nimmt.
  * Pfeile blockieren keine Tiles — sie sollten daher nicht in `occupied` enthalten sein.
  */
 export function isValidPlacement(
@@ -38,6 +40,9 @@ export function isValidPlacement(
   const row = map.tiles[tileY]
   if (!row) return false
   if (row[tileX] !== TileType.AIR) return false
+
+  if (tileX === map.startX && tileY === map.startY) return false
+  if (tileX === map.goalX  && tileY === map.goalY)  return false
 
   return !occupied.some((t) => t.tileX === tileX && t.tileY === tileY)
 }
@@ -79,6 +84,26 @@ export function pixelToTile(worldX: number, worldY: number, tileSize: number): T
  */
 export function defenderArrowSpawnTile(defX: number, defY: number): TileCoord {
   return pixelToTile(defX + PLAYER_W / 2, defY + PLAYER_H / 2, TILE_SIZE)
+}
+
+/**
+ * Tile, in der der Verteidiger gerade steht — Fallen werden direkt unter dem
+ * Verteidiger gesetzt, nicht an der Klick-Position. Damit ist die Reichweite
+ * an die Spielfigur gebunden und nicht an die Maus.
+ */
+export function defenderTrapSpawnTile(defX: number, defY: number): TileCoord {
+  return pixelToTile(defX + PLAYER_W / 2, defY + PLAYER_H / 2, TILE_SIZE)
+}
+
+/**
+ * Anker-Tile für ein Hindernis, das auf das Verteidiger-Tile aufschlägt:
+ * gleiche Spalte, OBSTACLE_RANGE_TILES Reihen höher. Im untersten Punkt
+ * der Oszillation deckt der Block dann genau das Verteidiger-Tile ab —
+ * d.h. die Block-Unterkante schlägt am Boden dieses Tiles auf.
+ */
+export function defenderObstacleAnchorTile(defX: number, defY: number): TileCoord {
+  const stand = pixelToTile(defX + PLAYER_W / 2, defY + PLAYER_H / 2, TILE_SIZE)
+  return { tileX: stand.tileX, tileY: stand.tileY - OBSTACLE_RANGE_TILES }
 }
 
 // Nur zur Vollständigkeit: gibt die Anzeige-Reihenfolge der Waffen im HUD wieder

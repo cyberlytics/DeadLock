@@ -1,9 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { obstacleHitbox, intersectsObstacle } from '@/game/defender/obstacle'
+import {
+  obstacleHitbox,
+  intersectsObstacle,
+  obstacleContactSide,
+} from '@/game/defender/obstacle'
 import {
   TILE_SIZE,
   OBSTACLE_RANGE_TILES,
   OBSTACLE_PERIOD,
+  PLAYER_W,
   PLAYER_H,
 } from '@/game/types'
 
@@ -65,5 +70,41 @@ describe('intersectsObstacle', () => {
     const ghostX = 4 * TILE_SIZE
     const ghostY = 2 * TILE_SIZE
     expect(intersectsObstacle(placement, ghostX, ghostY, -1)).toBe(false)
+  })
+})
+
+describe('obstacleContactSide', () => {
+  // Block ruht (elapsed 0) auf Anker-Tile (4, 2); Hitbox = (256, 128, 64, 64)
+  const placement = { timestamp: 0, tileX: 4, tileY: 2 }
+
+  it('returns "none" without overlap', () => {
+    const farX = 10 * TILE_SIZE
+    const farY = 10 * TILE_SIZE
+    expect(obstacleContactSide(placement, farX, farY, 0)).toBe('none')
+  })
+
+  it('returns "none" before the placement timestamp', () => {
+    expect(obstacleContactSide(placement, 4 * TILE_SIZE, 2 * TILE_SIZE, -1)).toBe('none')
+  })
+
+  it('returns "top" when the player stands on the block', () => {
+    // Spieler so positioniert, dass Unterkante 1px in den Block einsinkt
+    const playerX = 4 * TILE_SIZE + (TILE_SIZE - PLAYER_W) / 2
+    const playerY = 2 * TILE_SIZE - PLAYER_H + 1
+    expect(obstacleContactSide(placement, playerX, playerY, 0)).toBe('top')
+  })
+
+  it('returns "bottom" when the block presses down on the player from above', () => {
+    // Spieler steckt mit dem Kopf 1px unter der Block-Unterkante
+    const playerX = 4 * TILE_SIZE + (TILE_SIZE - PLAYER_W) / 2
+    const playerY = 2 * TILE_SIZE + TILE_SIZE - 1
+    expect(obstacleContactSide(placement, playerX, playerY, 0)).toBe('bottom')
+  })
+
+  it('returns "horizontal" when the player walks into the side', () => {
+    // Spieler greift seitlich in den Block hinein, vertikal komplett überlappend
+    const playerX = 4 * TILE_SIZE + TILE_SIZE - 2  // 2px Seiten-Overlap rechts
+    const playerY = 2 * TILE_SIZE + TILE_SIZE / 2 - PLAYER_H / 2 // vertikal mittig
+    expect(obstacleContactSide(placement, playerX, playerY, 0)).toBe('horizontal')
   })
 })
