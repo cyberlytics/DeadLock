@@ -50,3 +50,35 @@ export function intersectsObstacle(
   if (!box) return false
   return aabbOverlap(box, { x: ghostX, y: ghostY, w: PLAYER_W, h: PLAYER_H })
 }
+
+export type ObstacleContactSide = 'none' | 'top' | 'bottom' | 'horizontal'
+
+/**
+ * Klassifiziert die Kontaktseite zwischen Spieler und Block. Wird genutzt,
+ * damit der Block nur von unten Schaden macht (Crush) und von oben als
+ * mitfahrende Plattform funktioniert. Die kleinere Overlap-Achse bestimmt
+ * die Seite — ist die vertikale Überlappung kleiner, kommt der Kontakt von
+ * oben/unten, sonst seitlich. Bei vertikaler Klassifizierung entscheidet
+ * der Player-Center, ob er über oder unter dem Block-Center liegt.
+ */
+export function obstacleContactSide(
+  placement: ObstaclePlacement,
+  playerX: number,
+  playerY: number,
+  elapsedMs: number,
+): ObstacleContactSide {
+  const box = obstacleHitbox(placement, elapsedMs)
+  if (!box) return 'none'
+
+  const pcx = playerX + PLAYER_W / 2
+  const pcy = playerY + PLAYER_H / 2
+  const ocx = box.x + box.w / 2
+  const ocy = box.y + box.h / 2
+
+  const dxOverlap = (PLAYER_W + box.w) / 2 - Math.abs(pcx - ocx)
+  const dyOverlap = (PLAYER_H + box.h) / 2 - Math.abs(pcy - ocy)
+
+  if (dxOverlap <= 0 || dyOverlap <= 0) return 'none'
+  if (dxOverlap < dyOverlap) return 'horizontal'
+  return pcy < ocy ? 'top' : 'bottom'
+}
