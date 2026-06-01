@@ -86,10 +86,8 @@ export const PLAYER_W = 36            // px, Hitbox-Breite  (Sprite ist 48px bre
 export const PLAYER_H = 56            // px, Hitbox-Höhe
 export const PLAYER_SPEED = 200       // px/s horizontale Laufgeschwindigkeit
 export const JUMP_HEIGHT_TILES = 2.5    // Sprung reicht exakt 3 Kacheln hoch (bestimmt JUMP_VELOCITY)
-// Boost-Sprung (Doppel-Tap Leertaste): Höhe wird mit diesem Faktor multipliziert.
+// Double-Jump (zweiter Tap in der Luft): Höhe wird mit diesem Faktor multipliziert.
 export const JUMP_BOOST_FACTOR = 1.5
-// Maximaler Abstand zwischen den zwei Leertaste-Drücken, der noch als Doppel-Tap zählt.
-export const BOOST_JUMP_WINDOW = 0.3   // s
 export const DASH_SPEED = 600         // px/s während eines Dash-Frames
 export const DASH_DURATION = 0.2      // s, wie lange der Dash aktiv bleibt
 export const DASH_COOLDOWN = 1.5      // s, bevor erneut gedash werden kann

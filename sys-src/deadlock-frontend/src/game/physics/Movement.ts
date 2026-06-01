@@ -8,7 +8,6 @@ import {
   TILE_SIZE,
   JUMP_HEIGHT_TILES,
   JUMP_BOOST_FACTOR,
-  BOOST_JUMP_WINDOW,
 } from '../types'
 
 const GRAVITY = 1200  // px/s² — ergibt zusammen mit JUMP_HEIGHT_TILES ein "gutes Spielgefühl"
@@ -100,24 +99,22 @@ export function applyMovement(
     }
   }
 
-  // Sprung-Logik (US: Boost-Jump per Doppel-Tap Leertaste am Boden):
-  //  1. Edge am Boden, Boost armiert und im Fenster → Boost-Sprung, Boost verbraucht
-  //  2. Edge am Boden, sonst → normaler Sprung, Boost armiert
-  //  3. Edge in der Luft → ignoriert (kein Mid-Air-Boost; Boost armiert bleibt für die
-  //     nächste Bodenberührung erhalten, sofern noch im Fenster)
+  // Sprung-Logik (klassischer Double-Jump):
+  //  1. Edge am Boden → normaler Sprung; Double-Jump wird armiert.
+  //  2. Edge in der Luft, Double-Jump noch verfügbar → Double-Jump (Boost-Geschwindigkeit);
+  //     verbraucht — kein weiterer Air-Tap bis zur nächsten Bodenberührung.
+  //  3. Edge in der Luft ohne Double-Jump → ignoriert.
+  // Bodenkontakt allein reicht nicht zur Re-Armierung; der nächste Bodensprung tut es.
   if (isJumpEdge && onGround) {
-    if (boostAvailable && jumpEdgeAge < BOOST_JUMP_WINDOW) {
-      vy = JUMP_BOOST_VELOCITY
-      boostAvailable = false
-    } else {
-      vy = JUMP_VELOCITY
-      boostAvailable = true
-    }
+    vy = JUMP_VELOCITY
     onGround = false
+    boostAvailable = true
+    jumpEdgeAge = 0
+  } else if (isJumpEdge && boostAvailable) {
+    vy = JUMP_BOOST_VELOCITY
+    boostAvailable = false
     jumpEdgeAge = 0
   } else if (isJumpEdge) {
-    // Druck in der Luft: keine Wirkung auf vy; Timestamp aktualisieren, damit
-    // ein direkt darauf folgender Bodentap nicht versehentlich als Boost zählt.
     jumpEdgeAge = 0
   }
   jumpWasHeld = input.jump
