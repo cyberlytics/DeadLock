@@ -1,8 +1,10 @@
 import { Application } from 'pixi.js'
 import type { TileMapData, ReplayData, DefenderReplayData } from './types'
+import { savedMapToTileMapData } from '@/api/maps-api'
 import { AttackerScene } from './scenes/AttackerScene'
 import type { AttackerHudUpdate } from './scenes/AttackerScene'
 import { DefenderScene } from './scenes/DefenderScene'
+import { SpectatorScene } from './scenes/SpectatorScene'
 import type { DefenderHudUpdate } from './scenes/DefenderScene'
 import { CountdownOverlay } from './ui/CountdownOverlay'
 import { WinScreen } from './ui/WinScreen'
@@ -57,9 +59,19 @@ export class GameEngine {
   async loadMap(mapId: string) {
     const key = `../assets/maps/${mapId}.json`
     const loader = mapModules[key]
-    if (!loader) throw new Error(`Unknown map: ${mapId}`)
-    const mod = await loader()
-    this.mapData = mod.default
+    if (loader) {
+      const mod = await loader()
+      this.mapData = mod.default
+      return
+    }
+    let res: Response
+    try {
+      res = await fetch(`/api/maps/${mapId}`, { credentials: 'include' })
+    } catch {
+      throw new Error('NETWORK_ERROR')
+    }
+    if (!res.ok) throw new Error(`Unknown map: ${mapId}`)
+    this.mapData = savedMapToTileMapData(await res.json())
   }
 
   start(
@@ -110,6 +122,7 @@ export class GameEngine {
         attackerScene.destroy()
         this.showWinScreen('defender')
       },
+      undefined,
       (hud) => this.onHud?.({ phase: 'attacker', attacker: hud }),
     )
     attackerScene.mount()
@@ -133,6 +146,8 @@ export class GameEngine {
         })
         cd.mount()
       },
+      undefined,
+      undefined,
       (hud) => this.onHud?.({ phase: 'defender', defender: hud }),
     )
     this.activeDefenderScene = defenderScene
@@ -162,6 +177,69 @@ export class GameEngine {
       },
     )
     screen.mount()
+  }
+
+  runAttackerRound(
+    defenderReplays: DefenderReplayData[],
+    onGoal: (replay: ReplayData) => void,
+    onHit: () => void,
+    onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
+    onHudUpdate?: (s: AttackerHudUpdate) => void,
+  ) {
+    if (!this.mapData) return
+    const scene = new AttackerScene(
+      this.app,
+      this.mapData,
+      defenderReplays,
+      this.matchLives,
+      this.recordHit,
+      (replay) => { scene.destroy(); onGoal(replay) },
+      () => { scene.destroy(); onHit() },
+      onLiveFrame,
+      onHudUpdate,
+    )
+    scene.mount()
+  }
+
+  runDefenderRound(
+    attackerReplay: ReplayData,
+    onComplete: (defReplay: DefenderReplayData, defenderWon: boolean) => void,
+    onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
+    onLiveShot?: (startX: number, startY: number, vx: number, vy: number) => void,
+    onHudUpdate?: (s: DefenderHudUpdate) => void,
+  ) {
+    if (!this.mapData) return
+    const scene = new DefenderScene(
+      this.app,
+      this.mapData,
+      attackerReplay,
+      this.matchLives,
+      (defReplay) => { scene.destroy(); onComplete(defReplay, false) },
+      onLiveFrame,
+      onLiveShot,
+      onHudUpdate,
+    )
+    scene.mount()
+  }
+
+  startSpectator(attackerReplay: ReplayData | null): {
+    updateLiveFrame: (x: number, y: number, facing: 1 | -1) => void
+    addLiveShotArrow: (startX: number, startY: number, vx: number, vy: number) => void
+    stop: () => void
+  } {
+    if (!this.mapData) return { updateLiveFrame: () => {}, addLiveShotArrow: () => {}, stop: () => {} }
+    const scene = new SpectatorScene(this.app, this.mapData, attackerReplay)
+    scene.mount()
+    return {
+      updateLiveFrame: (x, y, facing) => scene.updateLiveFrame(x, y, facing),
+      addLiveShotArrow: (startX, startY, vx, vy) => scene.addLiveShotArrow(startX, startY, vx, vy),
+      stop: () => scene.destroy(),
+    }
+  }
+
+  showYourTurn(onDone: () => void) {
+    const cd = new CountdownOverlay(this.app, 'DEINE RUNDE', 3, onDone)
+    cd.mount()
   }
 
   destroy() {

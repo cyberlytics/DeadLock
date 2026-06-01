@@ -1,5 +1,20 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router'
 import MainMenuView from '@/views/MainMenuView.vue'
+import { useAuthStore } from '@/stores/auth'
+
+const PROTECTED_PATHS = ['/editor', '/playtest']
+
+export function editorGuard(
+  to: RouteLocationNormalized,
+  _from: RouteLocationNormalized,
+): RouteLocationRaw | undefined {
+  if (PROTECTED_PATHS.includes(to.path)) {
+    const auth = useAuthStore()
+    if (!auth.isLoggedIn()) return { path: '/login' }
+  }
+  return undefined
+}
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -17,3 +32,5 @@ export const router = createRouter({
     { path: '/passkey-setup',  component: () => import('@/views/PasskeySetupView.vue') },
   ],
 })
+
+router.beforeEach(editorGuard)

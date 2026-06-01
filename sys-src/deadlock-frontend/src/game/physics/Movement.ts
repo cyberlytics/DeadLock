@@ -69,8 +69,9 @@ export function applyMovement(
   isSolid: (tx: number, ty: number) => boolean,
   isPlatform: (tx: number, ty: number) => boolean = () => false,
 ): MovementState {
+  const { x, y } = state
   let {
-    x, y, vx, vy, onGround, facing, dashing, dashTimer, dashCooldown,
+    vx, vy, onGround, facing, dashing, dashTimer, dashCooldown,
     jumpWasHeld, jumpEdgeAge, boostAvailable,
   } = state
 

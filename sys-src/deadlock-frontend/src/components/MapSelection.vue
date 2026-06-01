@@ -26,6 +26,10 @@
       <h1>// Select Battlefield</h1>
     </div>
 
+    <!-- Loading / error states -->
+    <div v-if="mapsLoading" data-testid="maps-loading" class="maps-status">Karten werden geladen…</div>
+    <div v-else-if="mapsError" data-testid="maps-error" class="maps-status maps-status--error">Karten konnten nicht geladen werden.</div>
+
     <!-- Map cards -->
     <div class="cards-wrap">
       <div
@@ -97,11 +101,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import type { GameMode, TileMapData } from '@/game/types'
 import flatlandData from '@/assets/maps/flatland.json'
+import { getMaps, savedMapToTileMapData } from '@/api/maps-api'
 
-// Alle verfügbaren Map-JSONs — hier neue Maps eintragen
 const mapJsons: Record<string, TileMapData> = {
   flatland: flatlandData as TileMapData,
 }
@@ -110,6 +114,8 @@ const props = withDefaults(defineProps<{ mode?: GameMode }>(), { mode: 'local' }
 const emit = defineEmits<{ confirm: [mapId: string]; cancel: [] }>()
 
 const selected = ref<string | null>(null)
+const mapsLoading = ref(true)
+const mapsError = ref(false)
 
 const modeLabel = computed(() => {
   if (props.mode === 'online') return 'Online Match'
@@ -117,7 +123,16 @@ const modeLabel = computed(() => {
   return 'Local Match'
 })
 
-const maps = [
+type MapEntry = {
+  id: string
+  name: string
+  badge: string
+  color: string
+  zone: string
+  stats: { label: string; val: string; pct: number }[]
+}
+
+const staticMaps: MapEntry[] = [
   {
     id: 'flatland',
     name: 'FLATLAND',
@@ -132,14 +147,41 @@ const maps = [
   },
 ]
 
+const customMaps = ref<MapEntry[]>([])
+const maps = computed(() => [...staticMaps, ...customMaps.value])
+
+onMounted(async () => {
+  try {
+    const saved = await getMaps()
+    for (const m of saved) {
+      mapJsons[m._id] = savedMapToTileMapData(m)
+      customMaps.value.push({
+        id: m._id,
+        name: m.title.toUpperCase(),
+        badge: 'CUSTOM',
+        color: 'var(--violet)',
+        zone: 'Benutzerdefinierte Karte',
+        stats: [
+          { label: 'Tiles', val: String(m.cols * m.rows), pct: 50 },
+        ],
+      })
+    }
+  } catch {
+    mapsError.value = true
+  } finally {
+    mapsLoading.value = false
+  }
+})
+
 const selectedName = computed(() => {
-  const m = maps.find(m => m.id === selected.value)
+  const m = maps.value.find(m => m.id === selected.value)
   return m ? m.name : '–'
 })
 
 function selectMap(id: string) {
   selected.value = selected.value === id ? null : id
 }
+
 
 function confirm() {
   if (selected.value) emit('confirm', selected.value)
@@ -444,6 +486,14 @@ function getThumbTiles(mapId: string): { type: TileType; faceTop: boolean }[] {
   opacity: 0; transition: opacity 0.3s; text-align: center;
 }
 .start-hint.visible { opacity: 1; }
+
+.maps-status {
+  position: relative; z-index: 10;
+  font-family: 'Space Mono', monospace; font-size: 11px;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--fg-dim); text-align: center; padding: 12px 0;
+}
+.maps-status--error { color: var(--red); }
 
 .selected-info {
   position: absolute; left: 40px;

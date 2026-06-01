@@ -134,7 +134,7 @@
           <div class="modal-btn-row">
             <button class="modal-action modal-action-teal" @click="createRoom">
               Create Room
-              <span class="modal-action-label">Generate invite link · Share with opponent</span>
+              <span class="modal-action-label">Generate invite code · Share with opponent</span>
             </button>
           </div>
           <div class="or-divider"><span>or</span></div>
@@ -150,24 +150,36 @@
             />
             <button class="code-submit" @click="joinRoom">Join Room →</button>
           </div>
+          <div v-if="joinError" class="lobby-error-msg">{{ joinError }}</div>
         </template>
 
         <!-- Lobby active -->
         <template v-else>
-          <div class="modal-sub">Room · {{ lobbyStore.lobbyId }}</div>
-          <div class="lobby-invite-wrap">
-            <div class="code-label">Einladungslink</div>
+          <div class="modal-sub">Warteraum</div>
+          <div class="lobby-code-wrap">
+            <div class="code-label">Room Code</div>
+            <div class="lobby-code-display">{{ lobbyStore.lobbyId }}</div>
             <div class="lobby-invite-url">{{ inviteUrl }}</div>
           </div>
+          <div v-if="lobbyStore.error" class="lobby-error-msg">{{ lobbyStore.error }}</div>
           <div class="lobby-players-wrap">
-            <div class="code-label" style="margin-bottom: 10px;">Spieler</div>
+            <div class="code-label" style="margin-bottom: 10px;">
+              Spieler ({{ lobbyStore.players.length }}/2)
+            </div>
             <div v-for="p in lobbyStore.players" :key="p.id" class="lobby-player-row">
               <span class="lobby-player-dot" :class="{ ready: p.status === 'ready' }"></span>
               <span class="lobby-player-name">{{ p.name }}</span>
               <span class="lobby-player-status">{{ p.status === 'ready' ? '✓ Bereit' : 'Verbunden' }}</span>
             </div>
+            <div v-if="lobbyStore.players.length < 2" class="lobby-waiting-hint">
+              Warte auf zweiten Spieler …
+            </div>
           </div>
-          <button class="code-submit" @click="lobbyStore.setReady()">Bereit →</button>
+          <button
+            class="code-submit"
+            :disabled="lobbyStore.players.length < 2"
+            @click="lobbyStore.setReady()"
+          >Bereit →</button>
           <button class="lobby-leave-btn" @click="leaveLobby">← Verlassen</button>
         </template>
       </div>
@@ -249,10 +261,13 @@ import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useLobbyStore } from '@/stores/lobby'
 
+const CODE_RE = /^[A-Z0-9]{6}$/
+
 const router = useRouter()
 const auth = useAuthStore()
 const lobbyStore = useLobbyStore()
 const lobbyActive = ref(false)
+const joinError = ref('')
 
 const inviteUrl = computed(() =>
   lobbyStore.lobbyId ? `${window.location.origin}/lobby/${lobbyStore.lobbyId}` : '',
@@ -264,6 +279,14 @@ const showExtrasModal = ref(false)
 const showOptionsModal = ref(false)
 const isFlashing = ref(false)
 const roomCode = ref('')
+
+// Navigate to game when server signals match-start
+watch(() => lobbyStore.matchStarted, (started) => {
+  if (started) {
+    showMultiModal.value = false
+    lobbyActive.value = false
+  }
+})
 
 const tweaks = reactive({
   scanlines: true,
@@ -326,16 +349,28 @@ function stageSelect() { triggerFlash(() => router.push('/game?mode=local')) }
 function training()    { triggerFlash(() => router.push('/game?mode=single&map=cavern')) }
 
 async function createRoom() {
-  const res = await fetch('/api/lobby', { method: 'POST', credentials: 'include' })
-  const { lobbyId } = await res.json()
-  const playerName = auth.user?.username ?? 'Gast'
-  lobbyStore.connect(lobbyId, playerName)
-  lobbyActive.value = true
-  showMultiModal.value = true
+  joinError.value = ''
+  try {
+    const res = await fetch('/api/lobby', { method: 'POST', credentials: 'include' })
+    if (!res.ok) throw new Error('Server-Fehler beim Erstellen der Lobby.')
+    const { lobbyId } = (await res.json()) as { lobbyId: string }
+    const playerName = auth.user?.username ?? 'Gast'
+    lobbyStore.connect(lobbyId, playerName)
+    lobbyActive.value = true
+    showMultiModal.value = true
+  } catch (err) {
+    joinError.value = err instanceof Error ? err.message : 'Fehler beim Erstellen der Lobby.'
+  }
 }
 
 function joinRoom() {
+  joinError.value = ''
+  lobbyStore.clearError()
   if (!roomCode.value) return
+  if (!CODE_RE.test(roomCode.value)) {
+    joinError.value = 'Bitte einen gültigen 6-stelligen Code eingeben (A–Z, 0–9).'
+    return
+  }
   const playerName = auth.user?.username ?? 'Gast'
   lobbyStore.connect(roomCode.value, playerName)
   lobbyActive.value = true
@@ -345,11 +380,13 @@ function joinRoom() {
 function leaveLobby() {
   lobbyStore.disconnect()
   lobbyActive.value = false
+  joinError.value = ''
 }
 
 function closeMultiModal() {
   if (lobbyActive.value) leaveLobby()
   showMultiModal.value = false
+  joinError.value = ''
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -769,6 +806,41 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
   padding: 8px; transition: color 0.15s;
 }
 .lobby-leave-btn:hover { color: var(--red); }
+
+/* — LOBBY CODE DISPLAY — */
+.lobby-code-wrap { margin-bottom: 20px; }
+.lobby-code-display {
+  font-family: 'Space Mono', monospace;
+  font-size: 36px; font-weight: 700;
+  letter-spacing: 0.35em; color: var(--teal);
+  padding: 10px 0; text-transform: uppercase;
+}
+
+/* — ERROR MESSAGE — */
+.lobby-error-msg {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px; color: var(--red);
+  letter-spacing: 0.08em; margin: 8px 0;
+  padding: 6px 0; border-left: 3px solid var(--red); padding-left: 10px;
+}
+
+/* — WAITING HINT — */
+.lobby-waiting-hint {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px; color: var(--fg-dim);
+  letter-spacing: 0.12em; padding: 8px 0;
+  animation: blink-wait 2s ease-in-out infinite;
+}
+@keyframes blink-wait {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+/* — DISABLED BUTTON — */
+.code-submit:disabled {
+  opacity: 0.35; cursor: not-allowed;
+  background: var(--fg-dim); border-color: var(--fg-dim); color: var(--bg);
+}
 
 /* — ANIMATIONS — */
 @keyframes slide-up {
