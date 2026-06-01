@@ -10,7 +10,7 @@ const noSolid = () => false
 const noInput = { left: false, right: false, jump: false, dash: false }
 const jumpInput = { ...noInput, jump: true }
 
-describe('Boost-Sprung (Doppel-Tap Leertaste)', () => {
+describe('Double-Jump (zweiter Tap in der Luft)', () => {
   it('erster Bodendruck löst einen normalen Sprung aus (vy = JUMP_VELOCITY)', () => {
     const grounded = { ...createMovementState(0, 0), onGround: true }
     const next = applyMovement(grounded, jumpInput, 0.016, noSolid)
@@ -19,69 +19,57 @@ describe('Boost-Sprung (Doppel-Tap Leertaste)', () => {
     expect(next.onGround).toBe(false)
   })
 
-  it('zweiter Tap am BODEN binnen Fenster setzt vy auf Boost-Geschwindigkeit', () => {
-    // Frame 1: am Boden, Leertaste gedrückt → normaler Sprung
-    let s = applyMovement(
-      { ...createMovementState(0, 0), onGround: true },
-      jumpInput, 0.016, noSolid,
-    )
-    // Frame 2: Leertaste losgelassen; Spieler landet wieder (Simulation: onGround=true)
-    s = applyMovement({ ...s, onGround: true, vy: 0 }, noInput, 0.05, noSolid)
-    // Frame 3: erneut gedrückt — *am Boden*, innerhalb Fenster → Boost
-    s = applyMovement({ ...s, onGround: true, vy: 0 }, jumpInput, 0.016, noSolid)
-    expect(s.vy).toBeLessThan(JUMP_BOOST_VELOCITY + 50)
-  })
-
-  it('zweiter Tap am Boden außerhalb des Fensters löst keinen Boost aus', () => {
-    let s = applyMovement(
-      { ...createMovementState(0, 0), onGround: true },
-      jumpInput, 0.016, noSolid,
-    )
-    // 0.5 s ohne Leertaste — länger als das Boost-Fenster (0.3 s); auf Boden
-    s = applyMovement({ ...s, onGround: true, vy: 0 }, noInput, 0.5, noSolid)
-    // Erneuter Druck am Boden außerhalb des Fensters → nur normaler Sprung
-    s = applyMovement({ ...s, onGround: true, vy: 0 }, jumpInput, 0.016, noSolid)
-    expect(s.vy).toBeGreaterThan(JUMP_BOOST_VELOCITY + 100)
-    expect(s.vy).toBeLessThan(JUMP_VELOCITY + 50)
-  })
-
-  it('zweiter Tap IN DER LUFT löst keinen Boost aus (auch im Boost-Fenster)', () => {
-    // Frame 1: Sprung vom Boden
+  it('zweiter Tap in der Luft löst Double-Jump aus (vy = JUMP_BOOST_VELOCITY)', () => {
+    // Frame 1: Bodensprung
     let s = applyMovement(
       { ...createMovementState(0, 0), onGround: true },
       jumpInput, 0.016, noSolid,
     )
     // Frame 2: Leertaste losgelassen, weiterhin in der Luft
     s = applyMovement(s, noInput, 0.05, noSolid)
-    const vyBefore = s.vy
-    // Frame 3: Druck in der Luft (innerhalb des Fensters) — darf KEINEN Boost auslösen
+    // Frame 3: erneut gedrückt — *in der Luft* → Double-Jump
     s = applyMovement(s, jumpInput, 0.016, noSolid)
-    // vy bleibt im Bereich der natürlichen Gravitation; KEIN Snap auf Boost-Niveau
-    expect(s.vy).toBeGreaterThan(JUMP_BOOST_VELOCITY + 100)
-    // Schwerkraft wirkt weiter, also vy hat sich nur leicht erhöht
-    expect(s.vy).toBeGreaterThan(vyBefore - 1)
+    // vy ist auf Boost-Niveau gesnappt (plus ein Frame Gravitation)
+    expect(s.vy).toBeLessThan(JUMP_BOOST_VELOCITY + 50)
   })
 
-  it('Boost wird beim Boden-Boost-Sprung verbraucht (nicht ein zweites Mal)', () => {
-    // Tap 1 am Boden
+  it('Double-Jump kann nur einmal pro Sprung ausgeführt werden', () => {
+    // Bodensprung → Air-Tap (Double-Jump verbraucht)
     let s = applyMovement(
       { ...createMovementState(0, 0), onGround: true },
       jumpInput, 0.016, noSolid,
     )
-    // Landen + Loslassen
-    s = applyMovement({ ...s, onGround: true, vy: 0 }, noInput, 0.05, noSolid)
-    // Tap 2 am Boden im Fenster → Boost
-    s = applyMovement({ ...s, onGround: true, vy: 0 }, jumpInput, 0.016, noSolid)
+    s = applyMovement(s, noInput, 0.05, noSolid)
+    s = applyMovement(s, jumpInput, 0.016, noSolid)
     expect(s.vy).toBeLessThan(JUMP_BOOST_VELOCITY + 50)
-    // Landen + Loslassen + erneut tappen — Boost ist verbraucht
-    s = applyMovement({ ...s, onGround: true, vy: 0 }, noInput, 0.05, noSolid)
-    s = applyMovement({ ...s, onGround: true, vy: 0 }, jumpInput, 0.016, noSolid)
-    // Dritter Bodentap setzt zwar wieder einen normalen Sprung, aber kein weiteres
-    // Boost (Boost wurde im vorigen Tap verbraucht; jumpEdgeAge wurde gerade reset)
-    expect(s.vy).toBeGreaterThan(JUMP_BOOST_VELOCITY + 100)
+    // Loslassen + erneut tappen, weiterhin in der Luft → KEIN zweiter Double-Jump
+    s = applyMovement(s, noInput, 0.05, noSolid)
+    const vyBefore = s.vy
+    s = applyMovement(s, jumpInput, 0.016, noSolid)
+    // vy folgt nur der Gravitation, kein Snap auf Boost-Geschwindigkeit
+    expect(s.vy).toBeGreaterThan(vyBefore - 1)
   })
 
-  it('erster Druck in der Luft (ohne vorherigen Sprung) löst keinen Boost aus', () => {
+  it('Double-Jump wird erst nach Bodenkontakt wieder freigeschaltet', () => {
+    // Bodensprung → Double-Jump verbraucht
+    let s = applyMovement(
+      { ...createMovementState(0, 0), onGround: true },
+      jumpInput, 0.016, noSolid,
+    )
+    s = applyMovement(s, noInput, 0.05, noSolid)
+    s = applyMovement(s, jumpInput, 0.016, noSolid)
+    // Simulieren: Spieler landet auf einer Boden-Tile
+    s = applyMovement({ ...s, onGround: true, vy: 0 }, noInput, 0.05, noSolid)
+    // Neuer Bodensprung
+    s = applyMovement({ ...s, onGround: true, vy: 0 }, jumpInput, 0.016, noSolid)
+    expect(s.vy).toBeLessThan(JUMP_VELOCITY + 50)
+    // Air-Tap → Double-Jump ist wieder verfügbar
+    s = applyMovement(s, noInput, 0.05, noSolid)
+    s = applyMovement(s, jumpInput, 0.016, noSolid)
+    expect(s.vy).toBeLessThan(JUMP_BOOST_VELOCITY + 50)
+  })
+
+  it('erster Druck in der Luft (ohne vorherigen Bodensprung) löst keinen Double-Jump aus', () => {
     // Spieler fällt von einer Plattform: in der Luft, hatte noch nie Boden-Sprung
     const fallen = {
       ...createMovementState(0, 0),
@@ -89,6 +77,7 @@ describe('Boost-Sprung (Doppel-Tap Leertaste)', () => {
       vy: 50,
     }
     const next = applyMovement(fallen, jumpInput, 0.016, noSolid)
+    // vy folgt nur der Gravitation (50 + g*dt), kein Snap auf Boost-Geschwindigkeit
     expect(next.vy).toBeGreaterThan(JUMP_BOOST_VELOCITY + 100)
   })
 
