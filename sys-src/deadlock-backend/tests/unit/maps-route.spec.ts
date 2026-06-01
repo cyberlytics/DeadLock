@@ -123,6 +123,52 @@ describe('GET /api/maps', () => {
   })
 })
 
+describe('DELETE /api/maps/:id', () => {
+  it('returns 401 without authentication', async () => {
+    const map = await MapModel.create({ title: 'T', cols: 2, rows: 2, tiles: [0,0,0,0] })
+    const res = await request(app).delete(`/api/maps/${map._id.toString()}`)
+    expect(res.status).toBe(401)
+  })
+
+  it('returns 204 and deletes the map when the creator requests deletion', async () => {
+    const userId = new mongoose.Types.ObjectId().toString()
+    const map = await MapModel.create({ title: 'Mine', cols: 2, rows: 2, tiles: [0,0,0,0], creatorId: new mongoose.Types.ObjectId(userId) })
+    const res = await request(app)
+      .delete(`/api/maps/${map._id.toString()}`)
+      .set('Cookie', authCookie(userId))
+    expect(res.status).toBe(204)
+    expect(await MapModel.findById(map._id)).toBeNull()
+  })
+
+  it('returns 403 when a different user tries to delete the map', async () => {
+    const creatorId = new mongoose.Types.ObjectId().toString()
+    const otherId   = new mongoose.Types.ObjectId().toString()
+    const map = await MapModel.create({ title: 'Theirs', cols: 2, rows: 2, tiles: [0,0,0,0], creatorId: new mongoose.Types.ObjectId(creatorId) })
+    const res = await request(app)
+      .delete(`/api/maps/${map._id.toString()}`)
+      .set('Cookie', authCookie(otherId))
+    expect(res.status).toBe(403)
+    expect(await MapModel.findById(map._id)).not.toBeNull()
+  })
+
+  it('returns 404 when the map does not exist', async () => {
+    const userId = new mongoose.Types.ObjectId().toString()
+    const fakeId = new mongoose.Types.ObjectId().toString()
+    const res = await request(app)
+      .delete(`/api/maps/${fakeId}`)
+      .set('Cookie', authCookie(userId))
+    expect(res.status).toBe(404)
+  })
+
+  it('returns 400 when the id is not a valid ObjectId', async () => {
+    const userId = new mongoose.Types.ObjectId().toString()
+    const res = await request(app)
+      .delete('/api/maps/not-an-id')
+      .set('Cookie', authCookie(userId))
+    expect(res.status).toBe(400)
+  })
+})
+
 describe('GET /api/maps/:id', () => {
   it('returns 200 and the map when it exists', async () => {
     const map = await MapModel.create({

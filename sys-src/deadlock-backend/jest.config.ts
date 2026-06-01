@@ -8,6 +8,7 @@ const config: Config = {
   collectCoverageFrom: ['src/**/*.ts'],
   coverageThreshold: { global: { branches: 50 } },
   transformIgnorePatterns: ['node_modules/(?!(otplib|@otplib)/)'],
+  globals: { 'ts-jest': { isolatedModules: true } },
 }
 
 export default config
