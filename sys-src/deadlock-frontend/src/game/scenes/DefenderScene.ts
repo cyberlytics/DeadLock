@@ -36,6 +36,8 @@ import {
   defenderArrowSpawnTile,
 } from '../defender/placement'
 import { obstacleHitbox } from '../defender/obstacle'
+import { intersectsTrap } from '../defender/trap'
+import { intersectsArrowPlayer } from '../defender/arrow'
 import { drawTrapGraphic, drawObstacleGraphic } from '../defender/sprites'
 
 function getAction(s: MovementState): CharacterAction {
@@ -70,10 +72,13 @@ export interface DefenderHudUpdate {
 }
 
 /**
- * Verteidiger-Phase: rein vorbereitend. Der Geist spielt das Replay ab,
- * der Verteidiger platziert Fallen / Pfeile / Hindernisse für *zukünftige*
- * Angreifer-Phasen (US5 Persistenz). Lebensverluste passieren ausschließlich
- * in der AttackerScene, nie hier — der Geist ist immun.
+ * Verteidiger-Phase: der Geist spielt das Replay ab, der Verteidiger platziert
+ * Fallen / Pfeile / Hindernisse für *zukünftige* Angreifer-Phasen (US5 Persistenz).
+ *
+ * Trifft der Geist während der Phase einen Pfeil oder eine Falle, endet die
+ * Phase sofort und es wird in die nächste Angreifer-Phase gewechselt. Der
+ * Match-Lebenspool wird dabei *nicht* verändert — Lebensverluste passieren
+ * ausschließlich in der AttackerScene gegen den realen Angreifer.
  */
 export class DefenderScene {
   private app: Application
@@ -299,18 +304,31 @@ export class DefenderScene {
     this.updateArrows(dt)
     this.updateObstacleGraphics()
 
+    if (!this.finished && this.ghostHitByTrap()) {
+      this.finish()
+    }
+
     this.updateCamera(this.ghostFrame.x, this.ghostFrame.y)
 
-    // Phase endet ausschließlich, wenn das Angreifer-Replay komplett abgespielt ist.
+    // Phase endet, wenn das Angreifer-Replay komplett abgespielt ist
+    // oder der Geist vorher von Pfeil/Falle getroffen wurde (siehe updateArrows / ghostHitByTrap).
     if (!this.finished && this.replayElapsed >= this.replay.duration) {
       this.finish()
     }
+  }
+
+  private ghostHitByTrap(): boolean {
+    for (const t of this.traps) {
+      if (intersectsTrap(t.placement, this.ghostFrame.x, this.ghostFrame.y)) return true
+    }
+    return false
   }
 
   private updateArrows(dt: number) {
     const worldW = this.mapData.width  * TILE_SIZE
     const worldH = this.mapData.height * TILE_SIZE
 
+    let ghostHit = false
     this.activeArrows = this.activeArrows.filter((arrow) => {
       arrow.x += arrow.vx * dt
       arrow.y += arrow.vy * dt
@@ -325,9 +343,17 @@ export class DefenderScene {
       if (arrow.x < 0 || arrow.x > worldW || arrow.y < 0 || arrow.y > worldH) {
         this.removeArrowGraphic(arrow); return false
       }
-      // Bewusst keine Ghost-Kollision in der Verteidiger-Phase — der Geist ist immun.
+      // Treffer am Geist beendet die Verteidiger-Phase — der Match-Lebenspool
+      // bleibt unverändert, denn das hier ist nur ein Replay des Angreifers.
+      if (intersectsArrowPlayer(arrow.x, arrow.y, this.ghostFrame.x, this.ghostFrame.y)) {
+        this.removeArrowGraphic(arrow)
+        ghostHit = true
+        return false
+      }
       return true
     })
+
+    if (ghostHit && !this.finished) this.finish()
   }
 
   private updateObstacleGraphics() {
