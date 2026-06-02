@@ -32,10 +32,13 @@ import type { LivesState } from '../defender/lives'
 import {
   isValidPlacement,
   collectOccupied,
-  pixelToTile,
   defenderArrowSpawnTile,
+  defenderTrapSpawnTile,
+  defenderObstacleAnchorTile,
 } from '../defender/placement'
-import { obstacleHitbox } from '../defender/obstacle'
+import { obstacleHitbox, obstacleContactSide } from '../defender/obstacle'
+import { intersectsTrap } from '../defender/trap'
+import { intersectsArrowPlayer } from '../defender/arrow'
 import { drawTrapGraphic, drawObstacleGraphic } from '../defender/sprites'
 
 function getAction(s: MovementState): CharacterAction {
@@ -70,10 +73,13 @@ export interface DefenderHudUpdate {
 }
 
 /**
- * Verteidiger-Phase: rein vorbereitend. Der Geist spielt das Replay ab,
- * der Verteidiger platziert Fallen / Pfeile / Hindernisse für *zukünftige*
- * Angreifer-Phasen (US5 Persistenz). Lebensverluste passieren ausschließlich
- * in der AttackerScene, nie hier — der Geist ist immun.
+ * Verteidiger-Phase: der Geist spielt das Replay ab, der Verteidiger platziert
+ * Fallen / Pfeile / Hindernisse für *zukünftige* Angreifer-Phasen (US5 Persistenz).
+ *
+ * Trifft der Geist während der Phase einen Pfeil oder eine Falle, endet die
+ * Phase sofort und es wird in die nächste Angreifer-Phase gewechselt. Der
+ * Match-Lebenspool wird dabei *nicht* verändert — Lebensverluste passieren
+ * ausschließlich in der AttackerScene gegen den realen Angreifer.
  */
 export class DefenderScene {
   private app: Application
@@ -192,25 +198,29 @@ export class DefenderScene {
     if (this.weapons !== prev) this.emitHud()
   }
 
-  private onCanvasClick = (e: MouseEvent) => {
+  private onCanvasClick = (_e: MouseEvent) => {
     if (this.finished) return
     if (!canPlace(this.weapons)) return
 
     if (this.weapons.selected === 'arrow') {
       const { tileX, tileY } = defenderArrowSpawnTile(this.defMovState.x, this.defMovState.y)
       this.placeArrow(tileX, tileY)
-    } else {
-      const worldClickX = e.clientX - this.worldContainer.x
-      const worldClickY = e.clientY - this.worldContainer.y
-      const { tileX, tileY } = pixelToTile(worldClickX, worldClickY, TILE_SIZE)
+    } else if (this.weapons.selected === 'trap') {
+      const { tileX, tileY } = defenderTrapSpawnTile(this.defMovState.x, this.defMovState.y)
       const occupied = collectOccupied([
         ...this.trapPlacements.map((p) => ({ kind: 'trap' as const, ...p })),
         ...this.obstaclePlacements.map((p) => ({ kind: 'obstacle' as const, ...p })),
       ])
       if (!isValidPlacement(this.mapData, tileX, tileY, occupied)) return
-
-      if (this.weapons.selected === 'trap') this.placeTrap(tileX, tileY)
-      else                                  this.placeObstacle(tileX, tileY)
+      this.placeTrap(tileX, tileY)
+    } else {
+      const { tileX, tileY } = defenderObstacleAnchorTile(this.defMovState.x, this.defMovState.y)
+      const occupied = collectOccupied([
+        ...this.trapPlacements.map((p) => ({ kind: 'trap' as const, ...p })),
+        ...this.obstaclePlacements.map((p) => ({ kind: 'obstacle' as const, ...p })),
+      ])
+      if (!isValidPlacement(this.mapData, tileX, tileY, occupied)) return
+      this.placeObstacle(tileX, tileY)
     }
 
     this.weapons = consumeWeapon(this.weapons, this.weapons.selected)
@@ -275,6 +285,7 @@ export class DefenderScene {
       (tx, ty) => this.tileMap.isSolid(tx, ty),
       (tx, ty) => this.tileMap.isPlatform(tx, ty),
     )
+    this.rideObstacleIfOnTop()
     this.defenderSprite.container.x = this.defMovState.x + PLAYER_W / 2
     this.defenderSprite.container.y = this.defMovState.y
     this.defenderSprite.update(this.defMovState.facing)
@@ -299,11 +310,47 @@ export class DefenderScene {
     this.updateArrows(dt)
     this.updateObstacleGraphics()
 
+    if (!this.finished && this.ghostHitByTrap()) {
+      this.finish()
+    }
+
     this.updateCamera(this.ghostFrame.x, this.ghostFrame.y)
 
-    // Phase endet ausschließlich, wenn das Angreifer-Replay komplett abgespielt ist.
+    // Phase endet, wenn das Angreifer-Replay komplett abgespielt ist
+    // oder der Geist vorher von Pfeil/Falle getroffen wurde (siehe updateArrows / ghostHitByTrap).
     if (!this.finished && this.replayElapsed >= this.replay.duration) {
       this.finish()
+    }
+  }
+
+  private ghostHitByTrap(): boolean {
+    for (const t of this.traps) {
+      if (intersectsTrap(t.placement, this.ghostFrame.x, this.ghostFrame.y)) return true
+    }
+    return false
+  }
+
+  /**
+   * Spiegelt das Attacker-Verhalten: Steht der Verteidiger auf einem
+   * eigenen Block, wird er auf die Oberkante gesnappt und fährt mit dem
+   * Block hoch/runter. Crush von unten bleibt folgenlos — die Verteidiger-
+   * Phase kennt keinen Schaden am Verteidiger.
+   */
+  private rideObstacleIfOnTop() {
+    for (const ob of this.obstacles) {
+      const side = obstacleContactSide(
+        ob.placement, this.defMovState.x, this.defMovState.y, this.defElapsed,
+      )
+      if (side !== 'top') continue
+      const box = obstacleHitbox(ob.placement, this.defElapsed)
+      if (!box) continue
+      this.defMovState = {
+        ...this.defMovState,
+        y: box.y - PLAYER_H,
+        vy: 0,
+        onGround: true,
+      }
+      return
     }
   }
 
@@ -311,6 +358,7 @@ export class DefenderScene {
     const worldW = this.mapData.width  * TILE_SIZE
     const worldH = this.mapData.height * TILE_SIZE
 
+    let ghostHit = false
     this.activeArrows = this.activeArrows.filter((arrow) => {
       arrow.x += arrow.vx * dt
       arrow.y += arrow.vy * dt
@@ -325,9 +373,17 @@ export class DefenderScene {
       if (arrow.x < 0 || arrow.x > worldW || arrow.y < 0 || arrow.y > worldH) {
         this.removeArrowGraphic(arrow); return false
       }
-      // Bewusst keine Ghost-Kollision in der Verteidiger-Phase — der Geist ist immun.
+      // Treffer am Geist beendet die Verteidiger-Phase — der Match-Lebenspool
+      // bleibt unverändert, denn das hier ist nur ein Replay des Angreifers.
+      if (intersectsArrowPlayer(arrow.x, arrow.y, this.ghostFrame.x, this.ghostFrame.y)) {
+        this.removeArrowGraphic(arrow)
+        ghostHit = true
+        return false
+      }
       return true
     })
+
+    if (ghostHit && !this.finished) this.finish()
   }
 
   private updateObstacleGraphics() {

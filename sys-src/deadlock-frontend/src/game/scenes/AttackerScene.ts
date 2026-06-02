@@ -24,7 +24,7 @@ import type { MovementState } from '../physics/Movement'
 import { PlayerSprite } from '../player/PlayerSprite'
 import type { LivesState } from '../defender/lives'
 import { intersectsTrap } from '../defender/trap'
-import { intersectsObstacle, obstacleHitbox } from '../defender/obstacle'
+import { obstacleContactSide, obstacleHitbox } from '../defender/obstacle'
 import { drawTrapGraphic, drawObstacleGraphic } from '../defender/sprites'
 
 function getAction(s: MovementState): CharacterAction {
@@ -339,16 +339,38 @@ export class AttackerScene {
   }
 
   private checkPersistentCollisions() {
-    if (this.invulnTimer > 0) return
-
-    for (const t of this.spawnedTraps) {
-      if (intersectsTrap(t.placement, this.movState.x, this.movState.y)) {
-        this.triggerHit()
-        return
+    if (this.invulnTimer === 0) {
+      for (const t of this.spawnedTraps) {
+        if (intersectsTrap(t.placement, this.movState.x, this.movState.y)) {
+          this.triggerHit()
+          return
+        }
       }
     }
+    this.resolveObstacleContacts()
+  }
+
+  /**
+   * Obstacle ist nur von unten gefährlich (Crush). Von oben dient es als
+   * mitfahrende Plattform — der Spieler wird auf die Oberkante gesnappt und
+   * fährt mit Auf/Ab. Seiten- und Kein-Kontakt bleiben folgenlos.
+   */
+  private resolveObstacleContacts() {
     for (const ob of this.spawnedObstacles) {
-      if (intersectsObstacle(ob.placement, this.movState.x, this.movState.y, this.elapsed)) {
+      const side = obstacleContactSide(
+        ob.placement, this.movState.x, this.movState.y, this.elapsed,
+      )
+      if (side === 'top') {
+        const box = obstacleHitbox(ob.placement, this.elapsed)
+        if (box) {
+          this.movState = {
+            ...this.movState,
+            y: box.y - PLAYER_H,
+            vy: 0,
+            onGround: true,
+          }
+        }
+      } else if (side === 'bottom' && this.invulnTimer === 0) {
         this.triggerHit()
         return
       }

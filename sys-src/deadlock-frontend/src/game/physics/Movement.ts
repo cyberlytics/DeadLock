@@ -8,7 +8,6 @@ import {
   TILE_SIZE,
   JUMP_HEIGHT_TILES,
   JUMP_BOOST_FACTOR,
-  BOOST_JUMP_WINDOW,
 } from '../types'
 
 const GRAVITY = 1200  // px/s² — ergibt zusammen mit JUMP_HEIGHT_TILES ein "gutes Spielgefühl"
@@ -81,8 +80,6 @@ export function applyMovement(
 
   // Edge auf Leertaste: nur wenn im vorigen Frame nicht gehalten + jetzt gedrückt
   const isJumpEdge = input.jump && !jumpWasHeld
-  // Solange wir am Boden stehen, ist kein Boost aktiv (wird beim Abheben armiert)
-  if (onGround) boostAvailable = false
 
   if (dashTimer > 0) {
     // Dash läuft noch: Geschwindigkeit in Blickrichtung halten, Schwerkraft ignoriert
@@ -102,21 +99,22 @@ export function applyMovement(
     }
   }
 
-  // Sprung-Logik (US: Boost-Jump per Doppel-Tap Leertaste):
-  //  1. Edge am Boden → normaler Sprung, Boost wird armiert
-  //  2. Edge in der Luft, Boost armiert, innerhalb BOOST_JUMP_WINDOW → Boost-Geschwindigkeit
-  //  3. Sonst: Edge ignoriert (Halten löst keinen wiederholten Sprung aus)
+  // Sprung-Logik (klassischer Double-Jump):
+  //  1. Edge am Boden → normaler Sprung; Double-Jump wird armiert.
+  //  2. Edge in der Luft, Double-Jump noch verfügbar → Double-Jump (Boost-Geschwindigkeit);
+  //     verbraucht — kein weiterer Air-Tap bis zur nächsten Bodenberührung.
+  //  3. Edge in der Luft ohne Double-Jump → ignoriert.
+  // Bodenkontakt allein reicht nicht zur Re-Armierung; der nächste Bodensprung tut es.
   if (isJumpEdge && onGround) {
     vy = JUMP_VELOCITY
     onGround = false
     boostAvailable = true
     jumpEdgeAge = 0
-  } else if (isJumpEdge && !onGround && boostAvailable && jumpEdgeAge < BOOST_JUMP_WINDOW) {
+  } else if (isJumpEdge && boostAvailable) {
     vy = JUMP_BOOST_VELOCITY
     boostAvailable = false
     jumpEdgeAge = 0
   } else if (isJumpEdge) {
-    // Einzelner Drücken-Edge in der Luft ohne armierten Boost → nur Timestamp aktualisieren
     jumpEdgeAge = 0
   }
   jumpWasHeld = input.jump
