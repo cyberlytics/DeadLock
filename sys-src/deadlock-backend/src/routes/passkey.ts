@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { randomBytes } from 'crypto'
 import jwt from 'jsonwebtoken'
 import {
   generateRegistrationOptions,
@@ -187,7 +188,7 @@ router.post('/register-new/begin', async (req, res) => {
   })
   if (existing) { res.status(409).json({ error: 'Already exists' }); return }
 
-  const randomHash = require('crypto').randomBytes(32).toString('hex')
+  const randomHash = randomBytes(32).toString('hex')
   const user = await UserModel.create({
     email: email.toLowerCase(),
     username,
@@ -255,7 +256,7 @@ router.post('/register-new/complete', async (req, res) => {
   await user.save()
 
   const secret = process.env.JWT_SECRET ?? 'change-me-in-production'
-  const token = require('jsonwebtoken').sign({ userId: user._id.toString() }, secret, { expiresIn: '24h' })
+  const token = jwt.sign({ userId: user._id.toString() }, secret, { expiresIn: '24h' })
   res.cookie('token', token, { httpOnly: true, sameSite: 'lax' })
   res.json({ id: user._id.toString(), username: user.username, email: user.email })
 })
