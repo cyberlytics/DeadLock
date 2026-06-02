@@ -171,4 +171,93 @@ router.post('/login/complete', async (req, res) => {
   res.json({ id: user._id.toString(), username: user.username, email: user.email })
 })
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const USERNAME_RE = /^[a-zA-Z0-9_-]{3,20}$/
+
+router.post('/register-new/begin', async (req, res) => {
+  const { email, username } = req.body as { email?: string; username?: string }
+
+  if (!email || !username || !EMAIL_RE.test(email) || !USERNAME_RE.test(username)) {
+    res.status(400).json({ error: 'Validation failed' })
+    return
+  }
+
+  const existing = await UserModel.findOne({
+    $or: [{ email: email.toLowerCase() }, { username }],
+  })
+  if (existing) { res.status(409).json({ error: 'Already exists' }); return }
+
+  const randomHash = require('crypto').randomBytes(32).toString('hex')
+  const user = await UserModel.create({
+    email: email.toLowerCase(),
+    username,
+    passwordHash: randomHash,
+  })
+
+  const options = await generateRegistrationOptions({
+    rpName: RP_NAME,
+    rpID: rpID(),
+    userName: user.username,
+    userDisplayName: user.username,
+    attestationType: 'none',
+    excludeCredentials: [],
+    authenticatorSelection: {
+      residentKey: 'preferred',
+      userVerification: 'preferred',
+    },
+  })
+
+  user.currentChallenge = options.challenge
+  await user.save()
+
+  res.json(options)
+})
+
+router.post('/register-new/complete', async (req, res) => {
+  const { email } = req.body as { email?: string }
+  if (!email) { res.status(400).json({ error: 'Missing email' }); return }
+
+  const user = await UserModel.findOne({ email: email.toLowerCase() })
+  if (!user?.currentChallenge) { res.status(400).json({ error: 'No pending challenge' }); return }
+
+  const body = req.body as RegistrationResponseJSON & { name?: string }
+
+  let verification
+  try {
+    verification = await verifyRegistrationResponse({
+      response: body,
+      expectedChallenge: user.currentChallenge,
+      expectedOrigin: origin(),
+      expectedRPID: rpID(),
+    })
+  } catch {
+    res.status(400).json({ error: 'Verification failed' })
+    return
+  }
+
+  if (!verification.verified || !verification.registrationInfo) {
+    res.status(400).json({ error: 'Verification failed' })
+    return
+  }
+
+  const { credential } = verification.registrationInfo
+
+  await PasskeyCredentialModel.create({
+    userId: user._id,
+    credentialID: credential.id,
+    credentialPublicKey: Buffer.from(credential.publicKey),
+    counter: credential.counter,
+    transports: body.response.transports ?? [],
+    name: body.name ?? 'Passkey',
+  })
+
+  user.currentChallenge = undefined
+  await user.save()
+
+  const secret = process.env.JWT_SECRET ?? 'change-me-in-production'
+  const token = require('jsonwebtoken').sign({ userId: user._id.toString() }, secret, { expiresIn: '24h' })
+  res.cookie('token', token, { httpOnly: true, sameSite: 'lax' })
+  res.json({ id: user._id.toString(), username: user.username, email: user.email })
+})
+
 export default router

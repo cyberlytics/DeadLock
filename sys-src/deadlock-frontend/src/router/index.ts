@@ -3,7 +3,7 @@ import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router'
 import MainMenuView from '@/views/MainMenuView.vue'
 import { useAuthStore } from '@/stores/auth'
 
-const PROTECTED_PATHS = ['/editor', '/playtest']
+const PROTECTED_PATHS = ['/editor', '/playtest', '/account']
 
 export function editorGuard(
   to: RouteLocationNormalized,
@@ -30,6 +30,7 @@ export const router = createRouter({
     { path: '/register',    component: () => import('@/views/RegisterView.vue') },
     { path: '/2fa-setup',      component: () => import('@/views/TwoFactorSetupView.vue') },
     { path: '/passkey-setup',  component: () => import('@/views/PasskeySetupView.vue') },
+    { path: '/account',        component: () => import('@/views/AccountView.vue') },
   ],
 })
 

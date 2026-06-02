@@ -20,7 +20,7 @@
           <RouterLink to="/register" class="nav-link">Register</RouterLink>
         </template>
         <template v-else>
-          <div class="topbar-dot"></div>
+          <RouterLink to="/account" class="nav-link topbar-username">{{ auth.user?.username }}</RouterLink>
           <button class="nav-link" @click="auth.logout()">Sign Out</button>
         </template>
       </div>
@@ -68,7 +68,6 @@
     <div class="bottom-nav animate-in-delay-4">
       <RouterLink to="/leaderboard" class="nav-link">Leaderboard</RouterLink>
       <RouterLink to="/maps" class="nav-link">Maps</RouterLink>
-      <button v-if="auth.isLoggedIn()" class="nav-link" @click="showOptionsModal = true">Options</button>
     </div>
     <div class="version-badge">v0.3 · April 2026</div>
 
@@ -91,29 +90,6 @@
             Karten-Galerie
             <span class="modal-action-label">Gespeicherte Spieler-Maps durchsuchen</span>
           </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Options Modal -->
-    <div
-      class="modal-overlay"
-      :class="{ open: showOptionsModal }"
-      @click.self="showOptionsModal = false"
-    >
-      <div class="modal modal-options">
-        <button class="modal-close" @click="showOptionsModal = false">✕</button>
-        <div class="modal-title" style="color: var(--violet)">Options</div>
-        <div class="modal-sub">Konto · Sicherheit</div>
-        <div class="modal-btn-row">
-          <RouterLink to="/2fa-setup" class="modal-action modal-action-violet" @click="showOptionsModal = false">
-            2-Faktor-Auth
-            <span class="modal-action-label">TOTP einrichten oder verwalten</span>
-          </RouterLink>
-          <RouterLink to="/passkey-setup" class="modal-action modal-action-violet" @click="showOptionsModal = false">
-            Passkey
-            <span class="modal-action-label">Touch ID, Face ID oder Security Key</span>
-          </RouterLink>
         </div>
       </div>
     </div>
@@ -276,7 +252,6 @@ const inviteUrl = computed(() =>
 const showLocalModal = ref(false)
 const showMultiModal = ref(false)
 const showExtrasModal = ref(false)
-const showOptionsModal = ref(false)
 const isFlashing = ref(false)
 const roomCode = ref('')
 
@@ -394,7 +369,6 @@ function onKeydown(e: KeyboardEvent) {
     if (showMultiModal.value) closeMultiModal()
     showLocalModal.value = false
     showExtrasModal.value = false
-    showOptionsModal.value = false
   }
 }
 
@@ -639,6 +613,8 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 .modal-extras::after { border-color: var(--red); }
 .modal-multi::after { border-color: var(--teal); }
 .modal-local::after { border-color: var(--violet); }
+.topbar-username { color: var(--teal); font-weight: 700; }
+
 .modal-options::after { border-color: var(--violet); }
 
 .modal-title {
