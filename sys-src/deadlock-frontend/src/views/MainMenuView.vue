@@ -56,11 +56,11 @@
       </p>
 
       <div class="btn-group animate-in-delay-3">
-        <button class="btn btn-local" @click="showLocalModal = true">Local</button>
+        <button class="btn btn-local" @click="soundManager.play('buttonClick'); showLocalModal = true">Local</button>
         <div class="btn-divider"></div>
-        <button class="btn btn-multi" @click="showMultiModal = true">Multiplayer</button>
+        <button class="btn btn-multi" @click="soundManager.play('buttonClick'); showMultiModal = true">Multiplayer</button>
         <div class="btn-divider"></div>
-        <button class="btn btn-extras" @click="showExtrasModal = true">Extras</button>
+        <button class="btn btn-extras" @click="soundManager.play('buttonClick'); showExtrasModal = true">Extras</button>
       </div>
     </div>
 
@@ -260,6 +260,7 @@ import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useLobbyStore } from '@/stores/lobby'
+import { soundManager } from '@/utils/sound-manager'
 
 const CODE_RE = /^[A-Z0-9]{6}$/
 
@@ -301,6 +302,11 @@ onMounted(() => {
     Object.assign(tweaks, saved)
     applyColorMode(tweaks.colorMode)
   } catch { /* ignore */ }
+  soundManager.playMusic('menu')
+})
+
+onUnmounted(() => {
+  soundManager.stopMusic()
 })
 
 watch(tweaks, () => {

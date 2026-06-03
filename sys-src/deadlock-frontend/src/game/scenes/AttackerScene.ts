@@ -1,4 +1,5 @@
 import { Application, Container, Graphics } from 'pixi.js'
+import { soundManager } from '@/utils/sound-manager'
 import type {
   TileMapData,
   ReplayData,
@@ -93,6 +94,8 @@ export class AttackerScene {
   private elapsed = 0
   private frames: ReplayFrame[] = []
   private replayData: ReplayData | null = null
+  private wasOnGround = true
+  private wasJumping = false
 
   private goalReached = false
   private finishedByFailure = false
@@ -180,11 +183,24 @@ export class AttackerScene {
     this.elapsed += deltaMS
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt)
 
+    const prevOnGround = this.movState.onGround
+    const prevVy = this.movState.vy
+
     this.movState = applyMovement(
       this.movState, this.input, dt,
       (tx, ty) => this.tileMap.isSolid(tx, ty),
       (tx, ty) => this.tileMap.isPlatform(tx, ty),
     )
+
+    if (!prevOnGround && this.movState.onGround) {
+      if (prevVy > 600) soundManager.play('landHard')
+      else soundManager.play('land')
+    }
+    if (!this.wasJumping && !prevOnGround && this.movState.vy < 0) {
+      soundManager.play('jump')
+    }
+    this.wasJumping = !this.movState.onGround && this.movState.vy < 0
+    this.wasOnGround = prevOnGround
 
     this.frames.push({
       timestamp: this.elapsed,
@@ -383,6 +399,7 @@ export class AttackerScene {
     this.lives = result.lives
     this.invulnTimer = HIT_INVULN_SECONDS
     this.emitHud()
+    soundManager.play('die')
     if (result.eliminated) {
       this.finishedByFailure = true
       const cd = new CountdownOverlay(this.app, 'TREFFER!', 2, () => this.onFail())
@@ -402,6 +419,7 @@ export class AttackerScene {
 
   private startCountdown() {
     this.goalReached = true
+    soundManager.play('goalReached')
     this.replayData = {
       frames: this.frames,
       mapId: this.mapData.id,

@@ -1,4 +1,5 @@
 import { Application, Container, Graphics } from 'pixi.js'
+import { soundManager } from '@/utils/sound-manager'
 import type {
   TileMapData,
   ReplayData,
@@ -228,6 +229,7 @@ export class DefenderScene {
   }
 
   private placeArrow(tileX: number, tileY: number) {
+    soundManager.play('arrow')
     const direction = this.defMovState.facing
     const placement: ArrowPlacement = {
       timestamp: this.defElapsed,
@@ -251,6 +253,7 @@ export class DefenderScene {
   }
 
   private placeTrap(tileX: number, tileY: number) {
+    soundManager.play('trap')
     const placement: TrapPlacement = { timestamp: this.defElapsed, tileX, tileY }
     this.trapPlacements.push(placement)
     const graphic = drawTrapGraphic(tileX, tileY)
@@ -259,6 +262,7 @@ export class DefenderScene {
   }
 
   private placeObstacle(tileX: number, tileY: number) {
+    soundManager.play('block')
     const placement: ObstaclePlacement = { timestamp: this.defElapsed, tileX, tileY }
     this.obstaclePlacements.push(placement)
     const graphic = drawObstacleGraphic()
@@ -311,6 +315,8 @@ export class DefenderScene {
     this.updateObstacleGraphics()
 
     if (!this.finished && this.ghostHitByTrap()) {
+      soundManager.play('ghostHit')
+      soundManager.play('ghostDie')
       this.finish()
     }
 
@@ -383,7 +389,11 @@ export class DefenderScene {
       return true
     })
 
-    if (ghostHit && !this.finished) this.finish()
+    if (ghostHit && !this.finished) {
+      soundManager.play('ghostHit')
+      soundManager.play('ghostDie')
+      this.finish()
+    }
   }
 
   private updateObstacleGraphics() {

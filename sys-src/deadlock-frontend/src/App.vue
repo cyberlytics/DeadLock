@@ -6,9 +6,13 @@
 import { onMounted } from 'vue';
 import { RouterView } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
+import { soundManager } from '@/utils/sound-manager';
 
 const auth = useAuthStore();
-onMounted(() => { auth.fetchMe(); });
+onMounted(() => {
+  auth.fetchMe();
+  soundManager.preload();
+});
 </script>
 
 <style>

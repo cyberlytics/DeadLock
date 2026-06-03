@@ -57,6 +57,7 @@ import { GameEngine, ROUNDS_TO_WIN } from '@/game/GameEngine'
 import type { GameHudUpdate } from '@/game/GameEngine'
 import { useLobbyStore } from '@/stores/lobby'
 import type { ReplayData, DefenderReplayData, WeaponKind } from '@/game/types'
+import { soundManager } from '@/utils/sound-manager'
 import type { WeaponState } from '@/game/defender/weapon-selection'
 
 const route = useRoute()
@@ -181,6 +182,8 @@ async function startOnlineGame(mapId: string) {
   await engine.init()
   await engine.loadMap(mapId)
   waitingMessage.value = null
+  soundManager.play('gameStart')
+  soundManager.playMusic('attacker')
 }
 
 // ── Online attacker loop ───────────────────────────────────────────────────
@@ -196,6 +199,8 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
       if (roundsCompleted.value >= ROUNDS_TO_WIN) {
         lobby.emitGameOver('attacker')
         gameOverWinner.value = 'attacker'
+        soundManager.stopMusic()
+        soundManager.play('matchWin')
         return
       }
       lobby.emitAttackerReplay(replay)
@@ -212,6 +217,8 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
     () => {
       lobby.emitGameOver('defender')
       gameOverWinner.value = 'defender'
+      soundManager.stopMusic()
+      soundManager.play('matchLose')
     },
     (x, y, facing) => lobby.emitLiveFrame({ x, y, facing }),
     (hud) => onHud({ phase: 'attacker', attacker: hud }),
@@ -232,6 +239,7 @@ function runDefenderLoop() {
     if (!engine) return
     engine.showYourTurn(() => {
       if (!engine) return
+      soundManager.playMusic('defender')
       engine.runDefenderRound(
         replay as ReplayData,
         (defReplay, defenderWon) => {
@@ -254,6 +262,7 @@ function onRestartVoteClick() {
 }
 
 function onGameOverExit() {
+  soundManager.stopMusic()
   const lobby = useLobbyStore()
   lobby.disconnect()
   router.push('/')
