@@ -250,3 +250,96 @@ describe('Integration: Passkey Register → Login Flow', () => {
     expect(res.status).toBe(401)
   })
 })
+
+describe('POST /api/auth/passkey/register-new/begin', () => {
+  it('returns 400 when email or username is missing', async () => {
+    const res = await request(app).post('/api/auth/passkey/register-new/begin').send({})
+    expect(res.status).toBe(400)
+  })
+
+  it('returns 200 with registration options for valid email and username', async () => {
+    const res = await request(app)
+      .post('/api/auth/passkey/register-new/begin')
+      .send({ email: 'newuser@example.com', username: 'newuser' })
+    expect(res.status).toBe(200)
+    expect(res.body.challenge).toBeTruthy()
+    expect(res.body.rp?.name).toBe('DeadLock')
+    expect(res.body.user?.name).toBe('newuser')
+  })
+
+  it('returns 409 when email already exists', async () => {
+    await registerAndLogin('existinguser', 'existing@example.com')
+    const res = await request(app)
+      .post('/api/auth/passkey/register-new/begin')
+      .send({ email: 'existing@example.com', username: 'newuser2' })
+    expect(res.status).toBe(409)
+  })
+
+  it('returns 409 when username already exists', async () => {
+    await registerAndLogin('passkeyuser', 'passkey@example.com')
+    const res = await request(app)
+      .post('/api/auth/passkey/register-new/begin')
+      .send({ email: 'other@example.com', username: 'passkeyuser' })
+    expect(res.status).toBe(409)
+  })
+
+  it('returns 400 for invalid email format', async () => {
+    const res = await request(app)
+      .post('/api/auth/passkey/register-new/begin')
+      .send({ email: 'not-an-email', username: 'validuser' })
+    expect(res.status).toBe(400)
+  })
+})
+
+describe('POST /api/auth/passkey/register-new/complete', () => {
+  it('returns 400 when no pending registration exists for the email', async () => {
+    const res = await request(app)
+      .post('/api/auth/passkey/register-new/complete')
+      .send({ id: 'cred-id', email: 'nobody@example.com', response: { transports: [] } })
+    expect(res.status).toBe(400)
+  })
+
+  it('creates user, saves credential and issues JWT cookie on success', async () => {
+    await request(app)
+      .post('/api/auth/passkey/register-new/begin')
+      .send({ email: 'newpasskey@example.com', username: 'newpasskeyuser' })
+
+    ;(verifyRegistrationResponse as jest.Mock).mockResolvedValueOnce({
+      verified: true,
+      registrationInfo: {
+        credential: {
+          id: 'new-cred-id',
+          publicKey: new Uint8Array([1, 2, 3]),
+          counter: 0,
+        },
+      },
+    })
+
+    const res = await request(app)
+      .post('/api/auth/passkey/register-new/complete')
+      .send({ id: 'new-cred-id', email: 'newpasskey@example.com', response: { transports: [] } })
+
+    expect(res.status).toBe(200)
+    expect(res.body.username).toBe('newpasskeyuser')
+    const raw = res.headers['set-cookie']
+    const cookieStr = Array.isArray(raw) ? raw.join(';') : (raw ?? '')
+    expect(cookieStr).toContain('token=')
+    expect(cookieStr).toContain('HttpOnly')
+  })
+
+  it('returns 400 when verification fails', async () => {
+    await request(app)
+      .post('/api/auth/passkey/register-new/begin')
+      .send({ email: 'failuser@example.com', username: 'failuser' })
+
+    ;(verifyRegistrationResponse as jest.Mock).mockResolvedValueOnce({
+      verified: false,
+    })
+
+    const res = await request(app)
+      .post('/api/auth/passkey/register-new/complete')
+      .send({ id: 'bad-cred', email: 'failuser@example.com', response: { transports: [] } })
+
+    expect(res.status).toBe(400)
+  })
+})

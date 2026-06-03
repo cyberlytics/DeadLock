@@ -140,3 +140,4 @@ vite.config.ts.timestamp-*
 
 # macOS Finder metadata
 .DS_Store
+.claude/settings.local.json

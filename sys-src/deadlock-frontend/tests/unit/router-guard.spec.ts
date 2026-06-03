@@ -47,3 +47,17 @@ describe('editorGuard — authenticated user', () => {
     expect(result).toBeUndefined()
   })
 })
+
+describe('editorGuard — account route', () => {
+  it('redirects /account to /login when not logged in', () => {
+    const result = editorGuard(makeRoute('/account'), makeRoute('/'))
+    expect(result).toEqual({ path: '/login' })
+  })
+
+  it('allows /account when logged in', () => {
+    const auth = useAuthStore()
+    auth.setUser({ id: '1', username: 'testuser', email: 'test@example.com' })
+    const result = editorGuard(makeRoute('/account'), makeRoute('/'))
+    expect(result).toBeUndefined()
+  })
+})
