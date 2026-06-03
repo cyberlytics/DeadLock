@@ -2,6 +2,12 @@ const SFX_DURATION: Partial<Record<string, number>> = {
   arrow: 1.0,
 }
 
+// Sounds that need a pre-loaded pool to avoid clone latency
+const SFX_POOL_SIZE: Partial<Record<string, number>> = {
+  arrow: 4,
+  jump:  3,
+}
+
 const SFX_FILES: Record<string, string> = {
   jump:           '/sounds/Jump.wav',
   land:           '/sounds/Landung.wav',
@@ -32,6 +38,7 @@ const MUSIC_FILES: Record<string, string> = {
 
 class SoundManager {
   private sfx: Map<string, HTMLAudioElement> = new Map()
+  private pool: Map<string, HTMLAudioElement[]> = new Map()
   private music: HTMLAudioElement | null = null
   private currentMusicKey: string | null = null
   private muted = false
@@ -40,21 +47,43 @@ class SoundManager {
 
   preload() {
     for (const [key, src] of Object.entries(SFX_FILES)) {
-      const audio = new Audio(src)
-      audio.preload = 'auto'
-      audio.volume = this.sfxVolume
-      this.sfx.set(key, audio)
+      const poolSize = SFX_POOL_SIZE[key]
+      if (poolSize) {
+        const instances = Array.from({ length: poolSize }, () => {
+          const a = new Audio(src)
+          a.preload = 'auto'
+          a.volume = this.sfxVolume
+          return a
+        })
+        this.pool.set(key, instances)
+      } else {
+        const audio = new Audio(src)
+        audio.preload = 'auto'
+        audio.volume = this.sfxVolume
+        this.sfx.set(key, audio)
+      }
     }
   }
 
   play(key: string) {
     if (this.muted) return
+    const maxDuration = SFX_DURATION[key]
+
+    const pooled = this.pool.get(key)
+    if (pooled) {
+      const free = pooled.find(a => a.paused || a.ended) ?? pooled[0]
+      free.currentTime = 0
+      free.volume = this.sfxVolume
+      free.play().catch(() => undefined)
+      if (maxDuration) setTimeout(() => { free.pause() }, maxDuration * 1000)
+      return
+    }
+
     const src = this.sfx.get(key)
     if (!src) return
     const clone = src.cloneNode() as HTMLAudioElement
     clone.volume = this.sfxVolume
     clone.play().catch(() => undefined)
-    const maxDuration = SFX_DURATION[key]
     if (maxDuration) setTimeout(() => { clone.pause() }, maxDuration * 1000)
   }
 
