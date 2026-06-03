@@ -146,7 +146,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import EditorToolbar from '@/components/EditorToolbar.vue'
 import { createEmptyGrid, EditorTileType, type EditorTileTypeValue } from '@/game/editor/editor-grid'

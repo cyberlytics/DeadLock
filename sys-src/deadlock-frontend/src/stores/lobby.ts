@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { io, Socket } from 'socket.io-client'
 import { router } from '@/router'
+import type { DefenderReplayData, ReplayData } from '@/game/types'
 
 export type PlayerStatus = 'connected' | 'ready'
 
@@ -214,11 +215,11 @@ export const useLobbyStore = defineStore('lobby', () => {
     gameStartCh.wait(cb)
   }
 
-  function waitForAttackerReplay(cb: (replay: unknown) => void) {
+  function waitForAttackerReplay(cb: (replay: ReplayData) => void) {
     attackerReplayCh.wait(cb)
   }
 
-  function waitForDefenderReply(cb: (result: { defReplay: unknown; defenderWon: boolean }) => void) {
+  function waitForDefenderReply(cb: (result: { defReplay: DefenderReplayData; defenderWon: boolean }) => void) {
     defenderReplyCh.wait(cb)
   }
 
