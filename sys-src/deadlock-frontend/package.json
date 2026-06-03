@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "lint": "eslint src"
+    "lint": "eslint src && vue-tsc --noEmit"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^13.3.0",
