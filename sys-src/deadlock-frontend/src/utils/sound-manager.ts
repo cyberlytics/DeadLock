@@ -134,6 +134,12 @@ class SoundManager {
 
   resumeContext() {
     this.ctx?.resume().catch(() => undefined)
+    // If music exists but was blocked (paused), just retry play() directly
+    if (this.music && this.music.paused && !this.muted) {
+      this.music.play().catch(() => undefined)
+      return
+    }
+    // Fallback: pending key set before resume was called
     if (this.pendingMusicKey) {
       const key = this.pendingMusicKey
       const startAt = this.pendingMusicStartAt
