@@ -1,137 +1,235 @@
 <template>
   <div class="page">
-    <div class="bg-grid"></div>
+    <div class="bg-grid" />
 
     <header class="topbar">
       <div class="topbar-left">
         <div class="brand-block">
           <span class="brand-eyebrow">WAE · Karten-Galerie</span>
-          <div class="brand-wordmark"><span class="dead">DEAD</span><span class="lock">LOCK</span></div>
+          <div class="brand-wordmark">
+            <span class="dead">DEAD</span><span class="lock">LOCK</span>
+          </div>
         </div>
         <nav class="breadcrumb">
-          <a href="/" class="crumb">Hauptmenü</a>
+          <a
+            href="/"
+            class="crumb"
+          >Hauptmenü</a>
           <span class="sep">/</span>
           <span class="crumb-active">Galerie</span>
         </nav>
       </div>
       <div class="topbar-right">
-        <a data-testid="back-link" href="/" class="back-link">← Zurück</a>
+        <a
+          data-testid="back-link"
+          href="/"
+          class="back-link"
+        >← Zurück</a>
       </div>
     </header>
 
     <main class="content">
-
-    <!-- Section tabs -->
-    <div class="section-tabs">
-      <button
-        v-for="s in sections"
-        :key="s.id"
-        data-testid="section-tab"
-        class="section-tab"
-        :class="{ active: activeSection === s.id }"
-        @click="activeSection = s.id; selectedId = null"
-      >
-        {{ s.label }} <span class="tab-badge">{{ s.count }}</span>
-      </button>
-      <a href="/editor" class="new-map-btn">+ Neue Karte</a>
-    </div>
-
-    <!-- Vorgefertigte Karten -->
-    <div v-if="activeSection === 'builtin'" data-testid="builtin-maps-section" class="cards-grid">
-      <div
-        v-for="tab in tabs"
-        :key="tab.id"
-        class="map-card-item"
-        :class="{ selected: selectedId === tab.id }"
-        :style="selectedId === tab.id ? { borderColor: tab.color, boxShadow: `4px 4px 0 ${tab.color}` } : {}"
-        @click="selectedId = tab.id"
-      >
-        <div class="card-label" :style="{ color: tab.color }">{{ tab.label.toUpperCase() }}</div>
-        <div class="card-tag" :style="{ borderColor: tab.color, color: tab.color }">{{ tab.tag }}</div>
-        <div class="card-desc">{{ tab.desc }}</div>
-        <div class="card-badge">{{ tab.badge }}</div>
-      </div>
-    </div>
-
-    <!-- Eigene Karten -->
-    <div v-else data-testid="custom-maps-section" class="cards-grid-wrap">
-      <div v-if="customLoading" data-testid="custom-maps-loading" class="status-msg">
-        Karten werden geladen…
-      </div>
-      <div v-else-if="customMaps.length === 0" data-testid="custom-maps-empty" class="status-msg">
-        Noch keine eigenen Karten. Erstelle deine erste Karte im Editor!
-      </div>
-      <div v-else class="cards-grid">
-        <div
-          v-for="map in customMaps"
-          :key="map._id"
-          class="map-card-item"
-          :class="{ selected: selectedId === map._id }"
-          :style="selectedId === map._id ? { borderColor: 'var(--violet)', boxShadow: '4px 4px 0 var(--violet)' } : {}"
-          @click="selectedId = map._id"
+      <!-- Section tabs -->
+      <div class="section-tabs">
+        <button
+          v-for="s in sections"
+          :key="s.id"
+          data-testid="section-tab"
+          class="section-tab"
+          :class="{ active: activeSection === s.id }"
+          @click="activeSection = s.id; selectedId = null"
         >
-          <div class="card-label" style="color: var(--violet)">{{ map.title.toUpperCase() }}</div>
-          <div class="card-tag" style="border-color: var(--violet); color: var(--violet)">Custom</div>
-          <div class="card-desc">{{ map.cols }} × {{ map.rows }} Tiles · {{ map.createdAt ? new Date(map.createdAt).toLocaleDateString('de-DE') : '' }}</div>
-          <button
-            data-testid="delete-map-btn"
-            class="delete-btn"
-            @click.stop="requestDelete(map._id, map.title)"
-            title="Karte löschen"
-          >✕</button>
+          {{ s.label }} <span class="tab-badge">{{ s.count }}</span>
+        </button>
+        <a
+          href="/editor"
+          class="new-map-btn"
+        >+ Neue Karte</a>
+      </div>
+
+      <!-- Vorgefertigte Karten -->
+      <div
+        v-if="activeSection === 'builtin'"
+        data-testid="builtin-maps-section"
+        class="cards-grid"
+      >
+        <div
+          v-for="tab in tabs"
+          :key="tab.id"
+          class="map-card-item"
+          :class="{ selected: selectedId === tab.id }"
+          :style="selectedId === tab.id ? { borderColor: tab.color, boxShadow: `4px 4px 0 ${tab.color}` } : {}"
+          @click="selectedId = tab.id"
+        >
+          <div
+            class="card-label"
+            :style="{ color: tab.color }"
+          >
+            {{ tab.label.toUpperCase() }}
+          </div>
+          <div
+            class="card-tag"
+            :style="{ borderColor: tab.color, color: tab.color }"
+          >
+            {{ tab.tag }}
+          </div>
+          <div class="card-desc">
+            {{ tab.desc }}
+          </div>
+          <div class="card-badge">
+            {{ tab.badge }}
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- Confirmation dialog -->
-    <Transition name="dialog">
-      <div v-if="confirmDeleteId" class="dialog-backdrop" @click.self="cancelDelete">
-        <div data-testid="delete-confirm-dialog" class="dialog">
-          <div class="dialog-title">Karte löschen?</div>
-          <div class="dialog-msg">
-            <span class="dialog-map-name">„{{ confirmDeleteTitle }}"</span> wird unwiderruflich gelöscht.
-          </div>
-          <div class="dialog-actions">
-            <button data-testid="delete-cancel-btn" class="dialog-btn dialog-btn--cancel" @click="cancelDelete">
-              Abbrechen
-            </button>
-            <button data-testid="delete-confirm-btn" class="dialog-btn dialog-btn--confirm" @click="confirmDelete">
-              Löschen
-            </button>
-          </div>
+      <!-- Eigene Karten -->
+      <div
+        v-else
+        data-testid="custom-maps-section"
+        class="cards-grid-wrap"
+      >
+        <div
+          v-if="customLoading"
+          data-testid="custom-maps-loading"
+          class="status-msg"
+        >
+          Karten werden geladen…
         </div>
-      </div>
-    </Transition>
-
-    <!-- Detail view -->
-    <div v-if="selectedId && detailTiles.length" data-testid="map-detail" class="detail">
-      <div class="detail-header">
-        <div class="detail-name" :style="{ color: detailColor }">{{ detailLabel }}</div>
-        <div class="detail-tag" :style="{ borderColor: detailColor, color: detailColor }">{{ detailTag }}</div>
-      </div>
-
-      <div class="detail-body">
-        <div class="map-card-preview" :style="{ boxShadow: `6px 6px 0 ${detailColor}` }">
-          <div class="map-grid" :style="detailGridStyle">
+        <div
+          v-else-if="customMaps.length === 0"
+          data-testid="custom-maps-empty"
+          class="status-msg"
+        >
+          Noch keine eigenen Karten. Erstelle deine erste Karte im Editor!
+        </div>
+        <div
+          v-else
+          class="cards-grid"
+        >
+          <div
+            v-for="map in customMaps"
+            :key="map._id"
+            class="map-card-item"
+            :class="{ selected: selectedId === map._id }"
+            :style="selectedId === map._id ? { borderColor: 'var(--violet)', boxShadow: '4px 4px 0 var(--violet)' } : {}"
+            @click="selectedId = map._id"
+          >
             <div
-              v-for="(tile, i) in detailTiles"
-              :key="i"
-              :class="['tile', `tile-${tile.type}`, { 'face-top': tile.faceTop }]"
-            ></div>
+              class="card-label"
+              style="color: var(--violet)"
+            >
+              {{ map.title.toUpperCase() }}
+            </div>
+            <div
+              class="card-tag"
+              style="border-color: var(--violet); color: var(--violet)"
+            >
+              Custom
+            </div>
+            <div class="card-desc">
+              {{ map.cols }} × {{ map.rows }} Tiles · {{ map.createdAt ? new Date(map.createdAt).toLocaleDateString('de-DE') : '' }}
+            </div>
+            <button
+              data-testid="delete-map-btn"
+              class="delete-btn"
+              title="Karte löschen"
+              @click.stop="requestDelete(map._id, map.title)"
+            >
+              ✕
+            </button>
           </div>
-          <div class="overlay overlay-grid"></div>
-          <div class="overlay overlay-scanlines"></div>
+        </div>
+      </div>
+
+      <!-- Confirmation dialog -->
+      <Transition name="dialog">
+        <div
+          v-if="confirmDeleteId"
+          class="dialog-backdrop"
+          @click.self="cancelDelete"
+        >
+          <div
+            data-testid="delete-confirm-dialog"
+            class="dialog"
+          >
+            <div class="dialog-title">
+              Karte löschen?
+            </div>
+            <div class="dialog-msg">
+              <span class="dialog-map-name">„{{ confirmDeleteTitle }}"</span> wird unwiderruflich gelöscht.
+            </div>
+            <div class="dialog-actions">
+              <button
+                data-testid="delete-cancel-btn"
+                class="dialog-btn dialog-btn--cancel"
+                @click="cancelDelete"
+              >
+                Abbrechen
+              </button>
+              <button
+                data-testid="delete-confirm-btn"
+                class="dialog-btn dialog-btn--confirm"
+                @click="confirmDelete"
+              >
+                Löschen
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+
+      <!-- Detail view -->
+      <div
+        v-if="selectedId && detailTiles.length"
+        data-testid="map-detail"
+        class="detail"
+      >
+        <div class="detail-header">
+          <div
+            class="detail-name"
+            :style="{ color: detailColor }"
+          >
+            {{ detailLabel }}
+          </div>
+          <div
+            class="detail-tag"
+            :style="{ borderColor: detailColor, color: detailColor }"
+          >
+            {{ detailTag }}
+          </div>
         </div>
 
-        <aside class="detail-sidebar">
-          <div class="stat-box" v-for="stat in detailStats" :key="stat.label">
-            <span class="stat-label">{{ stat.label }}</span>
-            <span class="stat-value">{{ stat.value }}</span>
+        <div class="detail-body">
+          <div
+            class="map-card-preview"
+            :style="{ boxShadow: `6px 6px 0 ${detailColor}` }"
+          >
+            <div
+              class="map-grid"
+              :style="detailGridStyle"
+            >
+              <div
+                v-for="(tile, i) in detailTiles"
+                :key="i"
+                :class="['tile', `tile-${tile.type}`, { 'face-top': tile.faceTop }]"
+              />
+            </div>
+            <div class="overlay overlay-grid" />
+            <div class="overlay overlay-scanlines" />
           </div>
-        </aside>
-      </div>
-    </div><!-- detail -->
 
+          <aside class="detail-sidebar">
+            <div
+              v-for="stat in detailStats"
+              :key="stat.label"
+              class="stat-box"
+            >
+              <span class="stat-label">{{ stat.label }}</span>
+              <span class="stat-value">{{ stat.value }}</span>
+            </div>
+          </aside>
+        </div>
+      </div><!-- detail -->
     </main>
   </div>
 </template>

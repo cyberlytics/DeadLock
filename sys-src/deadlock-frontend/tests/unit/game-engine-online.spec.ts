@@ -13,7 +13,7 @@ vi.mock('pixi.js', () => ({
 }))
 
 // ---------- mock map glob ----------
-vi.mock('../assets/maps/*.json', () => ({}), { virtual: true })
+vi.mock('../assets/maps/*.json', () => ({}))
 
 // ---------- capture scene callbacks ----------
 let capturedAttackerOnGoal: ((replay: ReplayData) => void) | null = null

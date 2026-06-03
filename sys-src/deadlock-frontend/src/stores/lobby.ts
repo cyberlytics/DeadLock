@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { io, Socket } from 'socket.io-client'
 import { router } from '@/router'
+import type { DefenderReplayData, ReplayData } from '@/game/types'
 
 export type PlayerStatus = 'connected' | 'ready'
 
@@ -11,7 +12,7 @@ interface LobbyPlayer {
   status: PlayerStatus
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 function makeChannel<T>() {
   const queue: T[] = []
   let listener: ((item: T) => void) | null = null
@@ -51,8 +52,8 @@ export const useLobbyStore = defineStore('lobby', () => {
   let restartVoteListener: (() => void) | null = null
 
   const gameStartCh = makeChannel<string>()
-  const attackerReplayCh = makeChannel<unknown>()
-  const defenderReplyCh = makeChannel<{ defReplay: unknown; defenderWon: boolean }>()
+  const attackerReplayCh = makeChannel<ReplayData>()
+  const defenderReplyCh = makeChannel<{ defReplay: DefenderReplayData; defenderWon: boolean }>()
   const gameOverCh = makeChannel<string>()
   const restartCh = makeChannel<void>()
 
@@ -91,11 +92,11 @@ export const useLobbyStore = defineStore('lobby', () => {
       gameStartCh.receive(mapId)
     })
 
-    socket.on('game:attacker-replay', ({ replay }: { replay: unknown }) => {
+    socket.on('game:attacker-replay', ({ replay }: { replay: ReplayData }) => {
       attackerReplayCh.receive(replay)
     })
 
-    socket.on('game:defender-replay', ({ defReplay, defenderWon }: { defReplay: unknown; defenderWon: boolean }) => {
+    socket.on('game:defender-replay', ({ defReplay, defenderWon }: { defReplay: DefenderReplayData; defenderWon: boolean }) => {
       defenderReplyCh.receive({ defReplay, defenderWon })
     })
 
@@ -150,11 +151,11 @@ export const useLobbyStore = defineStore('lobby', () => {
     socket?.emit('game:map-selected', { lobbyId: lobbyId.value, mapId })
   }
 
-  function emitAttackerReplay(replay: unknown) {
+  function emitAttackerReplay(replay: ReplayData) {
     socket?.emit('game:attacker-replay', { lobbyId: lobbyId.value, replay })
   }
 
-  function emitDefenderReplay(defReplay: unknown, defenderWon: boolean) {
+  function emitDefenderReplay(defReplay: DefenderReplayData, defenderWon: boolean) {
     socket?.emit('game:defender-replay', { lobbyId: lobbyId.value, defReplay, defenderWon })
   }
 
@@ -214,11 +215,11 @@ export const useLobbyStore = defineStore('lobby', () => {
     gameStartCh.wait(cb)
   }
 
-  function waitForAttackerReplay(cb: (replay: unknown) => void) {
+  function waitForAttackerReplay(cb: (replay: ReplayData) => void) {
     attackerReplayCh.wait(cb)
   }
 
-  function waitForDefenderReply(cb: (result: { defReplay: unknown; defenderWon: boolean }) => void) {
+  function waitForDefenderReply(cb: (result: { defReplay: DefenderReplayData; defenderWon: boolean }) => void) {
     defenderReplyCh.wait(cb)
   }
 

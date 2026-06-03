@@ -1,89 +1,147 @@
 <template>
   <div class="page">
-    <div class="bg-grid"></div>
-    <RouterLink to="/" class="back-link">← Zurück</RouterLink>
+    <div class="bg-grid" />
+    <RouterLink
+      to="/"
+      class="back-link"
+    >
+      ← Zurück
+    </RouterLink>
 
     <div class="card animate-in">
-      <div class="card-tag">WAE · DeadLock · Sicherheit</div>
+      <div class="card-tag">
+        WAE · DeadLock · Sicherheit
+      </div>
 
       <!-- Loading -->
       <template v-if="status === 'loading'">
-        <div class="card-title">PASS<span>KEY</span></div>
-        <p class="hint">Wird geladen…</p>
+        <div class="card-title">
+          PASS<span>KEY</span>
+        </div>
+        <p class="hint">
+          Wird geladen…
+        </p>
       </template>
 
       <!-- Already has passkeys -->
       <template v-else-if="status === 'has-keys'">
-        <div class="card-title">PASSKEY <span>AKTIV</span></div>
+        <div class="card-title">
+          PASSKEY <span>AKTIV</span>
+        </div>
         <p class="hint success-hint">
           Du hast bereits {{ existingKeys.length }} Passkey{{ existingKeys.length > 1 ? 's' : '' }} registriert.
         </p>
         <div class="key-list">
-          <div v-for="k in existingKeys" :key="k.id" class="key-item">
-            <span class="feature-dot"></span>
+          <div
+            v-for="k in existingKeys"
+            :key="k.id"
+            class="key-item"
+          >
+            <span class="feature-dot" />
             <span class="key-name">{{ k.name }}</span>
             <span class="key-date">{{ new Date(k.createdAt).toLocaleDateString('de-DE') }}</span>
           </div>
         </div>
-        <div class="field" style="margin-top: 24px;">
-          <label class="field-label" for="pk-name-extra">Name für weiteren Passkey (optional)</label>
+        <div
+          class="field"
+          style="margin-top: 24px;"
+        >
+          <label
+            class="field-label"
+            for="pk-name-extra"
+          >Name für weiteren Passkey (optional)</label>
           <input
             id="pk-name-extra"
             v-model="keyName"
             class="field-input"
             placeholder="z.B. iPhone Face ID"
             maxlength="40"
-          />
+          >
         </div>
-        <p v-if="error" class="error-msg">{{ error }}</p>
-        <button class="submit-btn" @click="register" :disabled="loading">
+        <p
+          v-if="error"
+          class="error-msg"
+        >
+          {{ error }}
+        </p>
+        <button
+          class="submit-btn"
+          :disabled="loading"
+          @click="register"
+        >
           {{ loading ? 'Wird eingerichtet…' : 'Weiteren Passkey hinzufügen →' }}
         </button>
-        <RouterLink to="/" class="back-home-link">← Zurück zum Menü</RouterLink>
+        <RouterLink
+          to="/"
+          class="back-home-link"
+        >
+          ← Zurück zum Menü
+        </RouterLink>
       </template>
 
       <!-- Setup form -->
       <template v-else-if="status === 'idle'">
-        <div class="card-title">PASS<span>KEY</span></div>
+        <div class="card-title">
+          PASS<span>KEY</span>
+        </div>
         <p class="hint">
           Richte einen Passkey ein — melde dich künftig mit<br>
           Touch ID, Face ID oder einem Security Key an.
         </p>
         <div class="feature-list">
           <div class="feature-item">
-            <span class="feature-dot"></span>Kein Passwort nötig
+            <span class="feature-dot" />Kein Passwort nötig
           </div>
           <div class="feature-item">
-            <span class="feature-dot"></span>Phishing-sicher
+            <span class="feature-dot" />Phishing-sicher
           </div>
           <div class="feature-item">
-            <span class="feature-dot"></span>Funktioniert mit Touch ID, Face ID, YubiKey
+            <span class="feature-dot" />Funktioniert mit Touch ID, Face ID, YubiKey
           </div>
         </div>
         <div class="field">
-          <label class="field-label" for="pk-name">Name für diesen Passkey (optional)</label>
+          <label
+            class="field-label"
+            for="pk-name"
+          >Name für diesen Passkey (optional)</label>
           <input
             id="pk-name"
             v-model="keyName"
             class="field-input"
             placeholder="z.B. MacBook Touch ID"
             maxlength="40"
-          />
+          >
         </div>
-        <p v-if="error" class="error-msg">{{ error }}</p>
-        <button class="submit-btn" @click="register" :disabled="loading">
+        <p
+          v-if="error"
+          class="error-msg"
+        >
+          {{ error }}
+        </p>
+        <button
+          class="submit-btn"
+          :disabled="loading"
+          @click="register"
+        >
           {{ loading ? 'Wird eingerichtet…' : 'Passkey einrichten →' }}
         </button>
       </template>
 
       <!-- Done -->
       <template v-else>
-        <div class="card-title">PASSKEY <span>AKTIV</span></div>
+        <div class="card-title">
+          PASSKEY <span>AKTIV</span>
+        </div>
         <p class="hint success-hint">
           Passkey wurde erfolgreich gespeichert.<br>
           Du kannst dich jetzt ohne Passwort anmelden.
         </p>
-        <RouterLink to="/" class="submit-btn submit-btn--link">Zurück zum Menü →</RouterLink>
+        <RouterLink
+          to="/"
+          class="submit-btn submit-btn--link"
+        >
+          Zurück zum Menü →
+        </RouterLink>
       </template>
     </div>
   </div>

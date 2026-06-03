@@ -1,18 +1,30 @@
 <template>
   <div class="page">
-    <div class="bg-grid"></div>
+    <div class="bg-grid" />
 
-    <RouterLink to="/" class="back-link">← Zurück</RouterLink>
+    <RouterLink
+      to="/"
+      class="back-link"
+    >
+      ← Zurück
+    </RouterLink>
 
     <div class="card animate-in">
-      <div class="card-tag">WAE · DeadLock · Auth</div>
-      <div class="card-title">REGIS<span>TRIEREN</span></div>
+      <div class="card-tag">
+        WAE · DeadLock · Auth
+      </div>
+      <div class="card-title">
+        REGIS<span>TRIEREN</span>
+      </div>
 
       <!-- Password mode (default) -->
       <template v-if="!passkeyMode">
         <form @submit.prevent="submit">
           <div class="field">
-            <label class="field-label" for="reg-email">E-Mail</label>
+            <label
+              class="field-label"
+              for="reg-email"
+            >E-Mail</label>
             <input
               id="reg-email"
               v-model="email"
@@ -21,11 +33,14 @@
               placeholder="name@example.com"
               autocomplete="email"
               required
-            />
+            >
           </div>
 
           <div class="field">
-            <label class="field-label" for="reg-username">Benutzername</label>
+            <label
+              class="field-label"
+              for="reg-username"
+            >Benutzername</label>
             <input
               id="reg-username"
               v-model="username"
@@ -33,11 +48,14 @@
               placeholder="3–20 Zeichen, a-z 0-9 _ -"
               autocomplete="username"
               required
-            />
+            >
           </div>
 
           <div class="field">
-            <label class="field-label" for="reg-pw">Passwort</label>
+            <label
+              class="field-label"
+              for="reg-pw"
+            >Passwort</label>
             <input
               id="reg-pw"
               v-model="password"
@@ -46,11 +64,14 @@
               placeholder="••••••••"
               autocomplete="new-password"
               required
-            />
+            >
           </div>
 
           <div class="field">
-            <label class="field-label" for="reg-pw2">Passwort wiederholen</label>
+            <label
+              class="field-label"
+              for="reg-pw2"
+            >Passwort wiederholen</label>
             <input
               id="reg-pw2"
               v-model="passwordRepeat"
@@ -59,19 +80,34 @@
               placeholder="••••••••"
               autocomplete="new-password"
               required
-            />
+            >
           </div>
 
-          <p v-if="error" class="error-msg">{{ error }}</p>
+          <p
+            v-if="error"
+            class="error-msg"
+          >
+            {{ error }}
+          </p>
 
-          <button class="submit-btn" type="submit" :disabled="loading">
+          <button
+            class="submit-btn"
+            type="submit"
+            :disabled="loading"
+          >
             {{ loading ? 'Wird registriert…' : 'Account erstellen →' }}
           </button>
         </form>
 
-        <div class="or-divider"><span>oder</span></div>
+        <div class="or-divider">
+          <span>oder</span>
+        </div>
 
-        <button class="passkey-btn" data-testid="passkey-register-btn" @click="passkeyMode = true">
+        <button
+          class="passkey-btn"
+          data-testid="passkey-register-btn"
+          @click="passkeyMode = true"
+        >
           Mit Passkey registrieren
           <span class="passkey-btn-label">Touch ID, Face ID oder Security Key — kein Passwort nötig</span>
         </button>
@@ -81,7 +117,10 @@
       <template v-else>
         <div data-testid="passkey-mode-form">
           <div class="field">
-            <label class="field-label" for="pk-email">E-Mail</label>
+            <label
+              class="field-label"
+              for="pk-email"
+            >E-Mail</label>
             <input
               id="pk-email"
               v-model="email"
@@ -90,11 +129,14 @@
               placeholder="name@example.com"
               autocomplete="email"
               required
-            />
+            >
           </div>
 
           <div class="field">
-            <label class="field-label" for="pk-username">Benutzername</label>
+            <label
+              class="field-label"
+              for="pk-username"
+            >Benutzername</label>
             <input
               id="pk-username"
               v-model="username"
@@ -102,16 +144,29 @@
               placeholder="3–20 Zeichen, a-z 0-9 _ -"
               autocomplete="username"
               required
-            />
+            >
           </div>
 
-          <p v-if="error" class="error-msg">{{ error }}</p>
+          <p
+            v-if="error"
+            class="error-msg"
+          >
+            {{ error }}
+          </p>
 
-          <button class="submit-btn" :disabled="loading" @click="submitPasskey">
+          <button
+            class="submit-btn"
+            :disabled="loading"
+            @click="submitPasskey"
+          >
             {{ loading ? 'Wird eingerichtet…' : 'Passkey einrichten →' }}
           </button>
 
-          <button class="back-btn" data-testid="password-mode-btn" @click="passkeyMode = false">
+          <button
+            class="back-btn"
+            data-testid="password-mode-btn"
+            @click="passkeyMode = false"
+          >
             ← Mit Passwort registrieren
           </button>
         </div>
@@ -119,7 +174,12 @@
 
       <div class="card-footer">
         Bereits registriert?
-        <RouterLink to="/login" class="card-link">Anmelden</RouterLink>
+        <RouterLink
+          to="/login"
+          class="card-link"
+        >
+          Anmelden
+        </RouterLink>
       </div>
     </div>
   </div>

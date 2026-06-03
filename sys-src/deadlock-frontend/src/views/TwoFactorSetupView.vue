@@ -1,59 +1,100 @@
 <template>
   <div class="page">
-    <div class="bg-grid"></div>
+    <div class="bg-grid" />
 
-    <RouterLink to="/" class="back-link">← Zurück</RouterLink>
+    <RouterLink
+      to="/"
+      class="back-link"
+    >
+      ← Zurück
+    </RouterLink>
 
     <div class="card animate-in">
-      <div class="card-tag">WAE · DeadLock · Sicherheit</div>
+      <div class="card-tag">
+        WAE · DeadLock · Sicherheit
+      </div>
 
       <!-- Already active -->
       <template v-if="step === 'already-active'">
-        <div class="card-title">2FA <span>AKTIV</span></div>
+        <div class="card-title">
+          2FA <span>AKTIV</span>
+        </div>
         <p class="hint success-hint">
           Zwei-Faktor-Authentifizierung ist bereits aktiv.<br>
           Du wirst bei jeder Anmeldung nach deinem Code gefragt.
         </p>
-        <button class="submit-btn submit-btn--outline" @click="startResetup">
+        <button
+          class="submit-btn submit-btn--outline"
+          @click="startResetup"
+        >
           Neu einrichten →
         </button>
-        <RouterLink to="/" class="back-step-btn">← Zurück zum Menü</RouterLink>
+        <RouterLink
+          to="/"
+          class="back-step-btn"
+        >
+          ← Zurück zum Menü
+        </RouterLink>
       </template>
 
       <!-- Step 1: QR code anzeigen -->
       <template v-else-if="step === 'show'">
-        <div class="card-title">2FA <span>EINRICHTEN</span></div>
+        <div class="card-title">
+          2FA <span>EINRICHTEN</span>
+        </div>
         <p class="hint">
           Scanne den QR-Code mit deiner Authenticator-App<br>
           (z.B. Google Authenticator, Aegis, Authy).
         </p>
 
-        <div v-if="loading" class="qr-placeholder">Wird geladen…</div>
-        <div v-else class="qr-wrap">
-          <img :src="qrDataUrl" alt="TOTP QR-Code" class="qr-img" />
+        <div
+          v-if="loading"
+          class="qr-placeholder"
+        >
+          Wird geladen…
+        </div>
+        <div
+          v-else
+          class="qr-wrap"
+        >
+          <img
+            :src="qrDataUrl"
+            alt="TOTP QR-Code"
+            class="qr-img"
+          >
         </div>
 
         <details class="secret-details">
-          <summary class="secret-summary">Code manuell eingeben</summary>
+          <summary class="secret-summary">
+            Code manuell eingeben
+          </summary>
           <code class="secret-code">{{ secret }}</code>
         </details>
 
-        <button class="submit-btn" @click="step = 'verify'" :disabled="loading">
+        <button
+          class="submit-btn"
+          :disabled="loading"
+          @click="step = 'verify'"
+        >
           Code eingeben →
         </button>
       </template>
 
       <!-- Step 2: Code bestätigen -->
       <template v-else-if="step === 'verify'">
-
-        <div class="card-title">CODE <span>BESTÄTIGEN</span></div>
+        <div class="card-title">
+          CODE <span>BESTÄTIGEN</span>
+        </div>
         <p class="hint">
           Gib jetzt den 6-stelligen Code aus der App ein,<br>
           um die Einrichtung abzuschließen.
         </p>
         <form @submit.prevent="confirmCode">
           <div class="field">
-            <label class="field-label" for="confirm-code">Authenticator-Code</label>
+            <label
+              class="field-label"
+              for="confirm-code"
+            >Authenticator-Code</label>
             <input
               id="confirm-code"
               v-model="totpCode"
@@ -64,24 +105,45 @@
               placeholder="000 000"
               autocomplete="one-time-code"
               required
-            />
+            >
           </div>
-          <p v-if="error" class="error-msg">{{ error }}</p>
-          <button class="submit-btn" type="submit" :disabled="confirming">
+          <p
+            v-if="error"
+            class="error-msg"
+          >
+            {{ error }}
+          </p>
+          <button
+            class="submit-btn"
+            type="submit"
+            :disabled="confirming"
+          >
             {{ confirming ? 'Wird geprüft…' : '2FA aktivieren →' }}
           </button>
         </form>
-        <button class="back-step-btn" @click="step = 'show'">← QR-Code erneut anzeigen</button>
+        <button
+          class="back-step-btn"
+          @click="step = 'show'"
+        >
+          ← QR-Code erneut anzeigen
+        </button>
       </template>
 
       <!-- Step 3: Erfolg -->
       <template v-else>
-        <div class="card-title">2FA <span>AKTIV</span></div>
+        <div class="card-title">
+          2FA <span>AKTIV</span>
+        </div>
         <p class="hint success-hint">
           Zwei-Faktor-Authentifizierung wurde erfolgreich aktiviert.<br>
           Bei der nächsten Anmeldung wirst du nach deinem Code gefragt.
         </p>
-        <RouterLink to="/" class="submit-btn submit-btn--link">Zurück zum Menü →</RouterLink>
+        <RouterLink
+          to="/"
+          class="submit-btn submit-btn--link"
+        >
+          Zurück zum Menü →
+        </RouterLink>
       </template>
     </div>
   </div>

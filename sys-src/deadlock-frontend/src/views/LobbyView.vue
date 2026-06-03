@@ -1,37 +1,76 @@
 <template>
   <div class="lobby-page">
     <div class="lobby-card">
-      <div class="lobby-title">Warteraum</div>
+      <div class="lobby-title">
+        Warteraum
+      </div>
 
-      <div v-if="state === 'loading'" class="lobby-hint">Verbinde …</div>
+      <div
+        v-if="state === 'loading'"
+        class="lobby-hint"
+      >
+        Verbinde …
+      </div>
 
-      <div v-else-if="state === 'error'" class="lobby-error">
+      <div
+        v-else-if="state === 'error'"
+        class="lobby-error"
+      >
         <p>{{ lobbyStore.error }}</p>
-        <button class="lobby-btn-leave" @click="goHome">← Zurück zum Menü</button>
+        <button
+          class="lobby-btn-leave"
+          @click="goHome"
+        >
+          ← Zurück zum Menü
+        </button>
       </div>
 
       <template v-else>
         <div class="lobby-code-section">
-          <div class="lobby-label">Room Code</div>
-          <div class="lobby-code">{{ lobbyStore.lobbyId }}</div>
-          <div class="lobby-invite-url">{{ inviteUrl }}</div>
+          <div class="lobby-label">
+            Room Code
+          </div>
+          <div class="lobby-code">
+            {{ lobbyStore.lobbyId }}
+          </div>
+          <div class="lobby-invite-url">
+            {{ inviteUrl }}
+          </div>
         </div>
 
         <div class="lobby-players-section">
-          <div class="lobby-label" style="margin-bottom: 10px;">
+          <div
+            class="lobby-label"
+            style="margin-bottom: 10px;"
+          >
             Spieler ({{ lobbyStore.players.length }}/2)
           </div>
-          <div v-for="p in lobbyStore.players" :key="p.id" class="lobby-player-row">
-            <span class="lobby-dot" :class="{ ready: p.status === 'ready' }"></span>
+          <div
+            v-for="p in lobbyStore.players"
+            :key="p.id"
+            class="lobby-player-row"
+          >
+            <span
+              class="lobby-dot"
+              :class="{ ready: p.status === 'ready' }"
+            />
             <span class="lobby-player-name">{{ p.name }}</span>
             <span class="lobby-player-status">{{ p.status === 'ready' ? '✓ Bereit' : 'Verbunden' }}</span>
           </div>
-          <div v-if="lobbyStore.players.length < 2" class="lobby-waiting">
+          <div
+            v-if="lobbyStore.players.length < 2"
+            class="lobby-waiting"
+          >
             Warte auf zweiten Spieler …
           </div>
         </div>
 
-        <div v-if="lobbyStore.error" class="lobby-error-inline">{{ lobbyStore.error }}</div>
+        <div
+          v-if="lobbyStore.error"
+          class="lobby-error-inline"
+        >
+          {{ lobbyStore.error }}
+        </div>
 
         <button
           class="lobby-btn-ready"
@@ -40,7 +79,12 @@
         >
           Bereit →
         </button>
-        <button class="lobby-btn-leave" @click="goHome">← Verlassen</button>
+        <button
+          class="lobby-btn-leave"
+          @click="goHome"
+        >
+          ← Verlassen
+        </button>
       </template>
     </div>
   </div>

@@ -221,8 +221,9 @@ Repeat in small increments. Each cycle should be minutes, not hours.
   implementation with unit tests (inner loop) — outside-in TDD.
 - **Fixtures** under `tests/fixtures/` (replays, maps, payloads — see Konzeptpapier US6,
   US8, US15).
-- **Run before pushing:** `npm test` in each affected subproject. The full suite must be
-  green locally before you push.
+- **Run before pushing:** `npm run lint` and `npm test` in each affected subproject. Both
+  must be clean locally before you push (0 lint errors, full test suite green). Warnings
+  are not blocking but should be looked at.
 - **Bug fixes are TDD too:** reproduce the bug with a failing test first, then fix it. The
   regression test stays in the suite.
 
@@ -260,7 +261,8 @@ git commit -m "feat(<scope>): <subject>"
 git fetch origin
 git merge origin/main
 
-# 6. Push and open PR (full suite must be green locally first)
+# 6. Push and open PR (lint clean + full suite green locally first)
+npm run lint        # 0 errors required
 npm test
 git push -u origin HEAD
 # → open PR on GitLab, link the issue, request review
@@ -302,5 +304,10 @@ cd sys-src/deadlock-backend  && npm run dev
 - Never rewrite history on shared branches. No `git rebase` onto `main` or any
   pushed branch, no `git push --force` on shared branches, no squashing of pushed
   commits. Use `git merge` (3-way, `--no-ff`) to integrate changes.
+- **Before every `git push`, run `npm run lint` in each affected subproject.** If lint
+  reports errors, do *not* push — show the errors to the user grouped by file with a
+  concrete fix proposal for each (e.g. "rename `_unusedArg`", "remove unused import",
+  "config change in `eslint.config.js`"). Wait for the user to approve the fixes before
+  applying them. Auto-fixable formatting (`--fix`) may be proposed in the same response.
 - No browser storage (`localStorage`, `sessionStorage`) for game state in artifacts/prototypes — use in-memory state and the backend.
 - Security non-negotiables: bcrypt (≥ 10 rounds) for passwords, JWT in httpOnly cookies (never localStorage), server-side validation of all match results.

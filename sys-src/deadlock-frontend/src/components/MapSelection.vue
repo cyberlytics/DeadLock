@@ -1,23 +1,34 @@
 <template>
   <div class="page">
     <!-- Background layers -->
-    <div class="bg-grid"></div>
-    <div class="blob blob-a"></div>
-    <div class="blob blob-b"></div>
-    <div class="scanlines"></div>
+    <div class="bg-grid" />
+    <div class="blob blob-a" />
+    <div class="blob blob-b" />
+    <div class="scanlines" />
 
     <!-- Top bar -->
     <div class="topbar">
       <div class="topbar-left">
         <span class="topbar-eyebrow">WAE · {{ modeLabel }}</span>
-        <div class="topbar-wordmark"><span class="dead">DEAD</span><span class="lock">LOCK</span></div>
+        <div class="topbar-wordmark">
+          <span class="dead">DEAD</span><span class="lock">LOCK</span>
+        </div>
       </div>
       <div class="topbar-right">
-        <div v-if="props.mode === 'online'" class="ready-badge" :class="{ ready: selected !== null }">
-          <div class="ready-dot"></div>
+        <div
+          v-if="props.mode === 'online'"
+          class="ready-badge"
+          :class="{ ready: selected !== null }"
+        >
+          <div class="ready-dot" />
           <span>{{ selected ? '1 / 2' : '0 / 2' }} Players Ready</span>
         </div>
-        <button class="topbar-back" @click="emit('cancel')">← Back</button>
+        <button
+          class="topbar-back"
+          @click="emit('cancel')"
+        >
+          ← Back
+        </button>
       </div>
     </div>
 
@@ -27,8 +38,20 @@
     </div>
 
     <!-- Loading / error states -->
-    <div v-if="mapsLoading" data-testid="maps-loading" class="maps-status">Karten werden geladen…</div>
-    <div v-else-if="mapsError" data-testid="maps-error" class="maps-status maps-status--error">Karten konnten nicht geladen werden.</div>
+    <div
+      v-if="mapsLoading"
+      data-testid="maps-loading"
+      class="maps-status"
+    >
+      Karten werden geladen…
+    </div>
+    <div
+      v-else-if="mapsError"
+      data-testid="maps-error"
+      class="maps-status maps-status--error"
+    >
+      Karten konnten nicht geladen werden.
+    </div>
 
     <!-- Map cards -->
     <div class="cards-wrap">
@@ -44,37 +67,63 @@
       >
         <!-- Check mark -->
         <div class="card-check">
-          <svg viewBox="0 0 14 14" fill="none">
-            <polyline points="2,7 6,11 12,3" stroke="#2C2C2A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <svg
+            viewBox="0 0 14 14"
+            fill="none"
+          >
+            <polyline
+              points="2,7 6,11 12,3"
+              stroke="#2C2C2A"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
           </svg>
         </div>
 
         <!-- Thumbnail grid -->
-        <div class="map-thumb" :style="thumbStyle(map.id)">
+        <div
+          class="map-thumb"
+          :style="thumbStyle(map.id)"
+        >
           <div
             v-for="(tile, i) in getThumbTiles(map.id)"
             :key="i"
             :class="['tt', `tt-${tile.type}`, { ft: tile.faceTop }]"
-          ></div>
+          />
         </div>
 
         <!-- Card body -->
         <div class="card-body">
           <div class="card-top">
-            <div class="card-name">{{ map.name }}</div>
-            <div class="card-badge" :style="{ borderColor: map.color, color: map.color }">
+            <div class="card-name">
+              {{ map.name }}
+            </div>
+            <div
+              class="card-badge"
+              :style="{ borderColor: map.color, color: map.color }"
+            >
               {{ map.badge }}
             </div>
           </div>
-          <div class="card-zone">{{ map.zone }}</div>
+          <div class="card-zone">
+            {{ map.zone }}
+          </div>
           <div class="stat-bars">
-            <div v-for="stat in map.stats" :key="stat.label" class="stat-row">
+            <div
+              v-for="stat in map.stats"
+              :key="stat.label"
+              class="stat-row"
+            >
               <div class="stat-header">
                 <span class="stat-name">{{ stat.label }}</span>
                 <span class="stat-val">{{ stat.val }}</span>
               </div>
               <div class="stat-track">
-                <div class="stat-fill" :style="{ width: stat.pct + '%', background: map.color }"></div>
+                <div
+                  class="stat-fill"
+                  :style="{ width: stat.pct + '%', background: map.color }"
+                />
               </div>
             </div>
           </div>
@@ -84,7 +133,10 @@
 
     <!-- Bottom bar -->
     <div class="bottom-bar">
-      <div class="selected-info" :class="{ visible: selected !== null }">
+      <div
+        class="selected-info"
+        :class="{ visible: selected !== null }"
+      >
         Selected: <span>{{ selectedName }}</span>
       </div>
       <button
@@ -92,8 +144,13 @@
         :class="{ active: selected !== null }"
         :disabled="selected === null"
         @click="confirm"
-      >[ START MATCH ]</button>
-      <div class="start-hint" :class="{ visible: selected === null }">
+      >
+        [ START MATCH ]
+      </button>
+      <div
+        class="start-hint"
+        :class="{ visible: selected === null }"
+      >
         Select a map to continue
       </div>
     </div>

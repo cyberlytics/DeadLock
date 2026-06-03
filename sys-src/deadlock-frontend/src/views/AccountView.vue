@@ -1,25 +1,50 @@
 <template>
   <div class="page">
-    <div class="bg-grid"></div>
-    <RouterLink to="/" class="back-link">← Zurück</RouterLink>
+    <div class="bg-grid" />
+    <RouterLink
+      to="/"
+      class="back-link"
+    >
+      ← Zurück
+    </RouterLink>
 
     <div class="card animate-in">
-      <div class="card-tag">WAE · DeadLock · Konto</div>
-      <div class="card-title">KONTO <span data-testid="account-username">{{ auth.user?.username ?? '' }}</span></div>
+      <div class="card-tag">
+        WAE · DeadLock · Konto
+      </div>
+      <div class="card-title">
+        KONTO <span data-testid="account-username">{{ auth.user?.username ?? '' }}</span>
+      </div>
 
       <div class="section">
-        <div class="section-label">Passkey</div>
-        <p class="section-hint">Touch ID, Face ID oder Security Key — anmelden ohne Passwort.</p>
-        <RouterLink to="/passkey-setup" data-testid="passkey-setup-link" class="section-action">
+        <div class="section-label">
+          Passkey
+        </div>
+        <p class="section-hint">
+          Touch ID, Face ID oder Security Key — anmelden ohne Passwort.
+        </p>
+        <RouterLink
+          to="/passkey-setup"
+          data-testid="passkey-setup-link"
+          class="section-action"
+        >
           Passkey verwalten →
           <span class="section-action-label">Einrichten oder weiteren Passkey hinzufügen</span>
         </RouterLink>
       </div>
 
       <div class="section">
-        <div class="section-label">Zwei-Faktor-Auth</div>
-        <p class="section-hint">TOTP mit Authenticator-App (Google Authenticator, Aegis, Authy).</p>
-        <RouterLink to="/2fa-setup" data-testid="twofa-setup-link" class="section-action">
+        <div class="section-label">
+          Zwei-Faktor-Auth
+        </div>
+        <p class="section-hint">
+          TOTP mit Authenticator-App (Google Authenticator, Aegis, Authy).
+        </p>
+        <RouterLink
+          to="/2fa-setup"
+          data-testid="twofa-setup-link"
+          class="section-action"
+        >
           2FA verwalten →
           <span class="section-action-label">Einrichten oder neu konfigurieren</span>
         </RouterLink>

@@ -1,7 +1,9 @@
 <template>
   <aside class="toolbar">
     <div>
-      <div class="section-label">// Tile Tool</div>
+      <div class="section-label">
+        // Tile Tool
+      </div>
       <div class="tool-list">
         <button
           v-for="tool in TOOLBAR_TOOLS"
@@ -11,7 +13,10 @@
           :style="{ '--tool-color': tool.color }"
           @click="emit('select', tool.id)"
         >
-          <div class="tool-swatch" :class="tool.id"></div>
+          <div
+            class="tool-swatch"
+            :class="tool.id"
+          />
           <span class="tool-name">{{ tool.label }}</span>
           <span class="tool-key">{{ tool.key }}</span>
         </button>
@@ -19,32 +24,58 @@
     </div>
 
     <div>
-      <div class="section-label">// Status</div>
+      <div class="section-label">
+        // Status
+      </div>
       <div class="counter-grid">
-        <div class="counter-chip" :class="{ 'has-start': counts.start > 0 }">
-          <div class="counter-num">{{ counts.start }}</div>
-          <div class="counter-label">Start</div>
+        <div
+          class="counter-chip"
+          :class="{ 'has-start': counts.start > 0 }"
+        >
+          <div class="counter-num">
+            {{ counts.start }}
+          </div>
+          <div class="counter-label">
+            Start
+          </div>
         </div>
-        <div class="counter-chip" :class="{ 'has-goal': counts.goal > 0 }">
-          <div class="counter-num">{{ counts.goal }}</div>
-          <div class="counter-label">Goal</div>
+        <div
+          class="counter-chip"
+          :class="{ 'has-goal': counts.goal > 0 }"
+        >
+          <div class="counter-num">
+            {{ counts.goal }}
+          </div>
+          <div class="counter-label">
+            Goal
+          </div>
         </div>
         <div class="counter-chip">
-          <div class="counter-num">{{ counts.solid }}</div>
-          <div class="counter-label">Tiles</div>
+          <div class="counter-num">
+            {{ counts.solid }}
+          </div>
+          <div class="counter-label">
+            Tiles
+          </div>
         </div>
         <div class="counter-chip">
-          <div class="counter-num">{{ counts.platform }}</div>
-          <div class="counter-label">1-Way</div>
+          <div class="counter-num">
+            {{ counts.platform }}
+          </div>
+          <div class="counter-label">
+            1-Way
+          </div>
         </div>
       </div>
     </div>
 
     <div class="shortcuts-hint">
-      <div class="shortcuts-title">// Shortcuts</div>
-      <kbd>1</kbd>–<kbd>4</kbd> Tools<br />
-      <kbd>0</kbd> Radierer<br />
-      <kbd>Strg</kbd>+<kbd>Z</kbd> Rückgängig<br />
+      <div class="shortcuts-title">
+        // Shortcuts
+      </div>
+      <kbd>1</kbd>–<kbd>4</kbd> Tools<br>
+      <kbd>0</kbd> Radierer<br>
+      <kbd>Strg</kbd>+<kbd>Z</kbd> Rückgängig<br>
       <kbd>Strg</kbd>+<kbd>S</kbd> Speichern
     </div>
   </aside>

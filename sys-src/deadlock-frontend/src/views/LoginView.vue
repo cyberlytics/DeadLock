@@ -1,18 +1,30 @@
 <template>
   <div class="page">
-    <div class="bg-grid"></div>
+    <div class="bg-grid" />
 
-    <RouterLink to="/" class="back-link">← Zurück</RouterLink>
+    <RouterLink
+      to="/"
+      class="back-link"
+    >
+      ← Zurück
+    </RouterLink>
 
     <div class="card animate-in">
-      <div class="card-tag">WAE · DeadLock · Auth</div>
+      <div class="card-tag">
+        WAE · DeadLock · Auth
+      </div>
 
       <!-- Step 1: Username + Password -->
       <template v-if="step === 1">
-        <div class="card-title">SIGN <span>IN</span></div>
+        <div class="card-title">
+          SIGN <span>IN</span>
+        </div>
         <form @submit.prevent="submitPassword">
           <div class="field">
-            <label class="field-label" for="login-ident">Benutzername oder E-Mail</label>
+            <label
+              class="field-label"
+              for="login-ident"
+            >Benutzername oder E-Mail</label>
             <input
               id="login-ident"
               v-model="usernameOrEmail"
@@ -20,10 +32,13 @@
               placeholder="name@example.com"
               autocomplete="username"
               required
-            />
+            >
           </div>
           <div class="field">
-            <label class="field-label" for="login-pw">Passwort</label>
+            <label
+              class="field-label"
+              for="login-pw"
+            >Passwort</label>
             <input
               id="login-pw"
               v-model="password"
@@ -32,43 +47,76 @@
               placeholder="••••••••"
               autocomplete="current-password"
               required
-            />
+            >
           </div>
-          <p v-if="error" class="error-msg">{{ error }}</p>
-          <button class="submit-btn" type="submit" :disabled="loading">
+          <p
+            v-if="error"
+            class="error-msg"
+          >
+            {{ error }}
+          </p>
+          <button
+            class="submit-btn"
+            type="submit"
+            :disabled="loading"
+          >
             {{ loading ? 'Wird geprüft…' : 'Weiter →' }}
           </button>
         </form>
-        <div class="divider"><span>oder</span></div>
+        <div class="divider">
+          <span>oder</span>
+        </div>
         <div class="passkey-wrap">
-          <label class="field-label" for="pk-ident">Benutzername oder E-Mail für Passkey</label>
+          <label
+            class="field-label"
+            for="pk-ident"
+          >Benutzername oder E-Mail für Passkey</label>
           <input
             id="pk-ident"
             v-model="usernameOrEmail"
             class="field-input"
             placeholder="name@example.com"
             autocomplete="username"
-          />
-          <p v-if="passkeyError" class="error-msg">{{ passkeyError }}</p>
-          <button class="submit-btn submit-btn--passkey" @click="loginWithPasskey" :disabled="passkeyLoading">
+          >
+          <p
+            v-if="passkeyError"
+            class="error-msg"
+          >
+            {{ passkeyError }}
+          </p>
+          <button
+            class="submit-btn submit-btn--passkey"
+            :disabled="passkeyLoading"
+            @click="loginWithPasskey"
+          >
             {{ passkeyLoading ? 'Wird geprüft…' : 'Mit Passkey anmelden →' }}
           </button>
         </div>
         <div class="card-footer">
           Noch kein Account?
-          <RouterLink to="/register" class="card-link">Registrieren</RouterLink>
+          <RouterLink
+            to="/register"
+            class="card-link"
+          >
+            Registrieren
+          </RouterLink>
         </div>
       </template>
 
       <!-- Step 2: TOTP Code -->
       <template v-else>
-        <div class="card-title">ZWEI-<span>FAKTOR</span></div>
+        <div class="card-title">
+          ZWEI-<span>FAKTOR</span>
+        </div>
         <p class="totp-hint">
           Gib den 6-stelligen Code aus deiner Authenticator-App ein.
         </p>
         <form @submit.prevent="submitTotp">
           <div class="field">
-            <label class="field-label" for="totp-code">Authenticator-Code</label>
+            <label
+              class="field-label"
+              for="totp-code"
+            >Authenticator-Code</label>
             <input
               id="totp-code"
               v-model="totpCode"
@@ -79,14 +127,28 @@
               placeholder="000 000"
               autocomplete="one-time-code"
               required
-            />
+            >
           </div>
-          <p v-if="error" class="error-msg">{{ error }}</p>
-          <button class="submit-btn" type="submit" :disabled="loading">
+          <p
+            v-if="error"
+            class="error-msg"
+          >
+            {{ error }}
+          </p>
+          <button
+            class="submit-btn"
+            type="submit"
+            :disabled="loading"
+          >
             {{ loading ? 'Wird geprüft…' : 'Anmelden →' }}
           </button>
         </form>
-        <button class="back-step-btn" @click="backToStep1">← Zurück zur Passwort-Eingabe</button>
+        <button
+          class="back-step-btn"
+          @click="backToStep1"
+        >
+          ← Zurück zur Passwort-Eingabe
+        </button>
       </template>
     </div>
   </div>

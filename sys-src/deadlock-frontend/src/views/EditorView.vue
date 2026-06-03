@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <div class="bg-grid"></div>
+    <div class="bg-grid" />
 
     <header class="topbar">
       <div class="topbar-left">
@@ -11,13 +11,23 @@
           </div>
         </div>
         <nav class="breadcrumb">
-          <RouterLink to="/" class="crumb">Hauptmenü</RouterLink>
+          <RouterLink
+            to="/"
+            class="crumb"
+          >
+            Hauptmenü
+          </RouterLink>
           <span class="sep">/</span>
           <span class="crumb-active">Editor</span>
         </nav>
       </div>
       <div class="topbar-right">
-        <RouterLink to="/" class="back-link">← Zurück</RouterLink>
+        <RouterLink
+          to="/"
+          class="back-link"
+        >
+          ← Zurück
+        </RouterLink>
       </div>
     </header>
 
@@ -29,9 +39,15 @@
       />
 
       <section class="canvas-area">
-        <div class="canvas-header" :style="headerStyle">
+        <div
+          class="canvas-header"
+          :style="headerStyle"
+        >
           <div class="title-wrap">
-            <input v-model="mapTitle" class="canvas-title-input" />
+            <input
+              v-model="mapTitle"
+              class="canvas-title-input"
+            >
             <div
               v-if="isDuplicateTitle"
               data-testid="duplicate-title-warning"
@@ -62,10 +78,13 @@
               class="cell"
               :class="cellClass(cell, idx)"
               :data-idx="idx"
-            ></div>
+            />
           </div>
-          <div class="overlay overlay-grid" :style="overlayStyle"></div>
-          <div class="overlay overlay-scanlines"></div>
+          <div
+            class="overlay overlay-grid"
+            :style="overlayStyle"
+          />
+          <div class="overlay overlay-scanlines" />
         </div>
         <div class="canvas-hint">
           <span>Klick · Einzelne Kachel</span>
@@ -76,24 +95,37 @@
 
       <aside class="properties">
         <div class="prop-group">
-          <div class="prop-group-label"><span class="accent">//</span> Map Properties</div>
+          <div class="prop-group-label">
+            <span class="accent">//</span> Map Properties
+          </div>
           <div class="prop-row">
             <span class="prop-key">Erstellt</span>
             <span class="prop-val">{{ today }}</span>
           </div>
           <div class="prop-row">
             <span class="prop-key">Sichtbarkeit</span>
-            <span class="prop-val" style="color: var(--violet)">Privat</span>
+            <span
+              class="prop-val"
+              style="color: var(--violet)"
+            >Privat</span>
           </div>
         </div>
         <div class="prop-group">
-          <div class="prop-group-label"><span class="accent">//</span> Validierung</div>
+          <div class="prop-group-label">
+            <span class="accent">//</span> Validierung
+          </div>
           <div class="validation-list">
-            <div class="validation-item" :class="counts.start > 0 ? 'ok' : 'fail'">
+            <div
+              class="validation-item"
+              :class="counts.start > 0 ? 'ok' : 'fail'"
+            >
               <span class="val-icon">{{ counts.start > 0 ? '✓' : '✕' }}</span>
               <span>{{ counts.start > 0 ? 'Start platziert' : 'Start fehlt' }}</span>
             </div>
-            <div class="validation-item" :class="counts.goal > 0 ? 'ok' : 'fail'">
+            <div
+              class="validation-item"
+              :class="counts.goal > 0 ? 'ok' : 'fail'"
+            >
               <span class="val-icon">{{ counts.goal > 0 ? '✓' : '✕' }}</span>
               <span>{{ counts.goal > 0 ? 'Ziel platziert' : 'Ziel fehlt' }}</span>
             </div>
@@ -103,26 +135,50 @@
     </main>
 
     <Transition name="toast">
-      <div v-if="showErrors" class="error-toast">
+      <div
+        v-if="showErrors"
+        class="error-toast"
+      >
         <span class="error-toast-title">// Speichern nicht möglich</span>
         <ul class="error-list">
-          <li v-for="msg in validationErrors" :key="msg">{{ msg }}</li>
+          <li
+            v-for="msg in validationErrors"
+            :key="msg"
+          >
+            {{ msg }}
+          </li>
         </ul>
-        <button class="error-close" @click="showErrors = false">✕</button>
+        <button
+          class="error-close"
+          @click="showErrors = false"
+        >
+          ✕
+        </button>
       </div>
     </Transition>
 
     <Transition name="toast">
-      <div v-if="saveSuccessMsg" class="success-toast">
+      <div
+        v-if="saveSuccessMsg"
+        class="success-toast"
+      >
         <span class="success-toast-icon">✓</span>
         <span class="success-toast-msg">{{ saveSuccessMsg }}</span>
-        <button class="error-close" @click="saveSuccessMsg = ''">✕</button>
+        <button
+          class="error-close"
+          @click="saveSuccessMsg = ''"
+        >
+          ✕
+        </button>
       </div>
     </Transition>
 
     <footer class="action-bar">
-      <div class="action-status" :class="readyToSave ? 'ready' : canSave ? 'tested' : 'draft'">
-        <div class="dot"></div>
+      <div
+        class="action-status"
+        :class="readyToSave ? 'ready' : canSave ? 'tested' : 'draft'"
+      >
+        <div class="dot" />
         <span>{{
           playtestState.saved ? 'Gespeichert · Grid ändern um erneut zu speichern' :
           readyToSave ? 'Bereit · Karte kann gespeichert werden' :
@@ -131,13 +187,24 @@
         }}</span>
       </div>
       <div class="action-buttons">
-        <RouterLink to="/" class="btn btn-ghost">Zurück</RouterLink>
+        <RouterLink
+          to="/"
+          class="btn btn-ghost"
+        >
+          Zurück
+        </RouterLink>
         <button
           v-if="canSave && !playtestState.completed"
           class="btn btn-test"
           @click="startPlaytest"
-        >▶ Probelauf</button>
-        <button class="btn btn-save" :disabled="!readyToSave || isSaving" @click="trySave">
+        >
+          ▶ Probelauf
+        </button>
+        <button
+          class="btn btn-save"
+          :disabled="!readyToSave || isSaving"
+          @click="trySave"
+        >
           {{ isSaving ? 'Wird gespeichert…' : 'Speichern →' }}
         </button>
       </div>
@@ -146,7 +213,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import EditorToolbar from '@/components/EditorToolbar.vue'
 import { createEmptyGrid, EditorTileType, type EditorTileTypeValue } from '@/game/editor/editor-grid'

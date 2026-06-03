@@ -1,27 +1,56 @@
 <template>
   <div class="page">
     <!-- Background layers -->
-    <div class="bg-grid"></div>
-    <div v-show="tweaks.blobFx" class="blob blob-a"></div>
-    <div v-show="tweaks.blobFx" class="blob blob-b"></div>
-    <div v-show="tweaks.scanlines" class="scanlines"></div>
+    <div class="bg-grid" />
+    <div
+      v-show="tweaks.blobFx"
+      class="blob blob-a"
+    />
+    <div
+      v-show="tweaks.blobFx"
+      class="blob blob-b"
+    />
+    <div
+      v-show="tweaks.scanlines"
+      class="scanlines"
+    />
     <div
       class="flash-overlay"
       :class="{ flash: isFlashing }"
       @animationend="isFlashing = false"
-    ></div>
+    />
 
     <!-- Top bar -->
     <div class="topbar">
       <span class="topbar-tag">WAE · DeadLock · v0.3</span>
       <div class="topbar-right">
         <template v-if="!auth.isLoggedIn()">
-          <RouterLink to="/login" class="nav-link">Sign In</RouterLink>
-          <RouterLink to="/register" class="nav-link">Register</RouterLink>
+          <RouterLink
+            to="/login"
+            class="nav-link"
+          >
+            Sign In
+          </RouterLink>
+          <RouterLink
+            to="/register"
+            class="nav-link"
+          >
+            Register
+          </RouterLink>
         </template>
         <template v-else>
-          <RouterLink to="/account" class="nav-link topbar-username">{{ auth.user?.username }}</RouterLink>
-          <button class="nav-link" @click="auth.logout()">Sign Out</button>
+          <RouterLink
+            to="/account"
+            class="nav-link topbar-username"
+          >
+            {{ auth.user?.username }}
+          </RouterLink>
+          <button
+            class="nav-link"
+            @click="auth.logout()"
+          >
+            Sign Out
+          </button>
         </template>
       </div>
     </div>
@@ -30,12 +59,12 @@
     <div class="screen">
       <div class="player-icons animate-in">
         <div class="player-chip player-chip-a">
-          <div class="chip-dot chip-dot-a"></div>
+          <div class="chip-dot chip-dot-a" />
           Player A
         </div>
         <span class="chip-vs">VS</span>
         <div class="player-chip player-chip-b">
-          <div class="chip-dot chip-dot-b"></div>
+          <div class="chip-dot chip-dot-b" />
           Player B
         </div>
       </div>
@@ -45,7 +74,9 @@
           class="title-shadow"
           :class="{ 'title-glitch': tweaks.glitch }"
           aria-hidden="true"
-        >DEAD<span style="color: var(--teal)">LOCK</span></div>
+        >
+          DEAD<span style="color: var(--teal)">LOCK</span>
+        </div>
         <div class="title-main">
           <span class="title-dead">DEAD</span><span class="title-lock">LOCK</span>
         </div>
@@ -56,20 +87,47 @@
       </p>
 
       <div class="btn-group animate-in-delay-3">
-        <button class="btn btn-local" @click="showLocalModal = true">Local</button>
-        <div class="btn-divider"></div>
-        <button class="btn btn-multi" @click="showMultiModal = true">Multiplayer</button>
-        <div class="btn-divider"></div>
-        <button class="btn btn-extras" @click="showExtrasModal = true">Extras</button>
+        <button
+          class="btn btn-local"
+          @click="showLocalModal = true"
+        >
+          Local
+        </button>
+        <div class="btn-divider" />
+        <button
+          class="btn btn-multi"
+          @click="showMultiModal = true"
+        >
+          Multiplayer
+        </button>
+        <div class="btn-divider" />
+        <button
+          class="btn btn-extras"
+          @click="showExtrasModal = true"
+        >
+          Extras
+        </button>
       </div>
     </div>
 
     <!-- Bottom nav -->
     <div class="bottom-nav animate-in-delay-4">
-      <RouterLink to="/leaderboard" class="nav-link">Leaderboard</RouterLink>
-      <RouterLink to="/maps" class="nav-link">Maps</RouterLink>
+      <RouterLink
+        to="/leaderboard"
+        class="nav-link"
+      >
+        Leaderboard
+      </RouterLink>
+      <RouterLink
+        to="/maps"
+        class="nav-link"
+      >
+        Maps
+      </RouterLink>
     </div>
-    <div class="version-badge">v0.3 · April 2026</div>
+    <div class="version-badge">
+      v0.3 · April 2026
+    </div>
 
     <!-- Extras Modal -->
     <div
@@ -78,15 +136,33 @@
       @click.self="showExtrasModal = false"
     >
       <div class="modal modal-extras">
-        <button class="modal-close" @click="showExtrasModal = false">✕</button>
-        <div class="modal-title" style="color: var(--red)">Extras</div>
-        <div class="modal-sub">Editor · Inhalte</div>
+        <button
+          class="modal-close"
+          @click="showExtrasModal = false"
+        >
+          ✕
+        </button>
+        <div
+          class="modal-title"
+          style="color: var(--red)"
+        >
+          Extras
+        </div>
+        <div class="modal-sub">
+          Editor · Inhalte
+        </div>
         <div class="modal-btn-row">
-          <button class="modal-action modal-action-red" @click="openMapEditor">
+          <button
+            class="modal-action modal-action-red"
+            @click="openMapEditor"
+          >
             Map Editor
             <span class="modal-action-label">Eigene Maps erstellen und speichern</span>
           </button>
-          <button class="modal-action modal-action-red" @click="openMapGallery">
+          <button
+            class="modal-action modal-action-red"
+            @click="openMapGallery"
+          >
             Karten-Galerie
             <span class="modal-action-label">Gespeicherte Spieler-Maps durchsuchen</span>
           </button>
@@ -101,19 +177,36 @@
       @click.self="closeMultiModal"
     >
       <div class="modal modal-multi">
-        <button class="modal-close" @click="closeMultiModal">✕</button>
-        <div class="modal-title" style="color: var(--teal)">Multiplayer</div>
+        <button
+          class="modal-close"
+          @click="closeMultiModal"
+        >
+          ✕
+        </button>
+        <div
+          class="modal-title"
+          style="color: var(--teal)"
+        >
+          Multiplayer
+        </div>
 
         <!-- Default: create / join -->
         <template v-if="!lobbyActive">
-          <div class="modal-sub">Online 1v1 · WebSocket</div>
+          <div class="modal-sub">
+            Online 1v1 · WebSocket
+          </div>
           <div class="modal-btn-row">
-            <button class="modal-action modal-action-teal" @click="createRoom">
+            <button
+              class="modal-action modal-action-teal"
+              @click="createRoom"
+            >
               Create Room
               <span class="modal-action-label">Generate invite code · Share with opponent</span>
             </button>
           </div>
-          <div class="or-divider"><span>or</span></div>
+          <div class="or-divider">
+            <span>or</span>
+          </div>
           <div class="code-input-wrap">
             <label class="code-label">Enter Room Code</label>
             <input
@@ -123,31 +216,67 @@
               maxlength="6"
               placeholder="_ _ _ _ _ _"
               @input="roomCode = ($event.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
-            />
-            <button class="code-submit" @click="joinRoom">Join Room →</button>
+            >
+            <button
+              class="code-submit"
+              @click="joinRoom"
+            >
+              Join Room →
+            </button>
           </div>
-          <div v-if="joinError" class="lobby-error-msg">{{ joinError }}</div>
+          <div
+            v-if="joinError"
+            class="lobby-error-msg"
+          >
+            {{ joinError }}
+          </div>
         </template>
 
         <!-- Lobby active -->
         <template v-else>
-          <div class="modal-sub">Warteraum</div>
-          <div class="lobby-code-wrap">
-            <div class="code-label">Room Code</div>
-            <div class="lobby-code-display">{{ lobbyStore.lobbyId }}</div>
-            <div class="lobby-invite-url">{{ inviteUrl }}</div>
+          <div class="modal-sub">
+            Warteraum
           </div>
-          <div v-if="lobbyStore.error" class="lobby-error-msg">{{ lobbyStore.error }}</div>
+          <div class="lobby-code-wrap">
+            <div class="code-label">
+              Room Code
+            </div>
+            <div class="lobby-code-display">
+              {{ lobbyStore.lobbyId }}
+            </div>
+            <div class="lobby-invite-url">
+              {{ inviteUrl }}
+            </div>
+          </div>
+          <div
+            v-if="lobbyStore.error"
+            class="lobby-error-msg"
+          >
+            {{ lobbyStore.error }}
+          </div>
           <div class="lobby-players-wrap">
-            <div class="code-label" style="margin-bottom: 10px;">
+            <div
+              class="code-label"
+              style="margin-bottom: 10px;"
+            >
               Spieler ({{ lobbyStore.players.length }}/2)
             </div>
-            <div v-for="p in lobbyStore.players" :key="p.id" class="lobby-player-row">
-              <span class="lobby-player-dot" :class="{ ready: p.status === 'ready' }"></span>
+            <div
+              v-for="p in lobbyStore.players"
+              :key="p.id"
+              class="lobby-player-row"
+            >
+              <span
+                class="lobby-player-dot"
+                :class="{ ready: p.status === 'ready' }"
+              />
               <span class="lobby-player-name">{{ p.name }}</span>
               <span class="lobby-player-status">{{ p.status === 'ready' ? '✓ Bereit' : 'Verbunden' }}</span>
             </div>
-            <div v-if="lobbyStore.players.length < 2" class="lobby-waiting-hint">
+            <div
+              v-if="lobbyStore.players.length < 2"
+              class="lobby-waiting-hint"
+            >
               Warte auf zweiten Spieler …
             </div>
           </div>
@@ -155,8 +284,15 @@
             class="code-submit"
             :disabled="lobbyStore.players.length < 2"
             @click="lobbyStore.setReady()"
-          >Bereit →</button>
-          <button class="lobby-leave-btn" @click="leaveLobby">← Verlassen</button>
+          >
+            Bereit →
+          </button>
+          <button
+            class="lobby-leave-btn"
+            @click="leaveLobby"
+          >
+            ← Verlassen
+          </button>
         </template>
       </div>
     </div>
@@ -168,19 +304,40 @@
       @click.self="showLocalModal = false"
     >
       <div class="modal modal-local">
-        <button class="modal-close" @click="showLocalModal = false">✕</button>
-        <div class="modal-title" style="color: var(--violet)">Local</div>
-        <div class="modal-sub">Hot-Seat · Same Device</div>
+        <button
+          class="modal-close"
+          @click="showLocalModal = false"
+        >
+          ✕
+        </button>
+        <div
+          class="modal-title"
+          style="color: var(--violet)"
+        >
+          Local
+        </div>
+        <div class="modal-sub">
+          Hot-Seat · Same Device
+        </div>
         <div class="modal-btn-row">
-          <button class="modal-action modal-action-violet" @click="quickMatch">
+          <button
+            class="modal-action modal-action-violet"
+            @click="quickMatch"
+          >
             Quick Match
             <span class="modal-action-label">Jump straight in · Random stage</span>
           </button>
-          <button class="modal-action modal-action-violet" @click="stageSelect">
+          <button
+            class="modal-action modal-action-violet"
+            @click="stageSelect"
+          >
             Stage Select
             <span class="modal-action-label">Choose your battlefield</span>
           </button>
-          <button class="modal-action modal-action-violet" @click="training">
+          <button
+            class="modal-action modal-action-violet"
+            @click="training"
+          >
             Training Grounds
             <span class="modal-action-label">Zone 1 · Learn the Echo System</span>
           </button>
@@ -190,14 +347,16 @@
 
     <!-- Tweaks Panel -->
     <div class="tweaks-panel">
-      <div class="tweaks-title">// Tweaks</div>
+      <div class="tweaks-title">
+        // Tweaks
+      </div>
       <div class="tweak-row">
         <span class="tweak-label">Scanlines</span>
         <div
           class="tweak-toggle"
           :class="{ on: tweaks.scanlines }"
           @click="tweaks.scanlines = !tweaks.scanlines"
-        ></div>
+        />
       </div>
       <div class="tweak-row">
         <span class="tweak-label">Glitch</span>
@@ -205,7 +364,7 @@
           class="tweak-toggle"
           :class="{ on: tweaks.glitch }"
           @click="tweaks.glitch = !tweaks.glitch"
-        ></div>
+        />
       </div>
       <div class="tweak-row">
         <span class="tweak-label">Color Mode</span>
@@ -214,9 +373,15 @@
           :value="tweaks.colorMode"
           @change="onColorModeChange"
         >
-          <option value="default">Default</option>
-          <option value="high-contrast">High Contrast</option>
-          <option value="void">Void</option>
+          <option value="default">
+            Default
+          </option>
+          <option value="high-contrast">
+            High Contrast
+          </option>
+          <option value="void">
+            Void
+          </option>
         </select>
       </div>
       <div class="tweak-row">
@@ -225,7 +390,7 @@
           class="tweak-toggle"
           :class="{ on: tweaks.blobFx }"
           @click="tweaks.blobFx = !tweaks.blobFx"
-        ></div>
+        />
       </div>
     </div>
   </div>
