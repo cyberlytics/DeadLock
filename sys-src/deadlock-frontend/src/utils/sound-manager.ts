@@ -5,7 +5,6 @@ const SFX_DURATION: Partial<Record<string, number>> = {
   arrow: 1.0,
 }
 
-// Skip leading silence in files (seconds)
 const SFX_OFFSET: Partial<Record<string, number>> = {
   arrow: 0.15,
 }
@@ -18,6 +17,7 @@ const SFX_FILES: Record<string, string> = {
   goalReached:    '/sounds/Win.wav',
   trap:           '/sounds/Trap.wav',
   arrow:          '/sounds/Pfeil.wav',
+  arrowHit:       '/sounds/Pfeil_getroffen.wav',
   block:          '/sounds/Block.wav',
   ghostHit:       '/sounds/Ghost_hit.wav',
   ghostDie:       '/sounds/Geist_stirbt.wav',
@@ -45,6 +45,8 @@ class SoundManager {
 
   private music: HTMLAudioElement | null = null
   private currentMusicKey: string | null = null
+  private pendingMusicKey: string | null = null
+  private pendingMusicStartAt = 0
   private muted = false
   private sfxVolume = 0.7
   private musicVolume = 0.35
@@ -94,7 +96,11 @@ class SoundManager {
     this.music.loop = true
     this.music.volume = this.muted ? 0 : this.musicVolume
     if (startAt > 0) this.music.currentTime = startAt
-    this.music.play().catch(() => undefined)
+    this.music.play().catch(() => {
+      // Browser blocked autoplay — remember and retry on first interaction
+      this.pendingMusicKey = key
+      this.pendingMusicStartAt = startAt
+    })
     this.currentMusicKey = key
   }
 
@@ -117,11 +123,23 @@ class SoundManager {
   }
 
   stopMusic() {
+    this.pendingMusicKey = null
     if (this.music) {
       try { this.music.pause() } catch { /* jsdom */ }
       this.music.currentTime = 0
       this.music = null
       this.currentMusicKey = null
+    }
+  }
+
+  resumeContext() {
+    this.ctx?.resume().catch(() => undefined)
+    if (this.pendingMusicKey) {
+      const key = this.pendingMusicKey
+      const startAt = this.pendingMusicStartAt
+      this.pendingMusicKey = null
+      this.currentMusicKey = null
+      this.playMusic(key, startAt)
     }
   }
 
@@ -141,13 +159,7 @@ class SoundManager {
     if (this.music && !this.muted) this.music.volume = this.musicVolume
   }
 
-  isMuted() {
-    return this.muted
-  }
-
-  resumeContext() {
-    this.ctx?.resume().catch(() => undefined)
-  }
+  isMuted() { return this.muted }
 }
 
 export const soundManager = new SoundManager()
