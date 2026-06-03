@@ -26,20 +26,19 @@ const MUSIC_FILES: Record<string, string> = {
   defender:  '/sounds/Verteidiger_loop.mp3',
 }
 
-const MUSIC_VOLUME = 0.35
-const SFX_VOLUME   = 0.7
-
 class SoundManager {
   private sfx: Map<string, HTMLAudioElement> = new Map()
   private music: HTMLAudioElement | null = null
   private currentMusicKey: string | null = null
   private muted = false
+  private sfxVolume = 0.7
+  private musicVolume = 0.35
 
   preload() {
     for (const [key, src] of Object.entries(SFX_FILES)) {
       const audio = new Audio(src)
       audio.preload = 'auto'
-      audio.volume = SFX_VOLUME
+      audio.volume = this.sfxVolume
       this.sfx.set(key, audio)
     }
   }
@@ -49,7 +48,7 @@ class SoundManager {
     const src = this.sfx.get(key)
     if (!src) return
     const clone = src.cloneNode() as HTMLAudioElement
-    clone.volume = SFX_VOLUME
+    clone.volume = this.sfxVolume
     clone.play().catch(() => undefined)
   }
 
@@ -60,7 +59,7 @@ class SoundManager {
     if (!src) return
     this.music = new Audio(src)
     this.music.loop = true
-    this.music.volume = this.muted ? 0 : MUSIC_VOLUME
+    this.music.volume = this.muted ? 0 : this.musicVolume
     this.music.play().catch(() => undefined)
     this.currentMusicKey = key
   }
@@ -76,7 +75,16 @@ class SoundManager {
 
   setMuted(value: boolean) {
     this.muted = value
-    if (this.music) this.music.volume = value ? 0 : MUSIC_VOLUME
+    if (this.music) this.music.volume = value ? 0 : this.musicVolume
+  }
+
+  setSfxVolume(value: number) {
+    this.sfxVolume = Math.max(0, Math.min(1, value))
+  }
+
+  setMusicVolume(value: number) {
+    this.musicVolume = Math.max(0, Math.min(1, value))
+    if (this.music && !this.muted) this.music.volume = this.musicVolume
   }
 
   isMuted() {

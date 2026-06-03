@@ -251,6 +251,37 @@
           @click="tweaks.blobFx = !tweaks.blobFx"
         ></div>
       </div>
+      <div class="tweaks-divider"></div>
+      <div class="tweak-row">
+        <span class="tweak-label">Musik</span>
+        <div
+          class="tweak-toggle"
+          :class="{ on: tweaks.musicOn }"
+          @click="onMusicToggle"
+        ></div>
+      </div>
+      <div class="tweak-row tweak-row--col">
+        <span class="tweak-label">SFX</span>
+        <input
+          class="tweak-slider"
+          type="range"
+          min="0"
+          max="100"
+          :value="tweaks.sfxVolume"
+          @input="onSfxVolume"
+        />
+      </div>
+      <div class="tweak-row tweak-row--col">
+        <span class="tweak-label">Musik-Lautstärke</span>
+        <input
+          class="tweak-slider"
+          type="range"
+          min="0"
+          max="100"
+          :value="tweaks.musicVolume"
+          @input="onMusicVolume"
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -294,6 +325,9 @@ const tweaks = reactive({
   glitch: true,
   colorMode: 'default',
   blobFx: true,
+  musicOn: true,
+  sfxVolume: 70,
+  musicVolume: 35,
 })
 
 onMounted(() => {
@@ -302,8 +336,28 @@ onMounted(() => {
     Object.assign(tweaks, saved)
     applyColorMode(tweaks.colorMode)
   } catch { /* ignore */ }
-  soundManager.playMusic('menu')
+  soundManager.setMusicVolume(tweaks.musicVolume / 100)
+  soundManager.setSfxVolume(tweaks.sfxVolume / 100)
+  soundManager.setMuted(!tweaks.musicOn)
+  if (tweaks.musicOn) soundManager.playMusic('menu')
 })
+
+function onMusicToggle() {
+  tweaks.musicOn = !tweaks.musicOn
+  soundManager.setMuted(!tweaks.musicOn)
+  if (tweaks.musicOn) soundManager.playMusic('menu')
+  else soundManager.stopMusic()
+}
+
+function onSfxVolume(e: Event) {
+  tweaks.sfxVolume = Number((e.target as HTMLInputElement).value)
+  soundManager.setSfxVolume(tweaks.sfxVolume / 100)
+}
+
+function onMusicVolume(e: Event) {
+  tweaks.musicVolume = Number((e.target as HTMLInputElement).value)
+  soundManager.setMusicVolume(tweaks.musicVolume / 100)
+}
 
 onUnmounted(() => {
   soundManager.stopMusic()
@@ -775,6 +829,18 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
   font-size: 10px; padding: 3px 6px; cursor: pointer; outline: none;
 }
 .tweak-select option { background: var(--bg); }
+
+.tweaks-divider {
+  height: 1px; background: rgba(240,237,230,0.15); margin: 8px 0;
+}
+
+.tweak-row--col {
+  flex-direction: column; align-items: flex-start; gap: 6px;
+}
+
+.tweak-slider {
+  width: 100%; height: 4px; cursor: pointer; accent-color: var(--teal);
+}
 
 /* — LOBBY IN MODAL — */
 .lobby-invite-wrap { margin-bottom: 20px; }
