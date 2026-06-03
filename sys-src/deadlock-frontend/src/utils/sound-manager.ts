@@ -5,6 +5,11 @@ const SFX_DURATION: Partial<Record<string, number>> = {
   arrow: 1.0,
 }
 
+// Skip leading silence in files (seconds)
+const SFX_OFFSET: Partial<Record<string, number>> = {
+  arrow: 0.15,
+}
+
 const SFX_FILES: Record<string, string> = {
   jump:           '/sounds/Jump.wav',
   land:           '/sounds/Landung.wav',
@@ -68,12 +73,15 @@ class SoundManager {
     const buf = this.buffers.get(key)
     if (!buf || !this.ctx || !this.gainNode) return
 
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => undefined)
+
     const source = this.ctx.createBufferSource()
     source.buffer = buf
     source.connect(this.gainNode)
 
+    const offset = SFX_OFFSET[key] ?? 0
     const maxDuration = SFX_DURATION[key]
-    source.start(0)
+    source.start(0, offset)
     if (maxDuration) source.stop(this.ctx.currentTime + maxDuration)
   }
 
