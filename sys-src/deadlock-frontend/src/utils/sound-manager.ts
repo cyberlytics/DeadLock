@@ -87,7 +87,7 @@ class SoundManager {
     if (maxDuration) setTimeout(() => { clone.pause() }, maxDuration * 1000)
   }
 
-  playMusic(key: string) {
+  playMusic(key: string, startAt = 0) {
     if (this.currentMusicKey === key) return
     this.stopMusic()
     const src = MUSIC_FILES[key]
@@ -95,8 +95,27 @@ class SoundManager {
     this.music = new Audio(src)
     this.music.loop = true
     this.music.volume = this.muted ? 0 : this.musicVolume
+    if (startAt > 0) this.music.currentTime = startAt
     this.music.play().catch(() => undefined)
     this.currentMusicKey = key
+  }
+
+  fadeOutMusic(durationMs = 1500) {
+    const track = this.music
+    if (!track) return
+    const steps = 30
+    const stepMs = durationMs / steps
+    const startVolume = track.volume
+    let step = 0
+    const timer = setInterval(() => {
+      step++
+      if (!this.music || this.music !== track || step >= steps) {
+        clearInterval(timer)
+        this.stopMusic()
+        return
+      }
+      this.music.volume = Math.max(0, startVolume * (1 - step / steps))
+    }, stepMs)
   }
 
   stopMusic() {

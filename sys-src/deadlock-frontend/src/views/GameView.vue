@@ -175,7 +175,7 @@ async function initLocalGame(mapId: string) {
   await engine.init()
   await engine.loadMap(mapId)
   soundManager.play('gameStart')
-  soundManager.playMusic('attacker')
+  soundManager.playMusic('attacker', 18)
   engine.start(
     (n) => { roundsCompleted.value = n },
     () => { soundManager.stopMusic(); router.push('/') },
@@ -263,7 +263,7 @@ async function startOnlineGame(mapId: string) {
   await engine.loadMap(mapId)
   waitingMessage.value = null
   soundManager.play('gameStart')
-  soundManager.playMusic('attacker')
+  soundManager.playMusic('attacker', 18)
 }
 
 // ── Online attacker loop ───────────────────────────────────────────────────
@@ -354,7 +354,7 @@ function onHud(s: GameHudUpdate) {
   const prev = phase.value
   phase.value = s.phase
   if (s.phase === 'defender' && prev !== 'defender') soundManager.playMusic('defender')
-  if (s.phase === 'attacker'  && prev !== 'attacker')  soundManager.playMusic('attacker')
+  if (s.phase === 'attacker'  && prev !== 'attacker')  soundManager.playMusic('attacker', 18)
   if (s.phase === 'transition') {
     weaponState.value = null
     return

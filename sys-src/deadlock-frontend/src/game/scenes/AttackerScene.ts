@@ -420,6 +420,7 @@ export class AttackerScene {
   private startCountdown() {
     this.goalReached = true
     soundManager.play('goalReached')
+    soundManager.fadeOutMusic(1800)
     this.replayData = {
       frames: this.frames,
       mapId: this.mapData.id,
