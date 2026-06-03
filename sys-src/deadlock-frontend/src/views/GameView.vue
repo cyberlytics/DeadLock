@@ -32,6 +32,29 @@
     <div v-if="waitingMessage" class="waiting-overlay">
       <p class="waiting-text">{{ waitingMessage }}</p>
     </div>
+    <!-- ESC Pause Menu -->
+    <div v-if="paused" class="pause-overlay" @click.self="paused = false">
+      <div class="pause-card">
+        <div class="pause-title">PAUSE</div>
+        <div class="pause-section">
+          <div class="pause-row">
+            <span class="pause-label">Musik</span>
+            <div class="tweak-toggle" :class="{ on: soundSettings.musicOn }" @click="onPauseMusicToggle"></div>
+          </div>
+          <div class="pause-row pause-row--col">
+            <span class="pause-label">SFX-Lautstärke</span>
+            <input class="pause-slider" type="range" min="0" max="100" :value="soundSettings.sfxVolume" @input="onPauseSfx" />
+          </div>
+          <div class="pause-row pause-row--col">
+            <span class="pause-label">Musik-Lautstärke</span>
+            <input class="pause-slider" type="range" min="0" max="100" :value="soundSettings.musicVolume" @input="onPauseMusic" />
+          </div>
+        </div>
+        <button class="pause-btn pause-btn--resume" @click="paused = false">Weiter spielen →</button>
+        <button class="pause-btn pause-btn--exit" @click="onGameOverExit">← Zum Hauptmenü</button>
+      </div>
+    </div>
+
     <div v-if="gameOverWinner" class="waiting-overlay game-over-overlay">
       <p class="waiting-text">{{ gameOverWinner === 'attacker' ? 'ANGREIFER GEWINNT' : 'VERTEIDIGER GEWINNT' }}</p>
       <div class="vote-status">
@@ -47,7 +70,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick, onUnmounted, shallowRef, watch } from 'vue'
+import { ref, reactive, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MapSelection from '@/components/MapSelection.vue'
 import RoundProgressHUD from '@/components/RoundProgressHUD.vue'
@@ -81,6 +104,61 @@ const hitFlashing = ref(false)
 
 let engine: GameEngine | null = null
 
+const paused = ref(false)
+
+const soundSettings = reactive({
+  musicOn: true,
+  sfxVolume: 70,
+  musicVolume: 35,
+})
+
+function loadSoundSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('dl-tweaks') || '{}')
+    if (saved.musicOn !== undefined) soundSettings.musicOn = saved.musicOn
+    if (saved.sfxVolume !== undefined) soundSettings.sfxVolume = saved.sfxVolume
+    if (saved.musicVolume !== undefined) soundSettings.musicVolume = saved.musicVolume
+  } catch { /* ignore */ }
+}
+
+function saveSoundSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('dl-tweaks') || '{}')
+    localStorage.setItem('dl-tweaks', JSON.stringify({ ...saved, ...soundSettings }))
+  } catch { /* ignore */ }
+}
+
+function onPauseMusicToggle() {
+  soundSettings.musicOn = !soundSettings.musicOn
+  soundManager.setMuted(!soundSettings.musicOn)
+  if (!soundSettings.musicOn) soundManager.stopMusic()
+  saveSoundSettings()
+}
+
+function onPauseSfx(e: Event) {
+  soundSettings.sfxVolume = Number((e.target as HTMLInputElement).value)
+  soundManager.setSfxVolume(soundSettings.sfxVolume / 100)
+  saveSoundSettings()
+}
+
+function onPauseMusic(e: Event) {
+  soundSettings.musicVolume = Number((e.target as HTMLInputElement).value)
+  soundManager.setMusicVolume(soundSettings.musicVolume / 100)
+  saveSoundSettings()
+}
+
+function onEscKey(e: KeyboardEvent) {
+  if (e.key === 'Escape' && !gameOverWinner.value) paused.value = !paused.value
+}
+
+onMounted(() => {
+  loadSoundSettings()
+  soundManager.setMuted(!soundSettings.musicOn)
+  soundManager.setSfxVolume(soundSettings.sfxVolume / 100)
+  soundManager.setMusicVolume(soundSettings.musicVolume / 100)
+  window.addEventListener('keydown', onEscKey)
+})
+
 // ── Local mode ─────────────────────────────────────────────────────────────
 
 if (!isOnline) {
@@ -96,9 +174,11 @@ async function initLocalGame(mapId: string) {
   engine = new GameEngine(canvasRef.value)
   await engine.init()
   await engine.loadMap(mapId)
+  soundManager.play('gameStart')
+  soundManager.playMusic('attacker')
   engine.start(
     (n) => { roundsCompleted.value = n },
-    () => { router.push('/') },
+    () => { soundManager.stopMusic(); router.push('/') },
     onHud,
   )
 }
@@ -271,7 +351,10 @@ function onGameOverExit() {
 // ── HUD callbacks (local mode) ──────────────────────────────────────────────
 
 function onHud(s: GameHudUpdate) {
+  const prev = phase.value
   phase.value = s.phase
+  if (s.phase === 'defender' && prev !== 'defender') soundManager.playMusic('defender')
+  if (s.phase === 'attacker'  && prev !== 'attacker')  soundManager.playMusic('attacker')
   if (s.phase === 'transition') {
     weaponState.value = null
     return
@@ -298,10 +381,73 @@ function onWeaponSelect(kind: WeaponKind) {
   engine?.selectWeapon(kind)
 }
 
-onUnmounted(() => engine?.destroy())
+onUnmounted(() => {
+  engine?.destroy()
+  window.removeEventListener('keydown', onEscKey)
+  soundManager.stopMusic()
+})
 </script>
 
 <style scoped>
+/* ── Pause Menu ─────────────────────────────────────────────────────────── */
+.pause-overlay {
+  position: fixed; inset: 0; z-index: 80;
+  background: rgba(26, 26, 24, 0.85);
+  display: flex; align-items: center; justify-content: center;
+}
+.pause-card {
+  background: #2C2C2A; border: 3px solid #F0EDE6;
+  padding: 40px 48px; min-width: 320px; position: relative;
+}
+.pause-card::after {
+  content: ''; position: absolute; bottom: -7px; right: -7px;
+  width: 100%; height: 100%; border: 3px solid #1D9E75; z-index: -1;
+}
+.pause-title {
+  font-size: 28px; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: #F0EDE6; margin-bottom: 28px;
+}
+.pause-section { margin-bottom: 28px; }
+.pause-row {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 16px; gap: 12px;
+}
+.pause-row--col { flex-direction: column; align-items: flex-start; gap: 8px; }
+.pause-label {
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  color: #9B9891; letter-spacing: 0.18em; text-transform: uppercase;
+}
+.pause-slider {
+  width: 100%; accent-color: #1D9E75; cursor: pointer;
+}
+.tweak-toggle {
+  width: 36px; height: 20px; border: 2px solid #9B9891;
+  background: transparent; cursor: pointer; position: relative;
+  flex-shrink: 0; transition: border-color 0.15s;
+}
+.tweak-toggle.on { border-color: #1D9E75; }
+.tweak-toggle::after {
+  content: ''; position: absolute; top: 2px; left: 2px;
+  width: 12px; height: 12px; background: #9B9891;
+  transition: left 0.15s, background 0.15s;
+}
+.tweak-toggle.on::after { left: 18px; background: #1D9E75; }
+.pause-btn {
+  display: block; width: 100%; margin-top: 10px;
+  font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase; padding: 13px;
+  border: 3px solid; cursor: pointer; transition: background 0.12s, color 0.12s;
+}
+.pause-btn--resume {
+  border-color: #1D9E75; background: #1D9E75; color: #2C2C2A;
+}
+.pause-btn--resume:hover { background: transparent; color: #1D9E75; }
+.pause-btn--exit {
+  border-color: #9B9891; background: transparent; color: #9B9891;
+}
+.pause-btn--exit:hover { background: #9B9891; color: #2C2C2A; }
+
+/* ── Game container ─────────────────────────────────────────────────────── */
 .game-container {
   position: fixed; inset: 0;
   background: #1A1A18;

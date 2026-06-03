@@ -1,3 +1,7 @@
+const SFX_DURATION: Partial<Record<string, number>> = {
+  arrow: 1.0,
+}
+
 const SFX_FILES: Record<string, string> = {
   jump:           '/sounds/Jump.wav',
   land:           '/sounds/Landung.wav',
@@ -50,6 +54,8 @@ class SoundManager {
     const clone = src.cloneNode() as HTMLAudioElement
     clone.volume = this.sfxVolume
     clone.play().catch(() => undefined)
+    const maxDuration = SFX_DURATION[key]
+    if (maxDuration) setTimeout(() => { clone.pause() }, maxDuration * 1000)
   }
 
   playMusic(key: string) {
