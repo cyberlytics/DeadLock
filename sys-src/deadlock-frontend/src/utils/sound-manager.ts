@@ -1,11 +1,8 @@
+// SFX played via Web Audio API (zero latency after preload)
+// Music played via HTMLAudioElement (easier looping + seeking)
+
 const SFX_DURATION: Partial<Record<string, number>> = {
   arrow: 1.0,
-}
-
-// Sounds that need a pre-loaded pool to avoid clone latency
-const SFX_POOL_SIZE: Partial<Record<string, number>> = {
-  arrow: 4,
-  jump:  3,
 }
 
 const SFX_FILES: Record<string, string> = {
@@ -37,8 +34,10 @@ const MUSIC_FILES: Record<string, string> = {
 }
 
 class SoundManager {
-  private sfx: Map<string, HTMLAudioElement> = new Map()
-  private pool: Map<string, HTMLAudioElement[]> = new Map()
+  private ctx: AudioContext | null = null
+  private buffers: Map<string, AudioBuffer> = new Map()
+  private gainNode: GainNode | null = null
+
   private music: HTMLAudioElement | null = null
   private currentMusicKey: string | null = null
   private muted = false
@@ -46,45 +45,36 @@ class SoundManager {
   private musicVolume = 0.35
 
   preload() {
+    try {
+      this.ctx = new AudioContext()
+      this.gainNode = this.ctx.createGain()
+      this.gainNode.gain.value = this.sfxVolume
+      this.gainNode.connect(this.ctx.destination)
+    } catch {
+      return
+    }
+
     for (const [key, src] of Object.entries(SFX_FILES)) {
-      const poolSize = SFX_POOL_SIZE[key]
-      if (poolSize) {
-        const instances = Array.from({ length: poolSize }, () => {
-          const a = new Audio(src)
-          a.preload = 'auto'
-          a.volume = this.sfxVolume
-          return a
-        })
-        this.pool.set(key, instances)
-      } else {
-        const audio = new Audio(src)
-        audio.preload = 'auto'
-        audio.volume = this.sfxVolume
-        this.sfx.set(key, audio)
-      }
+      fetch(src)
+        .then(r => r.arrayBuffer())
+        .then(buf => this.ctx!.decodeAudioData(buf))
+        .then(decoded => this.buffers.set(key, decoded))
+        .catch(() => undefined)
     }
   }
 
   play(key: string) {
     if (this.muted) return
+    const buf = this.buffers.get(key)
+    if (!buf || !this.ctx || !this.gainNode) return
+
+    const source = this.ctx.createBufferSource()
+    source.buffer = buf
+    source.connect(this.gainNode)
+
     const maxDuration = SFX_DURATION[key]
-
-    const pooled = this.pool.get(key)
-    if (pooled) {
-      const free = pooled.find(a => a.paused || a.ended) ?? pooled[0]
-      free.currentTime = 0
-      free.volume = this.sfxVolume
-      free.play().catch(() => undefined)
-      if (maxDuration) setTimeout(() => { free.pause() }, maxDuration * 1000)
-      return
-    }
-
-    const src = this.sfx.get(key)
-    if (!src) return
-    const clone = src.cloneNode() as HTMLAudioElement
-    clone.volume = this.sfxVolume
-    clone.play().catch(() => undefined)
-    if (maxDuration) setTimeout(() => { clone.pause() }, maxDuration * 1000)
+    source.start(0)
+    if (maxDuration) source.stop(this.ctx.currentTime + maxDuration)
   }
 
   playMusic(key: string, startAt = 0) {
@@ -120,7 +110,7 @@ class SoundManager {
 
   stopMusic() {
     if (this.music) {
-      try { this.music.pause() } catch { /* jsdom / unsupported */ }
+      try { this.music.pause() } catch { /* jsdom */ }
       this.music.currentTime = 0
       this.music = null
       this.currentMusicKey = null
@@ -129,11 +119,13 @@ class SoundManager {
 
   setMuted(value: boolean) {
     this.muted = value
+    if (this.gainNode) this.gainNode.gain.value = value ? 0 : this.sfxVolume
     if (this.music) this.music.volume = value ? 0 : this.musicVolume
   }
 
   setSfxVolume(value: number) {
     this.sfxVolume = Math.max(0, Math.min(1, value))
+    if (this.gainNode && !this.muted) this.gainNode.gain.value = this.sfxVolume
   }
 
   setMusicVolume(value: number) {
@@ -143,6 +135,10 @@ class SoundManager {
 
   isMuted() {
     return this.muted
+  }
+
+  resumeContext() {
+    this.ctx?.resume().catch(() => undefined)
   }
 }
 

@@ -9,9 +9,18 @@ import { useAuthStore } from '@/stores/auth';
 import { soundManager } from '@/utils/sound-manager';
 
 const auth = useAuthStore();
+
+function onFirstInteraction() {
+  soundManager.resumeContext();
+  window.removeEventListener('pointerdown', onFirstInteraction);
+  window.removeEventListener('keydown', onFirstInteraction);
+}
+
 onMounted(() => {
   auth.fetchMe();
   soundManager.preload();
+  window.addEventListener('pointerdown', onFirstInteraction);
+  window.addEventListener('keydown', onFirstInteraction);
 });
 </script>
 
