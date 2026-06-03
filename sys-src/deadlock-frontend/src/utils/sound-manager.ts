@@ -11,8 +11,8 @@ const SFX_OFFSET: Partial<Record<string, number>> = {
 
 // Per-sound volume multiplier (applied on top of global sfxVolume)
 const SFX_GAIN: Partial<Record<string, number>> = {
-  land:     2.0,
-  landHard: 2.5,
+  land:     3.5,
+  landHard: 4.0,
 }
 
 const SFX_FILES: Record<string, string> = {
