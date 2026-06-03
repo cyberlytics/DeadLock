@@ -9,6 +9,12 @@ const SFX_OFFSET: Partial<Record<string, number>> = {
   arrow: 0.15,
 }
 
+// Per-sound volume multiplier (applied on top of global sfxVolume)
+const SFX_GAIN: Partial<Record<string, number>> = {
+  land:     2.0,
+  landHard: 2.5,
+}
+
 const SFX_FILES: Record<string, string> = {
   jump:           '/sounds/Jump.wav',
   land:           '/sounds/Landung.wav',
@@ -79,7 +85,16 @@ class SoundManager {
 
     const source = this.ctx.createBufferSource()
     source.buffer = buf
-    source.connect(this.gainNode)
+
+    const perSoundGain = SFX_GAIN[key]
+    if (perSoundGain) {
+      const gainNode = this.ctx.createGain()
+      gainNode.gain.value = perSoundGain
+      source.connect(gainNode)
+      gainNode.connect(this.gainNode)
+    } else {
+      source.connect(this.gainNode)
+    }
 
     const offset = SFX_OFFSET[key] ?? 0
     const maxDuration = SFX_DURATION[key]
