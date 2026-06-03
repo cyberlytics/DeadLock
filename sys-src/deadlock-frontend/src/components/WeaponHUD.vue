@@ -12,7 +12,10 @@
       <span class="hotkey">{{ w.hotkey }}</span>
       <!-- v-html ist hier sicher: die SVGs sind als ?raw aus dem eigenen Bundle importiert,
            keine User-Eingabe. So greift `currentColor` und das Icon färbt sich mit dem Button. -->
-      <span class="icon" v-html="w.icon" />
+      <span
+        class="icon"
+        v-html="w.icon"
+      />
       <span class="label">{{ w.label }}</span>
       <span class="count">{{ state.inventory[w.kind] }}</span>
     </button>

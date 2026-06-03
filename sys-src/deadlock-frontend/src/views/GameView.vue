@@ -4,7 +4,11 @@
     @confirm="onMapConfirm"
     @cancel="router.push('/')"
   />
-  <div v-else :key="gameKey" class="game-container">
+  <div
+    v-else
+    :key="gameKey"
+    class="game-container"
+  >
     <canvas ref="canvasRef" />
     <RoundProgressHUD
       class="hud-overlay"
@@ -29,18 +33,45 @@
       @animationend="hitFlashing = false"
     />
     <!-- Online-only overlays: canvas is never unmounted between phases -->
-    <div v-if="waitingMessage" class="waiting-overlay">
-      <p class="waiting-text">{{ waitingMessage }}</p>
+    <div
+      v-if="waitingMessage"
+      class="waiting-overlay"
+    >
+      <p class="waiting-text">
+        {{ waitingMessage }}
+      </p>
     </div>
-    <div v-if="gameOverWinner" class="waiting-overlay game-over-overlay">
-      <p class="waiting-text">{{ gameOverWinner === 'attacker' ? 'ANGREIFER GEWINNT' : 'VERTEIDIGER GEWINNT' }}</p>
+    <div
+      v-if="gameOverWinner"
+      class="waiting-overlay game-over-overlay"
+    >
+      <p class="waiting-text">
+        {{ gameOverWinner === 'attacker' ? 'ANGREIFER GEWINNT' : 'VERTEIDIGER GEWINNT' }}
+      </p>
       <div class="vote-status">
-        <span v-if="myVoted" class="vote-label">Du hast abgestimmt ✓</span>
-        <span v-if="opponentVoted" class="opponent-voted vote-label">Gegner hat abgestimmt ✓</span>
+        <span
+          v-if="myVoted"
+          class="vote-label"
+        >Du hast abgestimmt ✓</span>
+        <span
+          v-if="opponentVoted"
+          class="opponent-voted vote-label"
+        >Gegner hat abgestimmt ✓</span>
       </div>
       <div class="game-over-actions">
-        <button class="game-over-btn restart-btn" :disabled="myVoted" @click="onRestartVoteClick">Neu starten</button>
-        <button class="game-over-btn exit-btn" @click="onGameOverExit">Zum Hauptmenü</button>
+        <button
+          class="game-over-btn restart-btn"
+          :disabled="myVoted"
+          @click="onRestartVoteClick"
+        >
+          Neu starten
+        </button>
+        <button
+          class="game-over-btn exit-btn"
+          @click="onGameOverExit"
+        >
+          Zum Hauptmenü
+        </button>
       </div>
     </div>
   </div>

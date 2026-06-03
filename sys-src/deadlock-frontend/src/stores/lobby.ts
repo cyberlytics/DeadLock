@@ -11,7 +11,7 @@ interface LobbyPlayer {
   status: PlayerStatus
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 function makeChannel<T>() {
   const queue: T[] = []
   let listener: ((item: T) => void) | null = null

@@ -17,7 +17,7 @@ export function markSaved(state: PlaytestState): PlaytestState {
   return { ...state, saved: true };
 }
 
-export function resetPlaytest(state: PlaytestState): PlaytestState {
+export function resetPlaytest(_state: PlaytestState): PlaytestState {
   return { completed: false, saved: false };
 }
 

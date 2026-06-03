@@ -8,16 +8,38 @@
   >
     <defs>
       <!-- Glow-Filter für abgeschlossene Kreise -->
-      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-        <feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur" />
+      <filter
+        id="glow"
+        x="-50%"
+        y="-50%"
+        width="200%"
+        height="200%"
+      >
+        <feGaussianBlur
+          in="SourceGraphic"
+          stdDeviation="3"
+          result="blur"
+        />
         <feMerge>
           <feMergeNode in="blur" />
           <feMergeNode in="SourceGraphic" />
         </feMerge>
       </filter>
       <!-- Drop-Shadow für alle Elemente -->
-      <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#000" flood-opacity="0.6" />
+      <filter
+        id="shadow"
+        x="-30%"
+        y="-30%"
+        width="160%"
+        height="160%"
+      >
+        <feDropShadow
+          dx="0"
+          dy="1"
+          stdDeviation="2"
+          flood-color="#000"
+          flood-opacity="0.6"
+        />
       </filter>
     </defs>
 
@@ -37,7 +59,10 @@
     />
 
     <!-- Kreise -->
-    <g v-for="c in circles" :key="`circle-${c.index}`">
+    <g
+      v-for="c in circles"
+      :key="`circle-${c.index}`"
+    >
       <!-- Kreis-Fläche -->
       <circle
         :cx="c.cx"
