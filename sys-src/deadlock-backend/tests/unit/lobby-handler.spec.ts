@@ -53,7 +53,7 @@ function makeTestDoubles(socketId = 'socket-1') {
 
 beforeEach(() => {
   lobbies.clear()
-  lobbies.set(LOBBY_ID, { players: [], matchStarted: false })
+  lobbies.set(LOBBY_ID, { players: [], matchStarted: false, name: 'Test Room', isPrivate: false })
   restartVotes.clear()
 })
 afterEach(() => { lobbies.clear(); restartVotes.clear() })
@@ -177,6 +177,56 @@ describe('player-ready', () => {
       trigger('player-ready', { lobbyId: 'XXXXXX' }),
     ).not.toThrow()
     expect(broadcasts.some(b => b.event === 'match-start')).toBe(false)
+  })
+})
+
+describe('join-lobby — password protection', () => {
+  const PRIVATE_ID = 'PRIV99'
+
+  beforeEach(() => {
+    lobbies.set(PRIVATE_ID, {
+      players: [],
+      matchStarted: false,
+      name: 'Secret Room',
+      isPrivate: true,
+      password: 'secret123',
+    })
+  })
+  afterEach(() => { lobbies.delete(PRIVATE_ID) })
+
+  it('allows joining a private lobby with the correct password', () => {
+    const { trigger, broadcasts } = makeTestDoubles()
+    trigger('join-lobby', { lobbyId: PRIVATE_ID, playerName: 'Alice', password: 'secret123' })
+
+    expect(lobbies.get(PRIVATE_ID)!.players).toHaveLength(1)
+    expect(broadcasts.some(b => b.event === 'lobby-update')).toBe(true)
+  })
+
+  it('emits lobby-error with code WRONG_PASSWORD when password is incorrect', () => {
+    const { trigger, socketEmitted } = makeTestDoubles()
+    trigger('join-lobby', { lobbyId: PRIVATE_ID, playerName: 'Alice', password: 'wrongpass' })
+
+    const err = socketEmitted.find(e => e.event === 'lobby-error')
+    expect(err).toBeDefined()
+    expect((err?.args[0] as { code?: string })?.code).toBe('WRONG_PASSWORD')
+    expect(lobbies.get(PRIVATE_ID)!.players).toHaveLength(0)
+  })
+
+  it('emits lobby-error with code WRONG_PASSWORD when no password is provided for a private lobby', () => {
+    const { trigger, socketEmitted } = makeTestDoubles()
+    trigger('join-lobby', { lobbyId: PRIVATE_ID, playerName: 'Alice' })
+
+    const err = socketEmitted.find(e => e.event === 'lobby-error')
+    expect(err).toBeDefined()
+    expect((err?.args[0] as { code?: string })?.code).toBe('WRONG_PASSWORD')
+  })
+
+  it('allows joining a public lobby without a password', () => {
+    const { trigger, broadcasts } = makeTestDoubles()
+    trigger('join-lobby', { lobbyId: LOBBY_ID, playerName: 'Alice' })
+
+    expect(lobbies.get(LOBBY_ID)!.players).toHaveLength(1)
+    expect(broadcasts.some(b => b.event === 'lobby-update')).toBe(true)
   })
 })
 
