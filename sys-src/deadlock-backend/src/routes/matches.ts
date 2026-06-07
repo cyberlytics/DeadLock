@@ -17,6 +17,39 @@ interface MatchPayload {
   duration_seconds: number;
 }
 
+router.get('/me', requireAuth, async (req: AuthRequest, res) => {
+  const page = Math.max(1, Number(req.query.page ?? 1))
+  const limit = 20
+  const skip = (page - 1) * limit
+  const result = req.query.result as string | undefined
+
+  const filter: Record<string, unknown> = {
+    userId: new mongoose.Types.ObjectId(req.userId),
+  }
+  if (result && ['win', 'loss', 'draw'].includes(result)) {
+    filter.result = result
+  }
+
+  const matches = await MatchModel.find(filter)
+    .sort({ createdAt: -1 })
+    .skip(skip)
+    .limit(limit)
+    .lean()
+
+  res.json(matches.map(m => ({
+    id: m._id.toString(),
+    mapId: m.mapId,
+    mode: m.mode,
+    result: m.result,
+    roundsPlayed: m.roundsPlayed,
+    roundsWonAttacker: m.roundsWonAttacker,
+    roundsWonDefender: m.roundsWonDefender,
+    durationSeconds: m.durationSeconds,
+    flagged: m.flagged,
+    createdAt: m.createdAt,
+  })))
+})
+
 router.post('/', requireAuth, async (req: AuthRequest, res) => {
   const p = req.body as MatchPayload
   const valid =
