@@ -6,15 +6,22 @@ const DISCONNECT_TIMEOUT = 10_000
 const LOBBY_CODE_RE = /^[A-Z0-9]{6}$/
 
 export function registerLobbyHandlers(io: Server, socket: Socket) {
-  socket.on('join-lobby', ({ lobbyId, playerName }: { lobbyId: string; playerName: string }) => {
+  socket.on('join-lobby', ({
+    lobbyId, playerName, password,
+  }: { lobbyId: string; playerName: string; password?: string }) => {
     if (!LOBBY_CODE_RE.test(lobbyId)) {
-      socket.emit('lobby-error', { message: 'Ungültiger Lobby-Code.' })
+      socket.emit('lobby-error', { message: 'Invalid lobby code.' })
       return
     }
 
     const lobby = lobbies.get(lobbyId)
     if (!lobby) {
-      socket.emit('lobby-error', { message: 'Lobby nicht gefunden.' })
+      socket.emit('lobby-error', { message: 'Lobby not found.' })
+      return
+    }
+
+    if (lobby.isPrivate && lobby.password !== password) {
+      socket.emit('lobby-error', { message: 'Wrong password.', code: 'WRONG_PASSWORD' })
       return
     }
 
