@@ -147,6 +147,20 @@ describe('GET /api/matches/me', () => {
     expect(page2.body).toHaveLength(5)
   })
 
+  it('filters by mode when ?mode= is provided', async () => {
+    const userId = new mongoose.Types.ObjectId()
+    await seedMatch(userId, { mode: 'local' })
+    await seedMatch(userId, { mode: 'online' })
+    await seedMatch(userId, { mode: 'local' })
+
+    const res = await request(app)
+      .get('/api/matches/me?mode=local')
+      .set('Cookie', authCookie(userId.toString()))
+    expect(res.status).toBe(200)
+    expect(res.body).toHaveLength(2)
+    expect(res.body.every((m: { mode: string }) => m.mode === 'local')).toBe(true)
+  })
+
   it('includes flagged matches in personal history', async () => {
     const userId = new mongoose.Types.ObjectId()
     await seedMatch(userId, { flagged: true })
