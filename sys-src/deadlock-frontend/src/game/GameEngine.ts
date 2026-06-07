@@ -171,6 +171,8 @@ export class GameEngine {
         this.matchLives = createLives()
         this.onProgress?.(0)
         screen.destroy()
+        soundManager.stopMusic()
+        this.onHud?.({ phase: 'transition' })
         this.startAttackerPhase()
       },
       () => {

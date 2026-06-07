@@ -51,11 +51,10 @@ class SoundManager {
 
   private music: HTMLAudioElement | null = null
   private currentMusicKey: string | null = null
-  private pendingMusicKey: string | null = null
-  private pendingMusicStartAt = 0
   private muted = false
   private sfxVolume = 0.7
   private musicVolume = 0.35
+  private hasHadUserInteraction = false
 
   preload() {
     try {
@@ -111,12 +110,9 @@ class SoundManager {
     this.music.loop = true
     this.music.volume = this.muted ? 0 : this.musicVolume
     if (startAt > 0) this.music.currentTime = startAt
-    this.music.play().catch(() => {
-      // Browser blocked autoplay — remember and retry on first interaction
-      this.pendingMusicKey = key
-      this.pendingMusicStartAt = startAt
-    })
     this.currentMusicKey = key
+    if (!this.hasHadUserInteraction) return  // resumeContext() will start it later
+    this.music.play().catch(() => undefined)
   }
 
   fadeOutMusic(durationMs = 1500) {
@@ -138,7 +134,6 @@ class SoundManager {
   }
 
   stopMusic() {
-    this.pendingMusicKey = null
     if (this.music) {
       try { this.music.pause() } catch { /* jsdom */ }
       this.music.currentTime = 0
@@ -148,19 +143,11 @@ class SoundManager {
   }
 
   resumeContext() {
+    this.hasHadUserInteraction = true
     this.ctx?.resume().catch(() => undefined)
-    // If music exists but was blocked (paused), just retry play() directly
-    if (this.music && this.music.paused && !this.muted) {
+    // Start (or restart) whatever track was queued before the first user gesture
+    if (this.music && !this.muted) {
       this.music.play().catch(() => undefined)
-      return
-    }
-    // Fallback: pending key set before resume was called
-    if (this.pendingMusicKey) {
-      const key = this.pendingMusicKey
-      const startAt = this.pendingMusicStartAt
-      this.pendingMusicKey = null
-      this.currentMusicKey = null
-      this.playMusic(key, startAt)
     }
   }
 
