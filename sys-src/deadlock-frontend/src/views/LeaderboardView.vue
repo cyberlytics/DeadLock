@@ -186,9 +186,9 @@ const loading = ref(false)
 const page = ref(1)
 const hasMore = ref(false)
 
-const accent = computed(() => role.value === 'attacker' ? '#36a6ff' : '#f2542d')
+const accent = computed(() => role.value === 'attacker' ? '#f2542d' : '#36a6ff')
 const accentSoft = computed(() =>
-  role.value === 'attacker' ? 'rgba(54,166,255,0.14)' : 'rgba(242,84,45,0.14)',
+  role.value === 'attacker' ? 'rgba(242,84,45,0.14)' : 'rgba(54,166,255,0.14)',
 )
 
 function buildUrl(p: number): string {
@@ -385,8 +385,8 @@ onMounted(reload)
   transition: color 0.18s, border-color 0.18s, background 0.18s, transform 0.12s;
 }
 
-.role-tab--attacker { --tab-accent: #36a6ff; }
-.role-tab--defender { --tab-accent: #f2542d; }
+.role-tab--attacker { --tab-accent: #f2542d; }
+.role-tab--defender { --tab-accent: #36a6ff; }
 
 .role-tab:hover {
   color: var(--fg);
