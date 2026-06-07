@@ -3,7 +3,7 @@ import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router'
 import MainMenuView from '@/views/MainMenuView.vue'
 import { useAuthStore } from '@/stores/auth'
 
-const PROTECTED_PATHS = ['/editor', '/playtest', '/account']
+const PROTECTED_PATHS = ['/editor', '/playtest', '/account', '/history']
 
 export function editorGuard(
   to: RouteLocationNormalized,
@@ -23,6 +23,7 @@ export const router = createRouter({
     { path: '/game',        component: () => import('@/views/GameView.vue') },
     { path: '/lobby/:id?',  component: () => import('@/views/LobbyView.vue') },
     { path: '/leaderboard', component: () => import('@/views/LeaderboardView.vue') },
+    { path: '/history',     component: () => import('@/views/MatchHistoryView.vue') },
     { path: '/maps',        component: () => import('@/views/MapsView.vue') },
     { path: '/editor',      component: () => import('@/views/EditorView.vue') },
     { path: '/playtest',    component: () => import('@/views/PlaytestView.vue') },
