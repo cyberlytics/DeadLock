@@ -57,21 +57,25 @@ export const useLobbyStore = defineStore('lobby', () => {
   const gameOverCh = makeChannel<string>()
   const restartCh = makeChannel<void>()
 
-  function connect(id: string, playerName: string) {
+  function connect(id: string, playerName: string, password?: string) {
     lobbyId.value = id
     error.value = null
     matchStarted.value = false
     myRole.value = null
 
     socket = io({ path: '/socket.io' })
-    socket.emit('join-lobby', { lobbyId: id, playerName })
+    socket.emit('join-lobby', {
+      lobbyId: id,
+      playerName,
+      ...(password !== undefined ? { password } : {}),
+    })
 
     socket.on('lobby-update', (updated: LobbyPlayer[]) => {
       players.value = updated
     })
 
     socket.on('lobby-full', () => {
-      error.value = 'Diese Lobby ist voll.'
+      error.value = 'This lobby is full.'
     })
 
     socket.on('lobby-error', ({ message }: { message: string }) => {
@@ -79,7 +83,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     })
 
     socket.on('opponent-disconnected', () => {
-      error.value = 'Gegner hat die Verbindung getrennt.'
+      error.value = 'Opponent disconnected.'
     })
 
     socket.on('match-start', ({ lobbyId: matchLobbyId, players: matchPlayers }: { lobbyId: string; players: LobbyPlayer[] }) => {
