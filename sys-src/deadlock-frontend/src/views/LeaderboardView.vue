@@ -7,6 +7,12 @@
 
     <div class="lb-shell">
       <header class="lb-header">
+        <button
+          class="back-btn"
+          @click="router.back()"
+        >
+          ← Zurück
+        </button>
         <div class="lb-eyebrow">WAE · DeadLock · Ranglistensystem</div>
         <h1 class="lb-title">Rangliste</h1>
         <p class="lb-sub">
@@ -166,6 +172,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 
 interface LeaderboardEntry {
   userId: string
@@ -177,6 +184,8 @@ interface LeaderboardEntry {
 }
 
 const PAGE_SIZE = 20
+
+const router = useRouter()
 
 const role = ref<'attacker' | 'defender'>('attacker')
 const filterMap = ref('all')
@@ -329,6 +338,28 @@ onMounted(reload)
 }
 
 .lb-header { margin-bottom: 32px; }
+
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 8px 16px;
+  background: transparent;
+  border: 2px solid var(--line);
+  color: var(--fg-dim);
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.16s, border-color 0.16s;
+}
+
+.back-btn:hover {
+  color: var(--fg);
+  border-color: rgba(240, 237, 230, 0.3);
+}
 
 .lb-eyebrow {
   font-family: 'Space Mono', monospace;
