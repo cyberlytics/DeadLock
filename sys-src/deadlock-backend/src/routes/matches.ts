@@ -23,11 +23,15 @@ router.get('/me', requireAuth, async (req: AuthRequest, res) => {
   const skip = (page - 1) * limit
   const result = req.query.result as string | undefined
 
+  const mode = req.query.mode as string | undefined
   const filter: Record<string, unknown> = {
     userId: new mongoose.Types.ObjectId(req.userId),
   }
   if (result && ['win', 'loss', 'draw'].includes(result)) {
     filter.result = result
+  }
+  if (mode && ['local', 'online', 'single'].includes(mode)) {
+    filter.mode = mode
   }
 
   const matches = await MatchModel.find(filter)
