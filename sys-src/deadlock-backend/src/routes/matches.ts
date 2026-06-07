@@ -1,7 +1,9 @@
 import { Router } from 'express'
 import mongoose from 'mongoose'
 import { MatchModel } from '../models/Match'
+import { UserModel } from '../models/User'
 import { requireAuth, type AuthRequest } from '../middleware/auth'
+import { updatedElo } from '../services/elo'
 
 const router = Router()
 
@@ -38,6 +40,26 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
     durationSeconds: p.duration_seconds,
     flagged,
   })
+
+  if (!flagged) {
+    const user = await UserModel.findById(req.userId)
+    if (user) {
+      const attackerWon = (p.rounds_won_attacker ?? 0) > (p.rounds_won_defender ?? 0)
+      const defenderWon = (p.rounds_won_defender ?? 0) > (p.rounds_won_attacker ?? 0)
+
+      await UserModel.findByIdAndUpdate(req.userId, {
+        $set: {
+          attackerElo: updatedElo(user.attackerElo, user.attackerMatchesPlayed, attackerWon),
+          defenderElo: updatedElo(user.defenderElo, user.defenderMatchesPlayed, defenderWon),
+        },
+        $inc: {
+          attackerMatchesPlayed: 1,
+          defenderMatchesPlayed: 1,
+        },
+      })
+    }
+  }
+
   res.status(201).json({ message: 'Created' })
 })
 
