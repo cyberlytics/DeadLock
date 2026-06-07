@@ -126,9 +126,29 @@ async function initLocalGame(mapId: string) {
   engine = new GameEngine(canvasRef.value)
   await engine.init()
   await engine.loadMap(mapId)
+  const startedAt = Date.now()
   engine.start(
     (n) => { roundsCompleted.value = n },
-    () => { router.push('/') },
+    async (winner, rounds) => {
+      const durationSeconds = Math.round((Date.now() - startedAt) / 1000)
+      try {
+        await fetch('/api/matches', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            map_id: mapId,
+            mode: 'local',
+            rounds_played: rounds,
+            rounds_won_attacker: winner === 'attacker' ? rounds : 0,
+            rounds_won_defender: winner === 'defender' ? 1 : 0,
+            result: winner === 'attacker' ? 'win' : 'loss',
+            duration_seconds: durationSeconds,
+          }),
+        })
+      } catch { /* Fehler beim Speichern soll das Spiel nicht blockieren */ }
+      router.push('/')
+    },
     onHud,
   )
 }
