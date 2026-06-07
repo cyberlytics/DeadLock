@@ -124,6 +124,12 @@
       >
         Maps
       </RouterLink>
+      <RouterLink
+        to="/history"
+        class="nav-link"
+      >
+        Matchhistorie
+      </RouterLink>
     </div>
     <div class="version-badge">
       v0.3 · April 2026
