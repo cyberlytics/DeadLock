@@ -204,7 +204,7 @@ function medal(i: number): string {
 
 function initials(name: string): string {
   const parts = name.replace(/[^a-zA-Z0-9 ]/g, ' ').trim().split(/\s+/)
-  return parts.slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase() || name[0]?.toUpperCase() ?? '?'
+  return parts.slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase() || (name[0]?.toUpperCase() ?? '?')
 }
 
 function pct(wr: number): string {
