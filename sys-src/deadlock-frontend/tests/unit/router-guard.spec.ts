@@ -23,6 +23,11 @@ describe('editorGuard — unauthenticated user', () => {
     expect(result).toEqual({ path: '/login' })
   })
 
+  it('redirects /history to /login when not logged in', () => {
+    const result = editorGuard(makeRoute('/history'), makeRoute('/'))
+    expect(result).toEqual({ path: '/login' })
+  })
+
   it('does not redirect public routes when not logged in', () => {
     expect(editorGuard(makeRoute('/'), makeRoute('/'))).toBeUndefined()
     expect(editorGuard(makeRoute('/login'), makeRoute('/'))).toBeUndefined()
