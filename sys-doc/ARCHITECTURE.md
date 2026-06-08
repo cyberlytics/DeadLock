@@ -101,6 +101,11 @@ Routen laufen durch `requireAuth`
 ([middleware/auth.ts](../sys-src/deadlock-backend/src/middleware/auth.ts), JWT aus
 httpOnly-Cookie).
 
+**Anmerkung zu `routes/lobby`:** Die Lobby-Route (`/api/lobby`) ist bewusst **nicht** durch
+`requireAuth` geschützt. Lobby-Erstellung und -Auflistung sind öffentlich, damit Spieler ohne
+Login an einem Match teilnehmen können (Gast-Matchmaking). Das Diagramm zeigt daher keine
+`requireAuth`-Kante für `rLobby` — das ist korrekt modelliert, nicht eine fehlende Beziehung.
+
 ```mermaid
 C4Component
     title Level 3a — Components: Backend
@@ -262,7 +267,11 @@ C4Component
         Component(editor, "editor/*", "TS", "grid, paint, playtest, serial, toolbar, validation")
     }
 
-    Component(apiMaps, "api/maps-api", "fetch", "savedMapToTileMapData")
+    %% api/maps-api liegt physisch im SPA-Bundle (siehe 3b), wird aber direkt von der
+    %% Engine aufgerufen — ohne Umweg über Vue-Views oder Pinia-Stores. Hier außerhalb
+    %% der Container_Boundary modelliert, um diese direkte Engine-seitige Abhängigkeit
+    %% sichtbar zu machen. Es handelt sich um dasselbe Modul wie apiMaps in Diagramm 3b.
+    Component(apiMaps, "api/maps-api", "fetch", "savedMapToTileMapData — Teil des SPA-Bundles, direkt von der Engine genutzt")
 
     Rel(geng, scAtt, "aktiviert")
     Rel(geng, scDef, "aktiviert")
