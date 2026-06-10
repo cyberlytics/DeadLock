@@ -274,4 +274,22 @@ describe('POST /api/lobby — input length validation', () => {
       .set('Content-Type', 'application/json')
     expect(lobbies.size).toBe(0)
   })
+
+  it('rejects a non-string name with HTTP 400', async () => {
+    const res = await request(app)
+      .post('/api/lobby')
+      .send({ name: { evil: true } })
+      .set('Content-Type', 'application/json')
+    expect(res.status).toBe(400)
+    expect(lobbies.size).toBe(0)
+  })
+
+  it('rejects a non-string password with HTTP 400', async () => {
+    const res = await request(app)
+      .post('/api/lobby')
+      .send({ password: 12345 })
+      .set('Content-Type', 'application/json')
+    expect(res.status).toBe(400)
+    expect(lobbies.size).toBe(0)
+  })
 })
