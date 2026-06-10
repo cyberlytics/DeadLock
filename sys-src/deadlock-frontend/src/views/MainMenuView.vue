@@ -755,8 +755,11 @@ function joinRoomByCode() {
     return
   }
   const playerName = auth.user?.username ?? 'Gast'
+  // Wait for server confirmation before transitioning; the players watcher
+  // promotes to 'lobby' on success and the error watcher surfaces failures
+  // (e.g. WRONG_PASSWORD when the code belongs to a private room).
+  isJoining.value = true
   lobbyStore.connect(roomCode.value, playerName)
-  multiStep.value = 'lobby'
   roomCode.value = ''
 }
 
