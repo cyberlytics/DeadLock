@@ -117,6 +117,19 @@ export function registerLobbyHandlers(io: Server, socket: Socket) {
       const lobby = lobbies.get(room)
       if (!lobby) continue
 
+      // Pre-match: free the seat immediately so the remaining player keeps
+      // waiting with an accurate roster. Mid-match: keep the 10s grace window
+      // for reconnects before ending the match.
+      if (!lobby.matchStarted) {
+        lobby.players = lobby.players.filter(p => p.id !== socket.id)
+        if (lobby.players.length === 0) {
+          lobbies.delete(room)
+        } else {
+          io.to(room).emit('lobby-update', lobby.players)
+        }
+        continue
+      }
+
       setTimeout(() => {
         const still = lobbies.get(room)
         if (still?.players.some(p => p.id === socket.id)) {
