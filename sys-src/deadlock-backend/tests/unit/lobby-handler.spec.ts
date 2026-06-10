@@ -235,6 +235,73 @@ describe('disconnecting', () => {
     const { handlers } = makeTestDoubles()
     expect(typeof handlers['disconnecting']).toBe('function')
   })
+
+  it('removes the disconnecting player immediately from a pre-match lobby', () => {
+    lobbies.set(LOBBY_ID, {
+      players: [
+        { id: 's-creator', name: 'Alice', status: 'connected' },
+        { id: 's-joiner', name: 'Bob', status: 'connected' },
+      ],
+      matchStarted: false,
+      name: 'Test Room',
+      isPrivate: false,
+    })
+    const { trigger, socket } = makeTestDoubles('s-joiner')
+    ;(socket.rooms as Set<string>).add(LOBBY_ID)
+    trigger('disconnecting')
+
+    expect(lobbies.get(LOBBY_ID)!.players.map(p => p.id)).toEqual(['s-creator'])
+  })
+
+  it('broadcasts lobby-update to the remaining player on pre-match disconnect', () => {
+    lobbies.set(LOBBY_ID, {
+      players: [
+        { id: 's-creator', name: 'Alice', status: 'connected' },
+        { id: 's-joiner', name: 'Bob', status: 'connected' },
+      ],
+      matchStarted: false,
+      name: 'Test Room',
+      isPrivate: false,
+    })
+    const { trigger, socket, broadcasts } = makeTestDoubles('s-joiner')
+    ;(socket.rooms as Set<string>).add(LOBBY_ID)
+    trigger('disconnecting')
+
+    const update = broadcasts.find(b => b.event === 'lobby-update' && b.room === LOBBY_ID)
+    expect(update).toBeDefined()
+    expect((update?.data as Array<{ id: string }>).map(p => p.id)).toEqual(['s-creator'])
+  })
+
+  it('keeps the lobby alive when one of two pre-match players leaves', () => {
+    lobbies.set(LOBBY_ID, {
+      players: [
+        { id: 's-creator', name: 'Alice', status: 'connected' },
+        { id: 's-joiner', name: 'Bob', status: 'connected' },
+      ],
+      matchStarted: false,
+      name: 'Test Room',
+      isPrivate: false,
+    })
+    const { trigger, socket } = makeTestDoubles('s-joiner')
+    ;(socket.rooms as Set<string>).add(LOBBY_ID)
+    trigger('disconnecting')
+
+    expect(lobbies.has(LOBBY_ID)).toBe(true)
+  })
+
+  it('deletes the lobby when the last pre-match player leaves', () => {
+    lobbies.set(LOBBY_ID, {
+      players: [{ id: 's-only', name: 'Alice', status: 'connected' }],
+      matchStarted: false,
+      name: 'Test Room',
+      isPrivate: false,
+    })
+    const { trigger, socket } = makeTestDoubles('s-only')
+    ;(socket.rooms as Set<string>).add(LOBBY_ID)
+    trigger('disconnecting')
+
+    expect(lobbies.has(LOBBY_ID)).toBe(false)
+  })
 })
 
 describe('game:map-selected', () => {
