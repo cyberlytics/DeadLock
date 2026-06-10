@@ -839,7 +839,9 @@ function leaveLobby() {
 }
 
 function closeMultiModal() {
-  if (multiStep.value === 'lobby') leaveLobby()
+  // Tear the socket down for both the live lobby and any in-flight join — the
+  // server would otherwise still seat us in a match after the modal closes.
+  if (multiStep.value === 'lobby' || isJoining.value) leaveLobby()
   showMultiModal.value = false
   multiStep.value = 'main'
   joinError.value = ''
