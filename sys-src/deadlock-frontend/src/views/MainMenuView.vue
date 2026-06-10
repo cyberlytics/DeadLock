@@ -744,7 +744,7 @@ async function createRoom() {
   }
 }
 
-function joinRoomByCode() {
+async function joinRoomByCode() {
   joinError.value = ''
   lobbyStore.clearError()
   if (!roomCode.value) return
@@ -752,12 +752,37 @@ function joinRoomByCode() {
     joinError.value = 'Bitte einen gültigen 6-stelligen Code eingeben (A–Z, 0–9).'
     return
   }
+
+  const code = roomCode.value
+  let meta: RoomEntry
+  try {
+    const res = await fetch(`/api/lobby/${code}`, { credentials: 'include' })
+    if (res.status === 404) {
+      joinError.value = 'Lobby nicht gefunden.'
+      return
+    }
+    if (!res.ok) throw new Error('Serverfehler beim Nachschlagen der Lobby.')
+    meta = (await res.json()) as RoomEntry
+  } catch (err) {
+    joinError.value = err instanceof Error ? err.message : 'Fehler beim Nachschlagen der Lobby.'
+    return
+  }
+
+  if (meta.isPrivate) {
+    // Surface the password panel inside the search step; user enters the
+    // password and joinRoomFromList drives the connect.
+    joinTargetRoom.value = meta
+    passwordInput.value = ''
+    multiStep.value = 'search'
+    roomCode.value = ''
+    return
+  }
+
   const playerName = auth.user?.username ?? 'Gast'
   // Wait for server confirmation before transitioning; the players watcher
-  // promotes to 'lobby' on success and the error watcher surfaces failures
-  // (e.g. WRONG_PASSWORD when the code belongs to a private room).
+  // promotes to 'lobby' on success and the error watcher surfaces failures.
   isJoining.value = true
-  lobbyStore.connect(roomCode.value, playerName)
+  lobbyStore.connect(code, playerName)
   roomCode.value = ''
 }
 
