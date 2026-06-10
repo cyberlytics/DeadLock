@@ -36,6 +36,7 @@ router.get('/', (_req, res) => {
     playerCount: lobby.players.length,
     isFull: lobby.players.length >= 2,
     isPrivate: lobby.isPrivate,
+    inProgress: lobby.matchStarted,
   }))
   res.json({ lobbies: list })
 })
