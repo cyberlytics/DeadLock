@@ -12,6 +12,8 @@ const mockSocket = {
 vi.mock('socket.io-client', () => ({ io: vi.fn(() => mockSocket) }))
 
 import LobbyView from '@/views/LobbyView.vue'
+import { useLobbyStore } from '@/stores/lobby'
+import { nextTick } from 'vue'
 
 function makeRouter() {
   return createRouter({
@@ -84,6 +86,33 @@ describe('LobbyView — private lobby via link', () => {
       lobbyId: 'PRV001',
       password: 's3cret',
     }))
+  })
+})
+
+describe('LobbyView — wrong password feedback', () => {
+  it('stays on the password prompt and shows the server error when the password is wrong', async () => {
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 'PRV001', name: 'Secret', isPrivate: true, isFull: false, playerCount: 0, inProgress: false }),
+    })
+    const wrapper = await mountAtLobby('PRV001')
+    await flushPromises()
+
+    await wrapper.find('[data-testid="lobby-password-input"]').setValue('wrong')
+    await wrapper.find('[data-testid="lobby-password-submit"]').trigger('click')
+    await flushPromises()
+
+    // Simulate the server rejecting the join with WRONG_PASSWORD
+    const store = useLobbyStore()
+    store.error = 'Falsches Passwort.'
+    await nextTick()
+    await nextTick()
+
+    // Should remain on the password prompt — not show the active waiting-room view
+    expect(wrapper.find('[data-testid="lobby-password-prompt"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Raum-Code')
+    // And the error from the server should be visible inside the prompt
+    expect(wrapper.text()).toContain('Falsches Passwort')
   })
 })
 
