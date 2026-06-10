@@ -177,6 +177,58 @@ describe('GET /api/lobby', () => {
   })
 })
 
+describe('GET /api/lobby/:id', () => {
+  it('returns 200 with lobby metadata when the lobby exists', async () => {
+    const createRes = await request(app)
+      .post('/api/lobby')
+      .send({ name: 'Lookup Room' })
+      .set('Content-Type', 'application/json')
+    const { lobbyId } = createRes.body as { lobbyId: string }
+
+    const res = await request(app).get(`/api/lobby/${lobbyId}`)
+    expect(res.status).toBe(200)
+    expect(res.body).toMatchObject({
+      id: lobbyId,
+      name: 'Lookup Room',
+      isPrivate: false,
+      isFull: false,
+      inProgress: false,
+    })
+  })
+
+  it('returns isPrivate: true for a password-protected lobby', async () => {
+    const createRes = await request(app)
+      .post('/api/lobby')
+      .send({ password: 'hunter2' })
+      .set('Content-Type', 'application/json')
+    const { lobbyId } = createRes.body as { lobbyId: string }
+
+    const res = await request(app).get(`/api/lobby/${lobbyId}`)
+    expect(res.body.isPrivate).toBe(true)
+  })
+
+  it('does not expose the password field even for a private lobby', async () => {
+    const createRes = await request(app)
+      .post('/api/lobby')
+      .send({ password: 'hunter2' })
+      .set('Content-Type', 'application/json')
+    const { lobbyId } = createRes.body as { lobbyId: string }
+
+    const res = await request(app).get(`/api/lobby/${lobbyId}`)
+    expect(res.body).not.toHaveProperty('password')
+  })
+
+  it('returns 404 when the lobby does not exist', async () => {
+    const res = await request(app).get('/api/lobby/ZZZ999')
+    expect(res.status).toBe(404)
+  })
+
+  it('returns 400 for an invalid lobby id format', async () => {
+    const res = await request(app).get('/api/lobby/not-a-code')
+    expect(res.status).toBe(400)
+  })
+})
+
 describe('POST /api/lobby — input length validation', () => {
   it('rejects a room name longer than 40 characters with HTTP 400', async () => {
     const tooLong = 'A'.repeat(41)
