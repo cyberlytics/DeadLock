@@ -383,6 +383,29 @@ describe('MainMenuView — password panel for private room from list', () => {
 })
 
 describe('MainMenuView — closeMultiModal()', () => {
+  it('disconnects an in-flight join when the modal is closed before the server confirms', async () => {
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 'PUB001', name: 'Open Room', isPrivate: false, isFull: false, playerCount: 0, inProgress: false }),
+    })
+    const wrapper = await mountMenu()
+    await openMultiplayer(wrapper)
+
+    // Kick off a code-join — sets isJoining=true and emits join-lobby, but
+    // stays on the 'main' step until lobby-update arrives.
+    await wrapper.find('input.code-input').setValue('PUB001')
+    const joinBtn = wrapper.findAll('.code-submit').find(b => b.text().includes('Raum beitreten'))
+    await joinBtn!.trigger('click')
+    await flushPromises()
+
+    // User closes the modal before the server confirms — the socket must be
+    // torn down so we don't end up silently joining a match after the modal closes.
+    await wrapper.find('.modal-multi .modal-close').trigger('click')
+    await nextTick()
+
+    expect(mockSocket.disconnect).toHaveBeenCalled()
+  })
+
   it('closes the modal and resets all form state', async () => {
     const wrapper = await mountMenu()
     await openMultiplayer(wrapper)
