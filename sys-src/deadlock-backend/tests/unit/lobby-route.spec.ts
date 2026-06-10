@@ -147,6 +147,34 @@ describe('GET /api/lobby', () => {
     const entry = res.body.lobbies[0] as { isPrivate: boolean }
     expect(entry.isPrivate).toBe(true)
   })
+
+  it('exposes an inProgress flag for each lobby', async () => {
+    await request(app).post('/api/lobby')
+    const res = await request(app).get('/api/lobby')
+    const entry = res.body.lobbies[0] as Record<string, unknown>
+    expect(entry).toHaveProperty('inProgress')
+  })
+
+  it('marks a lobby with matchStarted: true as inProgress: true', async () => {
+    const createRes = await request(app).post('/api/lobby')
+    const { lobbyId } = createRes.body as { lobbyId: string }
+    lobbies.get(lobbyId)!.matchStarted = true
+
+    const res = await request(app).get('/api/lobby')
+    const found = (res.body.lobbies as Array<{ id: string; inProgress: boolean }>)
+      .find(l => l.id === lobbyId)
+    expect(found?.inProgress).toBe(true)
+  })
+
+  it('marks a lobby with matchStarted: false as inProgress: false', async () => {
+    const createRes = await request(app).post('/api/lobby')
+    const { lobbyId } = createRes.body as { lobbyId: string }
+
+    const res = await request(app).get('/api/lobby')
+    const found = (res.body.lobbies as Array<{ id: string; inProgress: boolean }>)
+      .find(l => l.id === lobbyId)
+    expect(found?.inProgress).toBe(false)
+  })
 })
 
 describe('POST /api/lobby — input length validation', () => {
