@@ -8,7 +8,13 @@ const MAX_NAME_LENGTH = 40
 const MAX_PASSWORD_LENGTH = 72
 
 router.post('/', (req, res) => {
-  const { name, password } = (req.body ?? {}) as { name?: string; password?: string }
+  const { name, password } = (req.body ?? {}) as { name?: unknown; password?: unknown }
+  if (name !== undefined && typeof name !== 'string') {
+    return res.status(400).json({ error: 'Room name must be a string.' })
+  }
+  if (password !== undefined && typeof password !== 'string') {
+    return res.status(400).json({ error: 'Password must be a string.' })
+  }
   if (typeof name === 'string' && name.length > MAX_NAME_LENGTH) {
     return res.status(400).json({ error: 'Room name exceeds maximum length.' })
   }
