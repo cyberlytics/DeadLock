@@ -289,7 +289,6 @@
 
         <!-- Step: room search list -->
         <template v-else-if="multiStep === 'search'">
-
           <!-- Password panel (replaces list when a private room is selected) -->
           <template v-if="joinTargetRoom">
             <div class="modal-sub">
@@ -403,8 +402,7 @@
               {{ joinError }}
             </div>
             <button
-              class="lobby-leave-btn"
-              style="margin-top: 16px"
+              class="lobby-leave-btn lobby-leave-btn-spaced"
               @click="multiStep = 'main'; joinError = ''"
             >
               ← Zurück
@@ -1276,6 +1274,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
   padding: 8px; transition: color 0.15s;
 }
 .lobby-leave-btn:hover { color: var(--red); }
+.lobby-leave-btn-spaced { margin-top: 16px; }
 
 /* — LOBBY CODE DISPLAY — */
 .lobby-code-wrap { margin-bottom: 20px; }
