@@ -290,12 +290,12 @@ GET    /api/stats/me          → { wins, losses, winRate }
 POST   /api/maps              (auth) { title, cols, rows, tiles } → Map-Dokument
 GET    /api/maps              → [Map-Dokument]
 POST   /api/lobby             { name?: string, password?: string } → { lobbyId }
-GET    /api/lobby             → { lobbies: [{ id, name, playerCount, isFull, isPrivate }] }
+GET    /api/lobby             → { lobbies: [{ id, name, playerCount, isFull, isPrivate, inProgress }] }
 ```
 
 **Lobby-Endpunkte:**
-- `POST /api/lobby` — erstellt eine neue Lobby. `name` ist optional (Default: `Room#<n>`). `password` ist optional; wenn gesetzt, wird die Lobby als privat markiert. Das Passwort erscheint **nie** in GET-Antworten.
-- `GET /api/lobby` — listet alle aktiven Lobbies (inkl. voller Räume). Enthält `isFull: true` sobald 2 Spieler verbunden sind, damit das Frontend vollständige Räume als nicht beitretbar kennzeichnen kann.
+- `POST /api/lobby` — erstellt eine neue Lobby. `name` ist optional (Default: `Room#<n>`, max. 40 Zeichen). `password` ist optional (max. 72 Zeichen); wenn gesetzt, wird die Lobby als privat markiert. Überschreitet `name` oder `password` die Längenlimits, antwortet der Server mit HTTP 400 und legt keine Lobby an. Das Passwort erscheint **nie** in GET-Antworten.
+- `GET /api/lobby` — listet alle aktiven Lobbies. Enthält `isFull: true` sobald 2 Spieler verbunden sind und `inProgress: true` sobald das Match gestartet ist, damit das Frontend laufende und volle Räume als nicht beitretbar kennzeichnen kann.
 
 **Auth-Flow:** JWT aus httpOnly-Cookie, 24h Gültigkeit. `requireAuth`-Middleware prüft bei geschützten Routen.
 
