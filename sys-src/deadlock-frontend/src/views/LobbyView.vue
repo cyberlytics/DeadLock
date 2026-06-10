@@ -138,7 +138,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, onUnmounted } from 'vue'
+import { computed, onMounted, ref, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useLobbyStore } from '@/stores/lobby'
@@ -155,6 +155,22 @@ const lookupRoomName = ref('')
 const pendingLobbyId = ref('')
 const passwordInput = ref('')
 const passwordError = ref('')
+const isJoining = ref(false)
+
+watch(() => lobbyStore.players, (players) => {
+  if (isJoining.value && players.length > 0) {
+    isJoining.value = false
+    state.value = 'active'
+  }
+}, { deep: true })
+
+watch(() => lobbyStore.error, (err) => {
+  if (!err || !isJoining.value) return
+  isJoining.value = false
+  passwordError.value = err
+  lobbyStore.clearError()
+  lobbyStore.disconnect()
+})
 
 const inviteUrl = computed(() =>
   `${window.location.origin}/lobby/${lobbyStore.lobbyId}`,
@@ -202,8 +218,10 @@ onMounted(async () => {
 function submitPassword() {
   passwordError.value = ''
   const playerName = auth.user?.username ?? 'Gast'
+  // Wait for server confirmation: the players-watcher promotes to 'active'
+  // on success; the error-watcher surfaces WRONG_PASSWORD here in the prompt.
+  isJoining.value = true
   lobbyStore.connect(pendingLobbyId.value, playerName, passwordInput.value)
-  state.value = 'active'
 }
 
 onUnmounted(() => {
