@@ -46,7 +46,7 @@
           class="lobby-password-input"
           data-testid="lobby-password-input"
           type="password"
-          maxlength="64"
+          maxlength="72"
           placeholder="Raumpasswort eingeben …"
           autocomplete="current-password"
           @keyup.enter="submitPassword"

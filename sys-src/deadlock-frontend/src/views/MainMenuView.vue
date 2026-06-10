@@ -261,7 +261,7 @@
                 v-model="newRoomPassword"
                 class="text-input"
                 type="password"
-                maxlength="64"
+                maxlength="72"
                 placeholder="Passwort …"
                 autocomplete="new-password"
               >
@@ -308,7 +308,7 @@
                   v-model="passwordInput"
                   class="text-input"
                   type="password"
-                  maxlength="64"
+                  maxlength="72"
                   placeholder="Raumpasswort eingeben …"
                   autocomplete="current-password"
                   @keyup.enter="joinRoomFromList(joinTargetRoom)"
