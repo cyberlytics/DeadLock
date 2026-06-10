@@ -1,9 +1,19 @@
 import type { Server, Socket } from 'socket.io'
+import { createHash, timingSafeEqual } from 'crypto'
 import { lobbies, restartVotes } from '../services/lobby-state'
 
 // 10s reconnect window before a disconnect is treated as final
 const DISCONNECT_TIMEOUT = 10_000
 const LOBBY_CODE_RE = /^[A-Z0-9]{6}$/
+
+// Constant-time compare via SHA-256 digests so we never leak password length
+// or per-character match progress through response timing.
+function passwordsMatch(expected: string, provided: string | undefined): boolean {
+  if (provided === undefined) return false
+  const a = createHash('sha256').update(expected).digest()
+  const b = createHash('sha256').update(provided).digest()
+  return timingSafeEqual(a, b)
+}
 
 export function registerLobbyHandlers(io: Server, socket: Socket) {
   socket.on('join-lobby', ({
@@ -20,7 +30,7 @@ export function registerLobbyHandlers(io: Server, socket: Socket) {
       return
     }
 
-    if (lobby.isPrivate && lobby.password !== password) {
+    if (lobby.isPrivate && !passwordsMatch(lobby.password ?? '', password)) {
       socket.emit('lobby-error', { message: 'Falsches Passwort.', code: 'WRONG_PASSWORD' })
       return
     }
