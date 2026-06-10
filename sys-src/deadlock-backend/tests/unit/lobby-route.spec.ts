@@ -148,3 +148,50 @@ describe('GET /api/lobby', () => {
     expect(entry.isPrivate).toBe(true)
   })
 })
+
+describe('POST /api/lobby — input length validation', () => {
+  it('rejects a room name longer than 40 characters with HTTP 400', async () => {
+    const tooLong = 'A'.repeat(41)
+    const res = await request(app)
+      .post('/api/lobby')
+      .send({ name: tooLong })
+      .set('Content-Type', 'application/json')
+    expect(res.status).toBe(400)
+  })
+
+  it('accepts a room name of exactly 40 characters', async () => {
+    const exact = 'A'.repeat(40)
+    const res = await request(app)
+      .post('/api/lobby')
+      .send({ name: exact })
+      .set('Content-Type', 'application/json')
+    expect(res.status).toBe(200)
+  })
+
+  it('rejects a password longer than 72 characters with HTTP 400', async () => {
+    const tooLong = 'p'.repeat(73)
+    const res = await request(app)
+      .post('/api/lobby')
+      .send({ password: tooLong })
+      .set('Content-Type', 'application/json')
+    expect(res.status).toBe(400)
+  })
+
+  it('accepts a password of exactly 72 characters', async () => {
+    const exact = 'p'.repeat(72)
+    const res = await request(app)
+      .post('/api/lobby')
+      .send({ password: exact })
+      .set('Content-Type', 'application/json')
+    expect(res.status).toBe(200)
+  })
+
+  it('does not create a lobby when validation fails', async () => {
+    const tooLong = 'A'.repeat(41)
+    await request(app)
+      .post('/api/lobby')
+      .send({ name: tooLong })
+      .set('Content-Type', 'application/json')
+    expect(lobbies.size).toBe(0)
+  })
+})
