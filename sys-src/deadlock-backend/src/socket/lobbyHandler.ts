@@ -10,18 +10,18 @@ export function registerLobbyHandlers(io: Server, socket: Socket) {
     lobbyId, playerName, password,
   }: { lobbyId: string; playerName: string; password?: string }) => {
     if (!LOBBY_CODE_RE.test(lobbyId)) {
-      socket.emit('lobby-error', { message: 'Invalid lobby code.' })
+      socket.emit('lobby-error', { message: 'Ungültiger Lobby-Code.' })
       return
     }
 
     const lobby = lobbies.get(lobbyId)
     if (!lobby) {
-      socket.emit('lobby-error', { message: 'Lobby not found.' })
+      socket.emit('lobby-error', { message: 'Lobby nicht gefunden.' })
       return
     }
 
     if (lobby.isPrivate && lobby.password !== password) {
-      socket.emit('lobby-error', { message: 'Wrong password.', code: 'WRONG_PASSWORD' })
+      socket.emit('lobby-error', { message: 'Falsches Passwort.', code: 'WRONG_PASSWORD' })
       return
     }
 

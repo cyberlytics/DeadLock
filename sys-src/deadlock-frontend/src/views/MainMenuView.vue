@@ -157,14 +157,14 @@
             @click="openMapEditor"
           >
             Map Editor
-            <span class="modal-action-label">Create and save your own maps</span>
+            <span class="modal-action-label">Eigene Maps erstellen und speichern</span>
           </button>
           <button
             class="modal-action modal-action-red"
             @click="openMapGallery"
           >
-            Map Gallery
-            <span class="modal-action-label">Browse saved player maps</span>
+            Karten-Galerie
+            <span class="modal-action-label">Gespeicherte Spieler-Maps durchsuchen</span>
           </button>
         </div>
       </div>
@@ -200,22 +200,22 @@
               class="modal-action modal-action-teal"
               @click="multiStep = 'create'"
             >
-              Create Room
-              <span class="modal-action-label">Set a name · Password optional</span>
+              Raum erstellen
+              <span class="modal-action-label">Name festlegen · Passwort optional</span>
             </button>
             <button
               class="modal-action modal-action-teal"
               @click="openRoomSearch"
             >
-              Search Rooms
-              <span class="modal-action-label">Browse open rooms · Join</span>
+              Räume suchen
+              <span class="modal-action-label">Offene Räume durchsuchen · Beitreten</span>
             </button>
           </div>
           <div class="or-divider">
-            <span>or</span>
+            <span>oder</span>
           </div>
           <div class="code-input-wrap">
-            <label class="code-label">Enter Room Code</label>
+            <label class="code-label">Raum-Code eingeben</label>
             <input
               :value="roomCode"
               class="code-input"
@@ -228,7 +228,7 @@
               class="code-submit"
               @click="joinRoomByCode"
             >
-              Join Room →
+              Raum beitreten →
             </button>
           </div>
           <div
@@ -242,27 +242,27 @@
         <!-- Step: create room form -->
         <template v-else-if="multiStep === 'create'">
           <div class="modal-sub">
-            Create New Room
+            Neuen Raum erstellen
           </div>
           <div class="create-form">
             <div class="field-wrap">
-              <label class="code-label">Room Name</label>
+              <label class="code-label">Raumname</label>
               <input
                 v-model="newRoomName"
                 class="text-input"
                 type="text"
                 maxlength="40"
-                placeholder="Room#1"
+                placeholder="Raum#1"
               >
             </div>
             <div class="field-wrap">
-              <label class="code-label">Password <span class="optional-hint">(empty = public)</span></label>
+              <label class="code-label">Passwort <span class="optional-hint">(leer = öffentlich)</span></label>
               <input
                 v-model="newRoomPassword"
                 class="text-input"
                 type="password"
                 maxlength="64"
-                placeholder="Password …"
+                placeholder="Passwort …"
                 autocomplete="new-password"
               >
             </div>
@@ -276,13 +276,13 @@
               class="code-submit"
               @click="createRoom"
             >
-              Create Room →
+              Raum erstellen →
             </button>
             <button
               class="lobby-leave-btn"
               @click="multiStep = 'main'"
             >
-              ← Back
+              ← Zurück
             </button>
           </div>
         </template>
@@ -293,24 +293,24 @@
           <!-- Password panel (replaces list when a private room is selected) -->
           <template v-if="joinTargetRoom">
             <div class="modal-sub">
-              Password Required
+              Passwort erforderlich
             </div>
             <div class="password-panel">
               <div class="password-panel-room">
                 <span class="room-name">{{ joinTargetRoom.name }}</span>
                 <span class="room-badges">
-                  <span class="room-badge badge-private">🔒 Private</span>
+                  <span class="room-badge badge-private">🔒 Privat</span>
                   <span class="room-badge badge-players">{{ joinTargetRoom.playerCount }}/2</span>
                 </span>
               </div>
               <div class="field-wrap">
-                <label class="code-label">Room Password</label>
+                <label class="code-label">Raumpasswort</label>
                 <input
                   v-model="passwordInput"
                   class="text-input"
                   type="password"
                   maxlength="64"
-                  placeholder="Enter room password …"
+                  placeholder="Raumpasswort eingeben …"
                   autocomplete="current-password"
                   @keyup.enter="joinRoomFromList(joinTargetRoom)"
                 >
@@ -326,13 +326,13 @@
                 :disabled="isJoining"
                 @click="joinRoomFromList(joinTargetRoom)"
               >
-                {{ isJoining ? 'Joining …' : 'Join Room →' }}
+                {{ isJoining ? 'Trete bei …' : 'Raum beitreten →' }}
               </button>
               <button
                 class="lobby-leave-btn"
                 @click="joinTargetRoom = null; joinError = ''; passwordInput = ''"
               >
-                ← Back to list
+                ← Zurück zur Liste
               </button>
             </div>
           </template>
@@ -340,7 +340,7 @@
           <!-- Room list -->
           <template v-else>
             <div class="modal-sub">
-              Open Rooms
+              Offene Räume
             </div>
             <div class="search-toolbar">
               <button
@@ -348,20 +348,20 @@
                 :disabled="roomListLoading"
                 @click="loadRoomList"
               >
-                ↻ Refresh
+                ↻ Aktualisieren
               </button>
             </div>
             <div
               v-if="roomListLoading"
               class="room-list-hint"
             >
-              Loading rooms …
+              Lade Räume …
             </div>
             <div
               v-else-if="roomList.length === 0"
               class="room-list-hint"
             >
-              No open rooms found.
+              Keine offenen Räume gefunden.
             </div>
             <div
               v-else
@@ -379,12 +379,12 @@
                     <span
                       class="room-badge"
                       :class="room.isPrivate ? 'badge-private' : 'badge-public'"
-                    >{{ room.isPrivate ? '🔒 Private' : '🌐 Public' }}</span>
+                    >{{ room.isPrivate ? '🔒 Privat' : '🌐 Öffentlich' }}</span>
                     <span class="room-badge badge-players">{{ room.playerCount }}/2</span>
                     <span
                       v-if="room.isFull"
                       class="room-badge badge-full"
-                    >Full</span>
+                    >Voll</span>
                   </span>
                 </div>
                 <button
@@ -392,7 +392,7 @@
                   :disabled="room.isFull"
                   @click="onRoomJoinClick(room)"
                 >
-                  {{ room.isFull ? 'Full' : 'Join' }}
+                  {{ room.isFull ? 'Voll' : 'Beitreten' }}
                 </button>
               </div>
             </div>
@@ -407,7 +407,7 @@
               style="margin-top: 16px"
               @click="multiStep = 'main'; joinError = ''"
             >
-              ← Back
+              ← Zurück
             </button>
           </template>
         </template>
@@ -415,11 +415,11 @@
         <!-- Step: lobby active (waiting room) -->
         <template v-else-if="multiStep === 'lobby'">
           <div class="modal-sub">
-            Waiting Room
+            Warteraum
           </div>
           <div class="lobby-code-wrap">
             <div class="code-label">
-              Room Code
+              Raum-Code
             </div>
             <div class="lobby-code-display">
               {{ lobbyStore.lobbyId }}
@@ -439,7 +439,7 @@
               class="code-label"
               style="margin-bottom: 10px;"
             >
-              Players ({{ lobbyStore.players.length }}/2)
+              Spieler ({{ lobbyStore.players.length }}/2)
             </div>
             <div
               v-for="p in lobbyStore.players"
@@ -451,13 +451,13 @@
                 :class="{ ready: p.status === 'ready' }"
               />
               <span class="lobby-player-name">{{ p.name }}</span>
-              <span class="lobby-player-status">{{ p.status === 'ready' ? '✓ Ready' : 'Connected' }}</span>
+              <span class="lobby-player-status">{{ p.status === 'ready' ? '✓ Bereit' : 'Verbunden' }}</span>
             </div>
             <div
               v-if="lobbyStore.players.length < 2"
               class="lobby-waiting-hint"
             >
-              Waiting for second player …
+              Warte auf zweiten Spieler …
             </div>
           </div>
           <button
@@ -465,13 +465,13 @@
             :disabled="lobbyStore.players.length < 2"
             @click="lobbyStore.setReady()"
           >
-            Ready →
+            Bereit →
           </button>
           <button
             class="lobby-leave-btn"
             @click="leaveLobby"
           >
-            ← Leave
+            ← Verlassen
           </button>
         </template>
       </div>
@@ -736,13 +736,13 @@ async function createRoom() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
-    if (!res.ok) throw new Error('Server error while creating the lobby.')
+    if (!res.ok) throw new Error('Serverfehler beim Erstellen des Raums.')
     const { lobbyId } = (await res.json()) as { lobbyId: string }
     const playerName = auth.user?.username ?? 'Gast'
     lobbyStore.connect(lobbyId, playerName, newRoomPassword.value || undefined)
     multiStep.value = 'lobby'
   } catch (err) {
-    joinError.value = err instanceof Error ? err.message : 'Error creating the lobby.'
+    joinError.value = err instanceof Error ? err.message : 'Fehler beim Erstellen des Raums.'
   }
 }
 
@@ -751,7 +751,7 @@ function joinRoomByCode() {
   lobbyStore.clearError()
   if (!roomCode.value) return
   if (!CODE_RE.test(roomCode.value)) {
-    joinError.value = 'Please enter a valid 6-character code (A–Z, 0–9).'
+    joinError.value = 'Bitte einen gültigen 6-stelligen Code eingeben (A–Z, 0–9).'
     return
   }
   const playerName = auth.user?.username ?? 'Gast'
@@ -772,7 +772,7 @@ async function loadRoomList() {
     const data = (await res.json()) as { lobbies: RoomEntry[] }
     roomList.value = data.lobbies
   } catch (err) {
-    joinError.value = err instanceof Error ? err.message : 'Error loading rooms.'
+    joinError.value = err instanceof Error ? err.message : 'Fehler beim Laden der Räume.'
   } finally {
     roomListLoading.value = false
   }

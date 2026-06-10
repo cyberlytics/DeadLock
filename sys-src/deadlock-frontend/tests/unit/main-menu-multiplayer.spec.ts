@@ -59,17 +59,17 @@ describe('MainMenuView — multiplayer modal step transitions', () => {
   it('opens at the main step', async () => {
     const wrapper = await mountMenu()
     await openMultiplayer(wrapper)
-    expect(wrapper.text()).toContain('Create Room')
-    expect(wrapper.text()).toContain('Search Rooms')
+    expect(wrapper.text()).toContain('Raum erstellen')
+    expect(wrapper.text()).toContain('Räume suchen')
   })
 
   it('transitions from main to create step when "Create Room" is clicked', async () => {
     const wrapper = await mountMenu()
     await openMultiplayer(wrapper)
-    const createBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Create Room'))
+    const createBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Raum erstellen'))
     await createBtn!.trigger('click')
-    expect(wrapper.text()).toContain('Create New Room')
-    expect(wrapper.find('input[placeholder="Room#1"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Neuen Raum erstellen')
+    expect(wrapper.find('input[placeholder="Raum#1"]').exists()).toBe(true)
   })
 
   it('transitions from main to search step when "Search Rooms" is clicked', async () => {
@@ -79,18 +79,18 @@ describe('MainMenuView — multiplayer modal step transitions', () => {
     })
     const wrapper = await mountMenu()
     await openMultiplayer(wrapper)
-    const searchBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Search Rooms'))
+    const searchBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Räume suchen'))
     await searchBtn!.trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('Open Rooms')
+    expect(wrapper.text()).toContain('Offene Räume')
   })
 
   it('returns from create step back to main step when "Back" is clicked', async () => {
     const wrapper = await mountMenu()
     await openMultiplayer(wrapper)
-    const createBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Create Room'))
+    const createBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Raum erstellen'))
     await createBtn!.trigger('click')
-    const backBtn = wrapper.findAll('.lobby-leave-btn').find(b => b.text().includes('Back'))
+    const backBtn = wrapper.findAll('.lobby-leave-btn').find(b => b.text().includes('Zurück'))
     await backBtn!.trigger('click')
     expect(wrapper.text()).toContain('Online 1v1')
   })
@@ -104,12 +104,12 @@ describe('MainMenuView — createRoom()', () => {
     })
     const wrapper = await mountMenu()
     await openMultiplayer(wrapper)
-    const createBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Create Room'))
+    const createBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Raum erstellen'))
     await createBtn!.trigger('click')
 
-    await wrapper.find('input[placeholder="Room#1"]').setValue('Lucas Room')
+    await wrapper.find('input[placeholder="Raum#1"]').setValue('Lucas Room')
     await wrapper.find('input[type="password"]').setValue('s3cret')
-    const submit = wrapper.findAll('.code-submit').find(b => b.text().includes('Create'))
+    const submit = wrapper.findAll('.code-submit').find(b => b.text().includes('Raum erstellen'))
     await submit!.trigger('click')
     await flushPromises()
 
@@ -125,10 +125,10 @@ describe('MainMenuView — createRoom()', () => {
     })
     const wrapper = await mountMenu()
     await openMultiplayer(wrapper)
-    const createBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Create Room'))
+    const createBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Raum erstellen'))
     await createBtn!.trigger('click')
     await wrapper.find('input[type="password"]').setValue('s3cret')
-    const submit = wrapper.findAll('.code-submit').find(b => b.text().includes('Create'))
+    const submit = wrapper.findAll('.code-submit').find(b => b.text().includes('Raum erstellen'))
     await submit!.trigger('click')
     await flushPromises()
 
@@ -146,7 +146,7 @@ describe('MainMenuView — joinRoomByCode()', () => {
     await openMultiplayer(wrapper)
 
     await wrapper.find('input.code-input').setValue('abc')
-    const joinBtn = wrapper.findAll('.code-submit').find(b => b.text().includes('Join Room'))
+    const joinBtn = wrapper.findAll('.code-submit').find(b => b.text().includes('Raum beitreten'))
     await joinBtn!.trigger('click')
     await flushPromises()
 
@@ -162,7 +162,7 @@ describe('MainMenuView — joinRoomByCode()', () => {
     await openMultiplayer(wrapper)
 
     await wrapper.find('input.code-input').setValue('ABC123')
-    const joinBtn = wrapper.findAll('.code-submit').find(b => b.text().includes('Join Room'))
+    const joinBtn = wrapper.findAll('.code-submit').find(b => b.text().includes('Raum beitreten'))
     await joinBtn!.trigger('click')
     await flushPromises()
 
@@ -170,7 +170,7 @@ describe('MainMenuView — joinRoomByCode()', () => {
       lobbyId: 'ABC123',
     }))
     // While the server has not confirmed yet, stay on the main step (no room code display)
-    expect(wrapper.text()).not.toContain('Waiting Room')
+    expect(wrapper.text()).not.toContain('Warteraum')
   })
 
   it('shows an error and stays on the main step if the join fails (e.g. wrong password on a private room)', async () => {
@@ -178,17 +178,17 @@ describe('MainMenuView — joinRoomByCode()', () => {
     await openMultiplayer(wrapper)
 
     await wrapper.find('input.code-input').setValue('ABC123')
-    const joinBtn = wrapper.findAll('.code-submit').find(b => b.text().includes('Join Room'))
+    const joinBtn = wrapper.findAll('.code-submit').find(b => b.text().includes('Raum beitreten'))
     await joinBtn!.trigger('click')
     await flushPromises()
 
     // Simulate server rejecting the join (e.g. WRONG_PASSWORD for a private room)
     const store = useLobbyStore()
-    store.error = 'Wrong password.'
+    store.error = 'Falsches Passwort.'
     await nextTick()
     await nextTick()
 
-    expect(wrapper.text()).not.toContain('Waiting Room')
+    expect(wrapper.text()).not.toContain('Warteraum')
     expect(wrapper.find('.lobby-error-msg').exists()).toBe(true)
   })
 })
@@ -205,7 +205,7 @@ describe('MainMenuView — room list rendering', () => {
     })
     const wrapper = await mountMenu()
     await openMultiplayer(wrapper)
-    const searchBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Search Rooms'))
+    const searchBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Räume suchen'))
     await searchBtn!.trigger('click')
     await flushPromises()
 
@@ -224,7 +224,7 @@ describe('MainMenuView — room list rendering', () => {
     })
     const wrapper = await mountMenu()
     await openMultiplayer(wrapper)
-    const searchBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Search Rooms'))
+    const searchBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Räume suchen'))
     await searchBtn!.trigger('click')
     await flushPromises()
 
@@ -242,7 +242,7 @@ describe('MainMenuView — room list rendering', () => {
     })
     const wrapper = await mountMenu()
     await openMultiplayer(wrapper)
-    const searchBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Search Rooms'))
+    const searchBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Räume suchen'))
     await searchBtn!.trigger('click')
     await flushPromises()
 
@@ -257,11 +257,11 @@ describe('MainMenuView — room list rendering', () => {
     })
     const wrapper = await mountMenu()
     await openMultiplayer(wrapper)
-    const searchBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Search Rooms'))
+    const searchBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Räume suchen'))
     await searchBtn!.trigger('click')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('No open rooms')
+    expect(wrapper.text()).toContain('Keine offenen Räume')
   })
 })
 
@@ -277,7 +277,7 @@ describe('MainMenuView — password panel for private room from list', () => {
     })
     const wrapper = await mountMenu()
     await openMultiplayer(wrapper)
-    const searchBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Search Rooms'))
+    const searchBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Räume suchen'))
     await searchBtn!.trigger('click')
     await flushPromises()
 
@@ -299,7 +299,7 @@ describe('MainMenuView — password panel for private room from list', () => {
     })
     const wrapper = await mountMenu()
     await openMultiplayer(wrapper)
-    const searchBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Search Rooms'))
+    const searchBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Räume suchen'))
     await searchBtn!.trigger('click')
     await flushPromises()
 
@@ -318,9 +318,9 @@ describe('MainMenuView — closeMultiModal()', () => {
     await openMultiplayer(wrapper)
 
     // Navigate into create step and dirty the form
-    const createBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Create Room'))
+    const createBtn = wrapper.findAll('.modal-action-teal').find(b => b.text().includes('Raum erstellen'))
     await createBtn!.trigger('click')
-    await wrapper.find('input[placeholder="Room#1"]').setValue('Dirty Name')
+    await wrapper.find('input[placeholder="Raum#1"]').setValue('Dirty Name')
 
     // Close via the X button
     await wrapper.find('.modal-close').trigger('click')
@@ -328,7 +328,7 @@ describe('MainMenuView — closeMultiModal()', () => {
 
     // Reopen — form should be reset and back at main step
     await openMultiplayer(wrapper)
-    expect(wrapper.text()).toContain('Create Room')
-    expect(wrapper.text()).toContain('Search Rooms')
+    expect(wrapper.text()).toContain('Raum erstellen')
+    expect(wrapper.text()).toContain('Räume suchen')
   })
 })

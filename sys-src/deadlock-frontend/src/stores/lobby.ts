@@ -75,7 +75,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     })
 
     socket.on('lobby-full', () => {
-      error.value = 'This lobby is full.'
+      error.value = 'Diese Lobby ist voll.'
     })
 
     socket.on('lobby-error', ({ message }: { message: string }) => {
@@ -83,7 +83,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     })
 
     socket.on('opponent-disconnected', () => {
-      error.value = 'Opponent disconnected.'
+      error.value = 'Gegner hat die Verbindung getrennt.'
     })
 
     socket.on('match-start', ({ lobbyId: matchLobbyId, players: matchPlayers }: { lobbyId: string; players: LobbyPlayer[] }) => {
