@@ -29,6 +29,27 @@ router.post('/', (req, res) => {
   res.json({ lobbyId })
 })
 
+const LOBBY_CODE_RE = /^[A-Z0-9]{6}$/
+
+router.get('/:id', (req, res) => {
+  const { id } = req.params
+  if (!LOBBY_CODE_RE.test(id)) {
+    return res.status(400).json({ error: 'Invalid lobby id.' })
+  }
+  const lobby = lobbies.get(id)
+  if (!lobby) {
+    return res.status(404).json({ error: 'Lobby not found.' })
+  }
+  res.json({
+    id,
+    name: lobby.name,
+    playerCount: lobby.players.length,
+    isFull: lobby.players.length >= 2,
+    isPrivate: lobby.isPrivate,
+    inProgress: lobby.matchStarted,
+  })
+})
+
 router.get('/', (_req, res) => {
   const list = Array.from(lobbies.entries()).map(([id, lobby]) => ({
     id,
