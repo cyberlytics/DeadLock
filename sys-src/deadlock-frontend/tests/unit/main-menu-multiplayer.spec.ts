@@ -158,6 +158,10 @@ describe('MainMenuView — joinRoomByCode()', () => {
     // This is the fix for the silent-failure bug: joinRoomByCode must not
     // optimistically transition to the lobby step. The transition is driven
     // by the players-watcher once lobby-update arrives.
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 'ABC123', name: 'Open Room', isPrivate: false, isFull: false, playerCount: 0, inProgress: false }),
+    })
     const wrapper = await mountMenu()
     await openMultiplayer(wrapper)
 
@@ -173,7 +177,11 @@ describe('MainMenuView — joinRoomByCode()', () => {
     expect(wrapper.text()).not.toContain('Warteraum')
   })
 
-  it('shows an error and stays on the main step if the join fails (e.g. wrong password on a private room)', async () => {
+  it('shows an error and stays on the main step if the join fails', async () => {
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 'ABC123', name: 'Open Room', isPrivate: false, isFull: false, playerCount: 0, inProgress: false }),
+    })
     const wrapper = await mountMenu()
     await openMultiplayer(wrapper)
 
@@ -182,14 +190,76 @@ describe('MainMenuView — joinRoomByCode()', () => {
     await joinBtn!.trigger('click')
     await flushPromises()
 
-    // Simulate server rejecting the join (e.g. WRONG_PASSWORD for a private room)
+    // Simulate server rejecting the join after connect was attempted
     const store = useLobbyStore()
-    store.error = 'Falsches Passwort.'
+    store.error = 'Diese Lobby ist voll.'
     await nextTick()
     await nextTick()
 
     expect(wrapper.text()).not.toContain('Warteraum')
     expect(wrapper.find('.lobby-error-msg').exists()).toBe(true)
+  })
+
+  it('prompts for the password before connecting when the code points to a private room', async () => {
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 'PRV123', name: 'Secret', isPrivate: true, isFull: false, playerCount: 0, inProgress: false }),
+    })
+    const wrapper = await mountMenu()
+    await openMultiplayer(wrapper)
+
+    await wrapper.find('input.code-input').setValue('PRV123')
+    const joinBtn = wrapper.findAll('.code-submit').find(b => b.text().includes('Raum beitreten'))
+    await joinBtn!.trigger('click')
+    await flushPromises()
+
+    // Password panel should be visible, socket connect should NOT have fired yet
+    expect(wrapper.find('.password-panel').exists()).toBe(true)
+    expect(mockSocket.emit).not.toHaveBeenCalled()
+  })
+
+  it('connects with the entered password after submitting the prompt for a private room', async () => {
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 'PRV123', name: 'Secret', isPrivate: true, isFull: false, playerCount: 0, inProgress: false }),
+    })
+    const wrapper = await mountMenu()
+    await openMultiplayer(wrapper)
+
+    await wrapper.find('input.code-input').setValue('PRV123')
+    const joinBtn = wrapper.findAll('.code-submit').find(b => b.text().includes('Raum beitreten'))
+    await joinBtn!.trigger('click')
+    await flushPromises()
+
+    // Now submit the password from the prompt
+    await wrapper.find('.password-panel input[type="password"]').setValue('s3cret')
+    const submitBtn = wrapper.find('.password-panel .code-submit')
+    await submitBtn.trigger('click')
+    await flushPromises()
+
+    expect(mockSocket.emit).toHaveBeenCalledWith('join-lobby', expect.objectContaining({
+      lobbyId: 'PRV123',
+      password: 's3cret',
+    }))
+  })
+
+  it('shows an error and stays on the main step when the code points to a non-existent lobby', async () => {
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({ error: 'Lobby not found.' }),
+    })
+    const wrapper = await mountMenu()
+    await openMultiplayer(wrapper)
+
+    await wrapper.find('input.code-input').setValue('ZZZ999')
+    const joinBtn = wrapper.findAll('.code-submit').find(b => b.text().includes('Raum beitreten'))
+    await joinBtn!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Warteraum')
+    expect(wrapper.find('.lobby-error-msg').exists()).toBe(true)
+    expect(mockSocket.emit).not.toHaveBeenCalled()
   })
 })
 
