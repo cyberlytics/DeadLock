@@ -1,14 +1,71 @@
 import { Router } from 'express'
-import { lobbies } from '../services/lobby-state'
+import { lobbies, nextLobbyNumber } from '../services/lobby-state'
 import { generateLobbyCode } from '../utils/lobby-code'
 
 const router = Router()
 
-router.post('/', (_req, res) => {
+const MAX_NAME_LENGTH = 40
+const MAX_PASSWORD_LENGTH = 72
+
+router.post('/', (req, res) => {
+  const { name, password } = (req.body ?? {}) as { name?: unknown; password?: unknown }
+  if (name !== undefined && typeof name !== 'string') {
+    return res.status(400).json({ error: 'Room name must be a string.' })
+  }
+  if (password !== undefined && typeof password !== 'string') {
+    return res.status(400).json({ error: 'Password must be a string.' })
+  }
+  if (typeof name === 'string' && name.length > MAX_NAME_LENGTH) {
+    return res.status(400).json({ error: 'Room name exceeds maximum length.' })
+  }
+  if (typeof password === 'string' && password.length > MAX_PASSWORD_LENGTH) {
+    return res.status(400).json({ error: 'Password exceeds maximum length.' })
+  }
   const activeCodes = new Set(lobbies.keys())
   const lobbyId = generateLobbyCode(activeCodes)
-  lobbies.set(lobbyId, { players: [], matchStarted: false })
+  const roomName = (name && name.trim()) ? name.trim() : `Room#${nextLobbyNumber()}`
+  const isPrivate = Boolean(password && password.length > 0)
+  lobbies.set(lobbyId, {
+    players: [],
+    matchStarted: false,
+    name: roomName,
+    isPrivate,
+    ...(isPrivate ? { password } : {}),
+  })
   res.json({ lobbyId })
+})
+
+const LOBBY_CODE_RE = /^[A-Z0-9]{6}$/
+
+router.get('/:id', (req, res) => {
+  const { id } = req.params
+  if (!LOBBY_CODE_RE.test(id)) {
+    return res.status(400).json({ error: 'Invalid lobby id.' })
+  }
+  const lobby = lobbies.get(id)
+  if (!lobby) {
+    return res.status(404).json({ error: 'Lobby not found.' })
+  }
+  res.json({
+    id,
+    name: lobby.name,
+    playerCount: lobby.players.length,
+    isFull: lobby.players.length >= 2,
+    isPrivate: lobby.isPrivate,
+    inProgress: lobby.matchStarted,
+  })
+})
+
+router.get('/', (_req, res) => {
+  const list = Array.from(lobbies.entries()).map(([id, lobby]) => ({
+    id,
+    name: lobby.name,
+    playerCount: lobby.players.length,
+    isFull: lobby.players.length >= 2,
+    isPrivate: lobby.isPrivate,
+    inProgress: lobby.matchStarted,
+  }))
+  res.json({ lobbies: list })
 })
 
 export default router

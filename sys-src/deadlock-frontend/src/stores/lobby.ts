@@ -57,14 +57,18 @@ export const useLobbyStore = defineStore('lobby', () => {
   const gameOverCh = makeChannel<string>()
   const restartCh = makeChannel<void>()
 
-  function connect(id: string, playerName: string) {
+  function connect(id: string, playerName: string, password?: string) {
     lobbyId.value = id
     error.value = null
     matchStarted.value = false
     myRole.value = null
 
     socket = io({ path: '/socket.io' })
-    socket.emit('join-lobby', { lobbyId: id, playerName })
+    socket.emit('join-lobby', {
+      lobbyId: id,
+      playerName,
+      ...(password !== undefined ? { password } : {}),
+    })
 
     socket.on('lobby-update', (updated: LobbyPlayer[]) => {
       players.value = updated
