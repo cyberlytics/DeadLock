@@ -12,17 +12,17 @@
 \cstechrepAuthorListTex{Bastian Götz, Oliver Gaar, Julian Schmidt, Lucas Rötzer,\\ Christoph P.\ Neumann\,\orcidlink{0000-0002-5936-631X}}
 \cstechrepAuthorListBib{Bastian Götz and Oliver Gaar and Julian Schmidt and Lucas Rötzer and Christoph P. Neumann}
 
-\cstechrepTitleTex{DeadLock: A MEVN-Based Browser Platformer with Replay-Based Asymmetric Multiplayer}
+\cstechrepTitleTex{DeadLock: Ein MEVN-basierter Browser-Platformer mit Replay-basiertem asymmetrischem Multiplayer}
 \cstechrepTitleBib{{\cstechrepTitleTex}}
 
-\cstechrepDepartment{CyberLytics\-/Lab at the Department of Electrical Engineering, Media, and Computer Science}
+\cstechrepDepartment{CyberLytics\-/Lab an der Fakultät Elektrotechnik, Medien und Informatik}
 \cstechrepInstitution{Ostbayerische Technische Hochschule Amberg\-/Weiden}
-\cstechrepAddress{Amberg, Germany}
-\cstechrepType{Technical Report}
+\cstechrepAddress{Amberg, Deutschland}
+\cstechrepType{Technischer Bericht}
 \cstechrepYear{2026}
 \cstechrepMonth{6}
 \cstechrepNumber{ModA-TR-2026SS-WAE-TeamBlau-DeadLock}
-\cstechrepLang{english}
+\cstechrepLang{ngerman}
 
 % DO NOT DELETE THIS:
 \filecontentsForceExpansion|[] % force command expansion inside a filecontents* environment
@@ -95,273 +95,288 @@
 \maketitle
 
 \begin{abstract}
-DeadLock is a browser-based 2D platformer with replay-based asymmetric multiplayer, developed
-as a web application in the WAE 2026SS module at OTH Amberg-Weiden. Two players compete in
-alternating roles: an Attacker navigates a tile-based level from start to goal while their
-movement is frame-accurately recorded; a Defender then places traps, arrows, and moving
-obstacles to impede the recorded ghost replay. A match proceeds over multiple rounds with role
-swaps, with difficulty scaling as defender weapons accumulate across rounds. The system
-follows a three-tier \ac{mevn} architecture: a Vue.js~3 \ac{spa} with a PixiJS-based game
-engine handles presentation; a Node.js/Express backend with Socket.IO manages authentication,
-lobby coordination, and real-time relay; MongoDB provides persistence for accounts, maps, and
-match records. Physics, replay recording, and weapon placement are implemented as pure
-TypeScript functions, enabling deterministic simulation and unit testing without a live game
-loop. The full stack is containerized with Docker and deployed on AWS.
+DeadLock ist ein browserbasierter 2D-Platformer mit Replay-basiertem asymmetrischem Multiplayer,
+entwickelt als Webanwendung im Modul WAE 2026SS an der OTH Amberg-Weiden. Zwei Spieler treten in
+abwechselnden Rollen gegeneinander an: Ein Attacker navigiert ein kachelbasiertes Level vom Start
+zum Ziel, während seine Bewegung frame-genau aufgezeichnet wird; ein Defender platziert
+anschließend Fallen, Pfeile und bewegliche Hindernisse, um die aufgezeichnete Geist-Wiedergabe
+aufzuhalten. Ein Match verläuft über mehrere Runden mit Rollenwechsel; der Schwierigkeitsgrad
+steigt, da Waffen des Defenders aus vorherigen Runden erhalten bleiben. Das System folgt einer
+dreistufigen \ac{mevn}-Architektur: Eine Vue.js~3-\ac{spa} mit PixiJS-basierter Spielengine
+übernimmt die Präsentation; ein Node.js/Express-Backend mit Socket.IO verwaltet
+Authentifizierung, Lobby-Koordination und Echtzeit-Kommunikation; MongoDB bietet Persistenz für
+Accounts, Maps und Match-Aufzeichnungen. Physik, Replay-Aufzeichnung und Waffenplatzierung sind
+als reine TypeScript-Funktionen implementiert, was deterministische Simulation und Unit-Tests ohne
+laufende Spielschleife ermöglicht. Der gesamte Stack ist mit Docker containerisiert und auf AWS
+deployt.
 \end{abstract}
 
 \begin{IEEEkeywords}
-browser game; asymmetric multiplayer; replay system; Vue.js; PixiJS; Socket.IO; MongoDB;
+Browser-Spiel; asymmetrischer Multiplayer; Replay-System; Vue.js; PixiJS; Socket.IO; MongoDB;
 Docker; AWS; TypeScript
 \end{IEEEkeywords}
 
 % ======================================================================
 
-\section{Introduction and Objectives}
+\section{Einleitung und Zielsetzung}
 
-Traditional multiplayer browser games require all participants to be simultaneously present,
-which creates scheduling friction and demands stable real-time connections for every player
-throughout an entire session. DeadLock addresses this by introducing a replay-based asymmetric
-model: the Attacker completes their run first, and only the resulting ghost recording---not a
-live connection---is needed for the Defender's phase. This temporal decoupling preserves
-competitive tension while reducing synchronization requirements.
+Herkömmliche Multiplayer-Browser-Spiele erfordern die gleichzeitige Anwesenheit aller
+Teilnehmer, was Terminabstimmung erschwert und für jeden Spieler während der gesamten Sitzung
+eine stabile Echtzeit-Verbindung voraussetzt. DeadLock begegnet diesem Problem mit einem
+Replay-basierten asymmetrischen Modell: Der Attacker absolviert seinen Lauf zuerst, und nur die
+daraus resultierende Geist-Aufzeichnung -- keine Live-Verbindung -- wird für die Phase des
+Defenders benötigt. Diese zeitliche Entkopplung erhält die kompetitive Spannung bei gleichzeitig
+reduzierten Synchronisationsanforderungen.
 
-The project goals were to implement a complete, playable asymmetric 1v1 browser game with:
-(1) a tile-based 2D platformer engine running in the browser via WebGL;
-(2) a frame-accurate replay recording and playback system;
-(3) an online lobby with real-time communication for role assignment and replay exchange;
-(4) a map editor for custom levels;
-(5) user authentication with account management and passkey support;
-and (6) a global leaderboard tracking wins and losses.
+Die Projektziele umfassten die Implementierung eines vollständigen, spielbaren asymmetrischen
+1v1-Browser-Spiels mit:
+(1) einer kachelbasierten 2D-Platformer-Engine, die im Browser via WebGL läuft;
+(2) einem frame-genauen Replay-Aufzeichnungs- und Wiedergabesystem;
+(3) einer Online-Lobby mit Echtzeit-Kommunikation für Rollenzuweisung und Replay-Austausch;
+(4) einem Map-Editor für benutzerdefinierte Level;
+(5) Benutzerauthentifizierung mit Account-Verwaltung und Passkey-Unterstützung;
+sowie (6) einer globalen Bestenliste, die Siege und Niederlagen erfasst.
 
-A match consists of multiple rounds with alternating roles. Each round, the Attacker's run is
-recorded and handed to the Defender, who may place up to 5~arrows, 2~spike traps, and
-2~moving obstacles per phase. Defender weapons from previous rounds persist into subsequent
-Attacker phases, increasing difficulty over time. The Attacker has a shared pool of 3~lives
-across the entire match; reaching zero lives ends the match immediately.
+Ein Match besteht aus mehreren Runden mit abwechselnden Rollen. In jeder Runde wird der Lauf
+des Attackers aufgezeichnet und dem Defender übergeben, der pro Phase bis zu 5~Pfeile,
+2~Stachelfallen und 2~bewegliche Hindernisse platzieren darf. Waffen des Defenders aus
+vorherigen Runden bleiben in nachfolgenden Attacker-Phasen erhalten und erhöhen so den
+Schwierigkeitsgrad. Der Attacker verfügt über einen gemeinsamen Pool von 3~Leben für das
+gesamte Match; erreicht dieser null, endet das Match sofort.
 
 % ======================================================================
 
-\section{Architectural Goals}
+\section{Architekturziele}
 
-\subsection{Context Boundary}
+\subsection{Kontextabgrenzung}
 
-DeadLock interacts with two principal external actors: Browser Clients (the players) and a
-MongoDB database. Clients connect to the Node.js backend via HTTP/REST for authentication,
-leaderboard queries, and map management, and via WebSocket (Socket.IO~\cite{socketio}) for
-real-time lobby and match coordination. The frontend bundle is served as a static \ac{spa};
-during development a Vite~\cite{vite} dev-server proxy forwards \texttt{/api} and
-\texttt{/socket.io} requests to the backend, eliminating cross-origin issues without
-additional infrastructure.
+DeadLock interagiert mit zwei wesentlichen externen Akteuren: Browser-Clients (den Spielern)
+und einer MongoDB-Datenbank. Clients verbinden sich mit dem Node.js-Backend über HTTP/\ac{rest}
+für Authentifizierung, Bestenlisten-Abfragen und Map-Verwaltung sowie über WebSocket
+(Socket.IO~\cite{socketio}) für Echtzeit-Lobby- und Match-Koordination. Das Frontend-Bundle
+wird als statische \ac{spa} ausgeliefert; während der Entwicklung leitet ein
+Vite~\cite{vite}-Dev-Server-Proxy \texttt{/api}- und \texttt{/socket.io}-Anfragen an das
+Backend weiter, ohne dass zusätzliche Infrastruktur für Cross-Origin-Probleme erforderlich ist.
 
-\subsection{Quality Goals}
+\subsection{Qualitätsziele}
 
 \begin{enumerate}
-  \item \textbf{Playability}: Input-to-response latency for \ac{sfx} must be imperceptible.
-    The Web Audio \ac{api}~\cite{webaudioapi} with pre-decoded \texttt{AudioBuffer} nodes
-    achieves sub-10\,ms playback after preload.
-  \item \textbf{Security}: Passwords are hashed with bcrypt ($\geq$10~rounds); \acp{jwt} are
-    stored exclusively in \texttt{httpOnly} cookies (never in \texttt{localStorage}); all
-    match results are validated server-side.
-  \item \textbf{Testability}: Physics, replay logic, weapon placement, and the lives state
-    machine are implemented as pure functions or isolated classes, enabling deterministic unit
-    testing with Vitest~\cite{vitest} and Jest~\cite{jest} without a running game loop.
-  \item \textbf{Deployability}: The full stack starts with a single \texttt{docker compose up
-    --build} command, with frontend, backend, and database in separate containers.
+  \item \textbf{Spielbarkeit}: Die Eingabe-zu-Reaktions-Latenz für \ac{sfx} muss unmerklich
+    sein. Die Web-Audio-\ac{api}~\cite{webaudioapi} mit vordekodierten \texttt{AudioBuffer}-Knoten
+    erreicht nach dem Vorladen eine Wiedergabelatenz von unter 10\,ms.
+  \item \textbf{Sicherheit}: Passwörter werden mit bcrypt ($\geq$10~Runden) gehasht; \acp{jwt}
+    werden ausschließlich in \texttt{httpOnly}-Cookies gespeichert (nie in
+    \texttt{localStorage}); alle Match-Ergebnisse werden serverseitig validiert.
+  \item \textbf{Testbarkeit}: Physik, Replay-Logik, Waffenplatzierung und die
+    Lives-Zustandsmaschine sind als reine Funktionen oder isolierte Klassen implementiert, was
+    deterministische Unit-Tests mit Vitest~\cite{vitest} und Jest~\cite{jest} ohne laufende
+    Spielschleife ermöglicht.
+  \item \textbf{Deploybarkeit}: Der gesamte Stack startet mit einem einzigen \texttt{docker
+    compose up --build}-Befehl, mit Frontend, Backend und Datenbank in separaten Containern.
 \end{enumerate}
 
-\subsection{Architectural Style}
+\subsection{Architekturstil}
 
-DeadLock follows a three-tier \ac{spa} architecture extended with an event-driven real-time
-channel. The presentation tier (Vue.js + PixiJS~\cite{pixijs}) is strictly decoupled from
-the application tier (Express + Socket.IO); state crosses the boundary only via REST
-responses and Socket.IO events. Within the game engine, all physics are computed by a single
-pure function (\texttt{Movement.ts}) with no observable side effects, making replay
-determinism a structural property of the design rather than a runtime concern.
+DeadLock folgt einer dreistufigen \ac{spa}-Architektur, erweitert um einen
+ereignisgesteuerten Echtzeit-Kanal. Die Präsentationsschicht (Vue.js + PixiJS~\cite{pixijs})
+ist strikt von der Anwendungsschicht (Express + Socket.IO) entkoppelt; Zustand überquert die
+Grenze ausschließlich über \ac{rest}-Antworten und Socket.IO-Events. Innerhalb der Spielengine
+werden alle Physikberechnungen von einer einzigen reinen Funktion (\texttt{Movement.ts})
+durchgeführt, die keine beobachtbaren Seiteneffekte hat, sodass Replay-Determinismus eine
+strukturelle Eigenschaft des Designs ist und keine explizite Laufzeitverwaltung erfordert.
 
 % ======================================================================
 
-\section{Architecture of DeadLock}
+\section{Architektur von DeadLock}
 
-\subsection{Technology Stack}
+\subsection{Technologie-Stack}
 
-Table~\ref{tab:stack} summarizes the major technologies used across all tiers.
+Tabelle~\ref{tab:stack} fasst die wichtigsten Technologien aller Schichten zusammen.
 
 \begin{table}[h]
-  \caption{Technology Stack}
+  \caption{Technologie-Stack}
   \label{tab:stack}
   \centering
   \begin{tabular}{ll}
     \hline
-    \textbf{Technology} & \textbf{Purpose} \\
+    \textbf{Technologie} & \textbf{Verwendungszweck} \\
     \hline
-    Vue.js~3~\cite{vue} + Vite~\cite{vite} & \Ac{spa}, menus, lobby, leaderboard \\
-    PixiJS~v8~\cite{pixijs} (WebGL) & Game canvas, sprites, ghost replay \\
-    TypeScript~\cite{typescript} & Frontend and backend language \\
-    Pinia~\cite{pinia} & Reactive state, Socket.IO store \\
-    Socket.IO~\cite{socketio} & Real-time lobby, replay relay \\
-    Node.js~\cite{node} + Express~\cite{express} & \Ac{rest} \ac{api}, auth middleware \\
-    MongoDB~\cite{mongodb} & Users, maps, match records \\
-    Vitest~\cite{vitest} + Jest~\cite{jest} & Unit and integration tests \\
-    Playwright~\cite{playwright} & End-to-end tests \\
-    ESLint~\cite{eslint} + Prettier~\cite{prettier} & Linting and formatting \\
-    Docker~\cite{docker} + Compose~\cite{docker-compose} & Containerization \\
-    AWS~\cite{aws} & Cloud deployment \\
+    Vue.js~3~\cite{vue} + Vite~\cite{vite} & \Ac{spa}, Menüs, Lobby, Bestenliste \\
+    PixiJS~v8~\cite{pixijs} (WebGL) & Spielcanvas, Sprites, Geist-Replay \\
+    TypeScript~\cite{typescript} & Frontend- und Backend-Sprache \\
+    Pinia~\cite{pinia} & Reaktiver Zustand, Socket.IO-Store \\
+    Socket.IO~\cite{socketio} & Echtzeit-Lobby, Replay-Übertragung \\
+    Node.js~\cite{node} + Express~\cite{express} & \Ac{rest}-\ac{api}, Auth-Middleware \\
+    MongoDB~\cite{mongodb} & Nutzer, Maps, Match-Aufzeichnungen \\
+    Vitest~\cite{vitest} + Jest~\cite{jest} & Unit- und Integrationstests \\
+    Playwright~\cite{playwright} & End-to-End-Tests \\
+    ESLint~\cite{eslint} + Prettier~\cite{prettier} & Linting und Formatierung \\
+    Docker~\cite{docker} + Compose~\cite{docker-compose} & Containerisierung \\
+    AWS~\cite{aws} & Cloud-Deployment \\
     \hline
   \end{tabular}
 \end{table}
 
-\subsection{Presentation Tier}
+\subsection{Präsentationsschicht}
 
-The frontend is a Vue.js~3~\cite{vue} \ac{spa} structured into views, a game engine, and
-utility services. Vue Router enforces authentication guards that redirect unauthenticated
-users away from protected routes (map editor, playtest) to the login screen.
+Das Frontend ist eine Vue.js~3~\cite{vue}-\ac{spa}, gegliedert in Views, eine Spielengine und
+Hilfsdienste. Der Vue Router erzwingt Authentifizierungsguards, die nicht authentifizierte
+Nutzer von geschützten Routen (Map-Editor, Playtest) zum Login-Bildschirm weiterleiten.
 
-\subsubsection{Game Engine}
+\subsubsection{Spielengine}
 
-\texttt{GameEngine.ts} implements the match \ac{fsm}, driving round transitions between
-Attacker and Defender phases. Physics are computed by \texttt{Movement.ts}, a pure function
-that accepts a \texttt{MovementState} and returns a new \texttt{MovementState}. This design
-makes replay determinism a structural guarantee: replaying recorded frames produces
-pixel-identical output without any additional synchronization. Key physics parameters are:
-horizontal speed 200\,px/s, jump height 2.5\,tiles (corresponding to an initial vertical
-velocity derived from $v = \sqrt{2 g h}$ with $g = 1200\,\text{px/s}^2$), dash speed
-600\,px/s for 0.2\,s with a 1.5\,s cooldown. Collision detection is tile-based \ac{aabb},
-resolving the Y~axis before the X~axis to avoid corner-clipping at high velocity.
+\texttt{GameEngine.ts} implementiert die Match-\ac{fsm} und steuert Rundenübergänge zwischen
+Attacker- und Defender-Phasen. Die Physik wird von \texttt{Movement.ts} berechnet, einer reinen
+Funktion, die einen \texttt{MovementState} entgegennimmt und einen neuen \texttt{MovementState}
+zurückgibt. Dieses Design macht Replay-Determinismus zu einer strukturellen Garantie: Das
+Wiedergeben aufgezeichneter Frames erzeugt pixelidentische Ausgaben ohne zusätzliche
+Synchronisation. Wichtige Physikparameter: horizontale Geschwindigkeit 200\,px/s, Sprunghöhe
+2,5~Kacheln (entsprechend einer initialen Vertikalgeschwindigkeit aus $v = \sqrt{2 g h}$ mit
+$g = 1200\,\text{px/s}^2$), Dash-Geschwindigkeit 600\,px/s für 0,2\,s mit 1,5\,s Abklingzeit.
+Kollisionserkennung ist kachelbasiertes \ac{aabb}, wobei die Y-Achse vor der X-Achse aufgelöst
+wird, um Eck-Clipping bei hoher Geschwindigkeit zu vermeiden.
 
-\subsubsection{Replay System}
+\subsubsection{Replay-System}
 
-During the Attacker phase, every simulated frame is appended to a \texttt{ReplayFrame[]}
-array, recording timestamp, pixel position, facing direction, and animation state. The
-Defender phase replays this array through \texttt{DefenderScene}, rendering a
-semi-transparent ghost at the correct screen position for each elapsed millisecond. Defender
-replays from previous rounds are superimposed, progressively increasing the hazard density
-the Attacker faces in later rounds.
+Während der Attacker-Phase wird jeder simulierte Frame an ein \texttt{ReplayFrame[]}-Array
+angehängt, das Zeitstempel, Pixelposition, Blickrichtung und Animationszustand aufzeichnet.
+Die Defender-Phase gibt dieses Array über \texttt{DefenderScene} wieder und rendert einen
+halbtransparenten Geist an der korrekten Bildschirmposition für jede vergangene Millisekunde.
+Defender-Replays aus vorherigen Runden werden überlagert, was die Gefahrendichte für den
+Attacker in späteren Runden schrittweise erhöht.
 
-\subsubsection{Weapon System}
+\subsubsection{Waffensystem}
 
-Three weapon types are available to the Defender per phase: directional arrows (5 per phase,
-500\,px/s projectiles), spike traps (2 per phase, static \ac{aabb} hazards), and moving
-obstacles (2 per phase, horizontally oscillating blockers). Weapon placement is validated by
-\texttt{placement.ts}, which checks tile type, remaining ammunition, and overlap with
-existing placements before accepting input. Life deductions occur exclusively in
-\texttt{AttackerScene}; the Defender is immune.
+Dem Defender stehen pro Phase drei Waffentypen zur Verfügung: Richtungspfeile (5 pro Phase,
+500\,px/s-Projektile), Stachelfallen (2 pro Phase, statische \ac{aabb}-Gefahren) und bewegliche
+Hindernisse (2 pro Phase, horizontal oszillierende Blocker). Die Waffenplatzierung wird von
+\texttt{placement.ts} validiert, das Kacheltyp, verbleibende Munition und Überlappungen mit
+bestehenden Platzierungen prüft, bevor eine Eingabe akzeptiert wird. Lebenspunktabzüge erfolgen
+ausschließlich in \texttt{AttackerScene}; der Defender ist immun.
 
 \subsubsection{Audio}
 
-\Ac{sfx} are played via the Web Audio \ac{api}~\cite{webaudioapi} using pre-decoded
-\texttt{AudioBuffer} nodes for sub-10\,ms latency after preload. Background music tracks are
-managed as looping \texttt{HTMLAudioElement} instances with per-track volume and fade-out
-support. Browser autoplay restrictions are handled by deferring all \texttt{play()} calls
-until after the first confirmed user gesture (pointer\-down or keydown), tracked via a
-\texttt{hasHad\-User\-Interaction} flag in the \texttt{SoundManager} singleton.
+\Ac{sfx} werden über die Web-Audio-\ac{api}~\cite{webaudioapi} mit vordekodierten
+\texttt{AudioBuffer}-Knoten für eine Latenz von unter 10\,ms nach dem Vorladen abgespielt.
+Hintergrundmusiktracks werden als loopende \texttt{HTMLAudioElement}-Instanzen mit
+Track-spezifischer Lautstärke und Ausblendunterstützung verwaltet. Browser-Autoplay-Restriktionen
+werden behandelt, indem alle \texttt{play()}-Aufrufe bis nach der ersten bestätigten
+Nutzergeste (Pointer-Down oder Keydown) verzögert werden, verfolgt über ein
+\texttt{hasHad\-User\-Interaction}-Flag im \texttt{SoundManager}-Singleton.
 
-\subsubsection{Online Multiplayer}
+\subsubsection{Online-Multiplayer}
 
-The Pinia~\cite{pinia} lobby store owns all Socket.IO communication. A
-\texttt{make\-Channel\allowbreak<T>()} utility implements a queue-or-callback pattern for
-one-shot async coordination between socket event handlers and the sequential game loop (e.g.,
-\texttt{wait\-For\-Attacker\-Replay()} resolves as soon as \texttt{game:attacker-replay} is
-received, regardless of ordering). During active play, position frames are streamed at
-approximately 20\,\ac{fps} and rendered in \texttt{SpectatorScene}, allowing the waiting
-player to observe the opponent's run in real time.
+Der Pinia~\cite{pinia}-Lobby-Store verwaltet die gesamte Socket.IO-Kommunikation. Ein
+\texttt{make\-Channel\allowbreak<T>()}-Hilfsprogramm implementiert ein Queue-or-Callback-Muster
+für die asynchrone Koordination zwischen Socket-Event-Handlern und der sequentiellen
+Spielschleife (z.\,B.\ löst \texttt{wait\-For\-Attacker\-Replay()} auf, sobald
+\texttt{game:attacker-replay} empfangen wird, unabhängig von der Reihenfolge). Während des
+aktiven Spiels werden Positionsframes mit ca.~20\,\ac{fps} gestreamt und in
+\texttt{SpectatorScene} gerendert, sodass der wartende Spieler den Lauf des Gegners in Echtzeit
+verfolgen kann.
 
-\subsection{Application Tier}
+\subsection{Anwendungsschicht}
 
-The backend is a Node.js~\cite{node} application using Express~\cite{express} for \ac{rest}
-endpoints and Socket.IO~\cite{socketio} for real-time events, both served from the same HTTP
-server. Authentication middleware validates the \ac{jwt} from the \texttt{httpOnly} cookie on
-protected routes. Passwords are hashed with bcrypt at cost factor~12. Passwordless login via
-WebAuthn passkeys~\cite{webauthn} is supported as an alternative to password-based
-authentication.
+Das Backend ist eine Node.js~\cite{node}-Anwendung, die Express~\cite{express} für
+\ac{rest}-Endpunkte und Socket.IO~\cite{socketio} für Echtzeit-Events verwendet, beide vom
+selben HTTP-Server bereitgestellt. Die Authentifizierungs-Middleware validiert das \ac{jwt} aus
+dem \texttt{httpOnly}-Cookie auf geschützten Routen. Passwörter werden mit bcrypt bei
+Kostenfaktor~12 gehasht. Passwortlose Anmeldung via WebAuthn-Passkeys~\cite{webauthn} wird als
+Alternative zur passwortbasierten Authentifizierung unterstützt.
 
-The Socket.IO lobby handler manages rooms identified by a 6-character alphanumeric code.
-Lobby state and restart votes are kept in in-memory maps; after a match starts, the lobby
-entry is removed after 5\,s to free memory. The relay strategy distinguishes between
-\texttt{io.to()} (broadcast including sender, used for match-start and restart events) and
-\texttt{socket.to()} (relay excluding sender, used for replay exchange and live frames),
-preventing clients from processing their own emitted data.
+Der Socket.IO-Lobby-Handler verwaltet Räume, die durch einen 6-stelligen alphanumerischen Code
+identifiziert werden. Lobby-Zustand und Neustart-Abstimmungen werden in In-Memory-Maps
+vorgehalten; nach dem Matchstart wird der Lobby-Eintrag nach 5\,s zur Speicherfreigabe entfernt.
+Die Relay-Strategie unterscheidet zwischen \texttt{io.to()} (Broadcast einschließlich Sender,
+verwendet für Match-Start- und Neustart-Events) und \texttt{socket.to()} (Relay ohne Sender,
+verwendet für Replay-Austausch und Live-Frames), um zu verhindern, dass Clients ihre eigenen
+gesendeten Daten verarbeiten.
 
-\subsection{Data Tier}
+\subsection{Datenschicht}
 
-MongoDB~\cite{mongodb} provides document-based persistence via Mongoose. Three collections
-are used: \texttt{users} (hashed credentials, win/loss counters, WebAuthn credentials),
-\texttt{maps} (tile data, metadata, author reference), and \texttt{matches} (result records
-linked to user documents). Lobby state and active Socket.IO rooms are intentionally kept
-in-memory only, as they are ephemeral session data with no recovery requirement after a
-server restart.
+MongoDB~\cite{mongodb} bietet dokumentenbasierte Persistenz über Mongoose. Drei Collections
+werden verwendet: \texttt{users} (gehashte Anmeldedaten, Sieg-/Niederlagen-Zähler,
+WebAuthn-Credentials), \texttt{maps} (Kacheldaten, Metadaten, Autor-Referenz) und
+\texttt{matches} (Ergebnisaufzeichnungen verknüpft mit Nutzer-Dokumenten). Lobby-Zustand und
+aktive Socket.IO-Räume werden bewusst nur im Arbeitsspeicher gehalten, da es sich um flüchtige
+Session-Daten ohne Wiederherstellungsanforderung nach einem Server-Neustart handelt.
 
-\subsection{Infrastructure and Deployment}
+\subsection{Infrastruktur und Deployment}
 
-The application is containerized with Docker~\cite{docker}. The \texttt{docker-compose.yml}
-defines three services: \texttt{mongo} (official MongoDB~8 image), \texttt{backend}
-(Node.js application, port~3000), and \texttt{frontend} (Vite~\cite{vite} dev server or
-production build, port~5173). Volume mounts enable hot-reload during development without
-image rebuilds. The backend reads \texttt{MONGODB\_URI} from the environment, allowing
-the same image to target a local container or a remote cluster. Production deployment
-targets AWS~\cite{aws}.
+Die Anwendung ist mit Docker~\cite{docker} containerisiert. Die \texttt{docker-compose.yml}
+definiert drei Services: \texttt{mongo} (offizielles MongoDB~8-Image), \texttt{backend}
+(Node.js-Anwendung, Port~3000) und \texttt{frontend} (Vite~\cite{vite}-Dev-Server oder
+Produktions-Build, Port~5173). Volume-Mounts ermöglichen Hot-Reload während der Entwicklung
+ohne Image-Rebuilds. Das Backend liest \texttt{MONGODB\_URI} aus der Umgebung, sodass dasselbe
+Image auf einen lokalen Container oder ein Remote-Cluster zeigen kann. Das
+Produktions-Deployment zielt auf AWS~\cite{aws}.
 
-A GitLab CI/CD pipeline runs lint, type-check (\texttt{tsc --noEmit}), unit tests, and
-image build on every push. Branch coverage is enforced as part of the Definition of Done:
-the project reached 359 passing frontend tests (Vitest) and 127 passing backend tests (Jest)
-across all implemented user stories.
-
-% ======================================================================
-
-\section{Discussion and Lessons Learned}
-
-\textbf{Replay determinism.}
-The pure-function physics design proved essential for replay accuracy. Early prototypes using
-mutable shared state produced small floating-point drift between recording and playback. By
-isolating all physics state in return values, replay became a structural property rather than
-a runtime concern to be managed explicitly.
-
-\textbf{Browser autoplay restrictions.}
-Modern browsers silently block audio playback before the first user gesture. The initial
-implementation checked \texttt{audio.paused} in \texttt{resumeContext()}, which behaved
-inconsistently across Chrome, Firefox, and Safari. The final solution uses a deterministic
-\texttt{hasHadUserInteraction} boolean flag: the \texttt{SoundManager} prepares the
-\texttt{HTMLAudioElement} on first \texttt{playMusic()} call but defers \texttt{play()} until
-\texttt{resumeContext()} confirms a user gesture. This pattern eliminated all autoplay
-failures across tested browsers.
-
-\textbf{WebSocket event coordination.}
-Coordinating asynchronous Socket.IO events with a sequential game loop (wait for attacker
-replay, then wait for defender reply) risked race conditions if an event arrived before the
-consumer registered its listener. The \texttt{makeChannel<T>()} utility resolves this: if
-the event fires first, the payload is queued; if the consumer arrives first, it receives the
-queued item immediately. This removed timing-dependent bugs without adding artificial delays.
-
-\textbf{Audio latency.}
-\texttt{HTMLAudioElement}-based \ac{sfx} playback exhibited 100--400\,ms latency on game
-events due to per-play browser decoding overhead. Replacing all \ac{sfx} with pre-decoded
-\texttt{AudioBuffer} nodes via the Web Audio \ac{api}~\cite{webaudioapi} reduced effective
-latency to below 10\,ms after the preload phase, making sound feedback perceptually
-instantaneous during gameplay.
-
-\textbf{Test-driven development.}
-Following \ac{tdd} discipline, business-critical logic (physics parameters, weapon ammo
-counts, lives state machine, lobby code generation) was specified as failing tests before any
-implementation. This caught several specification mismatches early---for example, the initial
-lives count of~3 from the Konzeptpapier was encoded as a constant and immediately covered by
-tests, preventing later misinterpretation. The red-green-refactor cycle also provided a
-regression safety net during subsequent feature additions such as the online multiplayer mode.
+Eine GitLab-CI/CD-Pipeline führt bei jedem Push Linting, Typprüfung (\texttt{tsc --noEmit}),
+Unit-Tests und Image-Build durch. Branch-Coverage wird als Teil der Definition of Done
+erzwungen: Das Projekt erreichte 359 bestehende Frontend-Tests (Vitest) und 127 bestehende
+Backend-Tests (Jest) über alle implementierten User Stories.
 
 % ======================================================================
 
-\section{Conclusion and Future Work}
+\section{Diskussion und Lessons Learned}
 
-DeadLock delivers a complete browser-based asymmetric multiplayer platformer within the WAE
-2026SS project scope. The replay-based design successfully decouples the Attacker's run from
-the Defender's reaction phase, enabling a competitive dynamic that does not require
-simultaneous player presence. The three-tier \ac{mevn} architecture with a PixiJS game engine
-is fully containerized and deployable on AWS.
+\textbf{Replay-Determinismus.}
+Das Pure-Function-Physik-Design erwies sich als essenziell für die Replay-Genauigkeit. Frühe
+Prototypen mit veränderlichem gemeinsamem Zustand erzeugten kleine Gleitkomma-Drift zwischen
+Aufzeichnung und Wiedergabe. Durch die Isolierung des gesamten Physikzustands in Rückgabewerten
+wurde Replay zu einer strukturellen Eigenschaft statt zu einem explizit zu verwaltenden
+Laufzeit-Anliegen.
 
-Areas for future development include: (1)~automatic reconnection handling for dropped
-Socket.IO connections---currently an interrupted connection beyond the 10-second grace period
-ends the match; (2)~a matchmaking queue to replace the manual lobby code system;
-(3)~per-map community ratings and a curated discovery gallery; (4)~additional weapon types
-or environmental hazards to expand the Defender's strategic space; and (5)~a mobile-friendly
-touch control scheme for the Attacker phase.
+\textbf{Browser-Autoplay-Restriktionen.}
+Moderne Browser blockieren Audio-Wiedergabe lautlos, bevor die erste Nutzergeste erfolgt. Die
+ursprüngliche Implementierung prüfte \texttt{audio.paused} in \texttt{resumeContext()}, was sich
+in Chrome, Firefox und Safari inkonsistent verhielt. Die finale Lösung verwendet ein
+deterministisches \texttt{hasHadUserInteraction}-Boolean-Flag: Der \texttt{SoundManager}
+bereitet das \texttt{HTMLAudioElement} beim ersten \texttt{playMusic()}-Aufruf vor, verzögert
+aber \texttt{play()} bis \texttt{resumeContext()} eine Nutzergeste bestätigt. Dieses Muster
+eliminierte alle Autoplay-Fehler in getesteten Browsern.
+
+\textbf{WebSocket-Event-Koordination.}
+Die Koordination asynchroner Socket.IO-Events mit einer sequentiellen Spielschleife (auf
+Attacker-Replay warten, dann auf Defender-Antwort warten) riskierte Race Conditions, wenn ein
+Event ankam, bevor der Empfänger seinen Listener registriert hatte. Das
+\texttt{makeChannel<T>()}-Hilfsprogramm löst dies: Wenn das Event zuerst eintrifft, wird die
+Nutzlast in die Warteschlange gestellt; wenn der Empfänger zuerst ankommt, erhält er das
+eingereihte Element sofort. Dies beseitigte zeitabhängige Bugs ohne künstliche Verzögerungen.
+
+\textbf{Audio-Latenz.}
+\texttt{HTMLAudioElement}-basierte \ac{sfx}-Wiedergabe zeigte bei Spielereignissen eine Latenz
+von 100--400\,ms aufgrund des browserseitigen Dekodierungsaufwands pro Wiedergabe. Der Ersatz
+aller \ac{sfx} durch vordekodierte \texttt{AudioBuffer}-Knoten über die
+Web-Audio-\ac{api}~\cite{webaudioapi} reduzierte die effektive Latenz nach der Vorladephase auf
+unter 10\,ms, wodurch das Sound-Feedback während des Spiels wahrnehmungsmäßig unmittelbar wurde.
+
+\textbf{Testgetriebene Entwicklung.}
+Gemäß \ac{tdd}-Disziplin wurde geschäftskritische Logik (Physikparameter,
+Waffenmunitions-Anzahl, Lives-Zustandsmaschine, Lobby-Code-Generierung) als fehlschlagende Tests
+spezifiziert, bevor eine Implementierung begann. Dies deckte früh mehrere
+Spezifikationsabweichungen auf -- beispielsweise wurde die initiale Lives-Anzahl von~3 aus dem
+Konzeptpapier als Konstante kodiert und sofort durch Tests abgedeckt, was spätere
+Fehlinterpretationen verhinderte. Der Rot-Grün-Refaktorieren-Zyklus diente auch als
+Regressionssicherheitsnetz bei nachfolgenden Feature-Erweiterungen wie dem Online-Multiplayer-Modus.
+
+% ======================================================================
+
+\section{Fazit und Ausblick}
+
+DeadLock liefert einen vollständigen browserbasierten asymmetrischen Multiplayer-Platformer im
+Rahmen des WAE-2026SS-Projekts. Das Replay-basierte Design entkoppelt den Lauf des Attackers
+erfolgreich von der Reaktionsphase des Defenders und ermöglicht eine kompetitive Dynamik, die
+keine gleichzeitige Spielerpräsenz erfordert. Die dreistufige \ac{mevn}-Architektur mit
+PixiJS-Spielengine ist vollständig containerisiert und auf AWS deploybar.
+
+Bereiche für zukünftige Entwicklung umfassen: (1)~automatische Wiederverbindungsbehandlung bei
+unterbrochenen Socket.IO-Verbindungen -- derzeit beendet eine unterbrochene Verbindung nach
+einer 10-sekündigen Toleranzzeit das Match; (2)~eine Matchmaking-Warteschlange als Ersatz für
+das manuelle Lobby-Code-System; (3)~Community-Bewertungen pro Map und eine kuratierte
+Entdeckungsgalerie; (4)~zusätzliche Waffentypen oder Umgebungsgefahren zur Erweiterung des
+strategischen Spielraums des Defenders; sowie (5)~ein mobilfreundliches Touch-Steuerungsschema
+für die Attacker-Phase.
 
 % ======================================================================
 
