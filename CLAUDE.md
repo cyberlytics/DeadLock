@@ -181,6 +181,25 @@ Do not invent synonyms.
 
 ---
 
+## Architecture Documentation
+
+The system architecture is documented as a C4 model (Context → Container → Component)
+in [`sys-doc/ARCHITECTURE.md`](sys-doc/ARCHITECTURE.md), using Mermaid diagrams that
+render directly on GitLab/GitHub.
+
+- **Keep it in sync — before every `git push`.** Any change that adds, removes, or
+  re-wires a module boundary, container, component, or call relationship (new route,
+  store, service, scene, model; changed dependency direction; new external system) must
+  be reflected in the matching diagram in the *same* PR, before pushing. A diagram that
+  no longer matches the code is worse than none.
+- Pure behaviour changes inside an existing module (no new boundary or call edge) do not
+  require a diagram update.
+- Do **not** maintain a Level 4 (code) diagram by hand — the IDE generates it on demand.
+- When in doubt whether a change is architecturally significant, update the diagram and
+  mention it in the PR description.
+
+---
+
 ## Testing — Test-Driven Development (mandatory)
 
 **Test-Driven Development is mandatory for every implementation in this repository.**
@@ -309,5 +328,9 @@ cd sys-src/deadlock-backend  && npm run dev
   concrete fix proposal for each (e.g. "rename `_unusedArg`", "remove unused import",
   "config change in `eslint.config.js`"). Wait for the user to approve the fixes before
   applying them. Auto-fixable formatting (`--fix`) may be proposed in the same response.
+- **Before every `git push`, check whether the change is architecturally significant**
+  (new/removed/re-wired module, container, component, route, store, service, scene, model,
+  or external system). If so, update the matching C4 diagram in
+  [`sys-doc/ARCHITECTURE.md`](sys-doc/ARCHITECTURE.md) in the same PR before pushing.
 - No browser storage (`localStorage`, `sessionStorage`) for game state in artifacts/prototypes — use in-memory state and the backend.
 - Security non-negotiables: bcrypt (≥ 10 rounds) for passwords, JWT in httpOnly cookies (never localStorage), server-side validation of all match results.

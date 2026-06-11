@@ -156,7 +156,7 @@ interface GameHudUpdate {
 ```
 Client → Server                  Payload
 ─────────────────────────────────────────────────────────────────
-join-lobby                       { lobbyId: string, playerName: string }
+join-lobby                       { lobbyId: string, playerName: string, password?: string }
 player-ready                     { lobbyId: string }
 
 Server → Client(s)               Payload
@@ -164,10 +164,12 @@ Server → Client(s)               Payload
 lobby-update          (broadcast) LobbyPlayer[]
                                   LobbyPlayer = { id, name, status: 'connected'|'ready' }
 lobby-full            (sender)    —
-lobby-error           (sender)    { message: string }
+lobby-error           (sender)    { message: string, code?: 'WRONG_PASSWORD' }
 match-start           (broadcast) { lobbyId: string, players: LobbyPlayer[] }
 opponent-disconnected (broadcast) —  (nach 10s Grace Period)
 ```
+
+**Passwort-Schutz:** Wenn eine Lobby `isPrivate: true` hat, muss `join-lobby` ein korrektes `password`-Feld liefern. Bei fehlendem oder falschem Passwort wird `lobby-error` mit `code: 'WRONG_PASSWORD'` gesendet und der Join abgebrochen.
 
 **Rollen-Zuweisung:** Client legt Rolle anhand der `match-start`-Payload fest:
 ```typescript
@@ -263,7 +265,13 @@ Der Pinia-Store (`stores/lobby.ts`) verwendet `makeChannel<T>()` für one-shot a
 
 ```typescript
 // Beide Maps sind in-memory (RAM), kein persistenter Storage
-lobbies:      Map<string, { players: LobbyPlayer[], matchStarted: boolean }>
+lobbies: Map<string, {
+  players:      LobbyPlayer[]
+  matchStarted: boolean
+  name:         string          // benutzerdefiniert oder "Room#<n>"
+  isPrivate:    boolean         // true wenn Passwort gesetzt
+  password?:    string          // nur vorhanden wenn isPrivate === true
+}>
 restartVotes: Map<string, Set<string>>  // lobbyId → Set<socketId>
 ```
 
@@ -281,7 +289,15 @@ GET    /api/leaderboard       → [{ username, wins, losses }]
 GET    /api/stats/me          → { wins, losses, winRate }
 POST   /api/maps              (auth) { title, cols, rows, tiles } → Map-Dokument
 GET    /api/maps              → [Map-Dokument]
+POST   /api/lobby             { name?: string, password?: string } → { lobbyId }
+GET    /api/lobby             → { lobbies: [{ id, name, playerCount, isFull, isPrivate, inProgress }] }
+GET    /api/lobby/:id         → { id, name, playerCount, isFull, isPrivate, inProgress }
 ```
+
+**Lobby-Endpunkte:**
+- `POST /api/lobby` — erstellt eine neue Lobby. `name` ist optional (Default: `Room#<n>`, max. 40 Zeichen). `password` ist optional (max. 72 Zeichen); wenn gesetzt, wird die Lobby als privat markiert. Überschreitet `name` oder `password` die Längenlimits, antwortet der Server mit HTTP 400 und legt keine Lobby an. Das Passwort erscheint **nie** in GET-Antworten.
+- `GET /api/lobby` — listet alle aktiven Lobbies. Enthält `isFull: true` sobald 2 Spieler verbunden sind und `inProgress: true` sobald das Match gestartet ist, damit das Frontend laufende und volle Räume als nicht beitretbar kennzeichnen kann.
+- `GET /api/lobby/:id` — Metadaten zu einer einzelnen Lobby (gleiche Felder wie der Listenendpunkt). Wird vom Frontend genutzt, um vor dem Beitritt zu prüfen, ob eine via Code oder Link adressierte Lobby privat ist, sodass ein Passwort-Prompt erscheinen kann statt eines `WRONG_PASSWORD`-Fehlers. Antwortet mit `404`, wenn die Lobby nicht existiert.
 
 **Auth-Flow:** JWT aus httpOnly-Cookie, 24h Gültigkeit. `requireAuth`-Middleware prüft bei geschützten Routen.
 
@@ -342,6 +358,9 @@ GET    /api/maps              → [Map-Dokument]
 | US7 | Live-Streaming (Gegner in Echtzeit zusehen) | ✅ Fertig |
 | US7 | Neustart-Voting nach Game-Over | ✅ Fertig |
 | US7 | Waffen- und Lives-HUD im Online-Modus | ✅ Fertig |
+| US7 | Raum-Suche: Raumliste mit Name, Spielerzahl, Öffentlich/Privat | ✅ Fertig |
+| US7 | Passwort-geschützte Räume (privat/öffentlich beim Erstellen wählbar) | ✅ Fertig |
+| US7 | Benutzerdefinierter Raumname beim Erstellen (Default: Room#N) | ✅ Fertig |
 
 ---
 
@@ -349,7 +368,7 @@ GET    /api/maps              → [Map-Dokument]
 
 | Bereich | Einschränkung |
 |---|---|
-| Server-State | Lobbies und Votes leben nur im RAM — Server-Neustart löscht alle |
+| Server-State | Lobbies und Votes leben nur im RAM — Server-Neustart löscht alle; Raumpasswörter werden ebenfalls nur im RAM gehalten (Klartext, da ephemer) |
 | CORS | Socket.IO-Server nutzt `origin: '*'` — in Produktion einschränken |
 | `defenderWon` | Immer `false` aus DefenderScene (Ghost ist immun) — Gewinn-Erkennung via `game:over` im Attacker |
 | Diagonale Kollision | Bei hoher Geschwindigkeit kann Spieler durch Tile-Ecken rutschen |
