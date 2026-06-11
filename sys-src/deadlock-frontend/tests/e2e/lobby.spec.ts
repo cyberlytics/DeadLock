@@ -15,7 +15,7 @@ const CODE_RE = /^[A-Z0-9]{6}$/
 async function openMultiplayerModal(page: Page) {
   await page.goto('/')
   await page.getByRole('button', { name: /multiplayer/i }).click()
-  await expect(page.getByText('Multiplayer')).toBeVisible()
+  await expect(page.locator('.modal-title').filter({ hasText: 'Multiplayer' })).toBeVisible()
 }
 
 test.describe('US7 Online-Multiplayer-Lobby – two-browser integration', () => {
