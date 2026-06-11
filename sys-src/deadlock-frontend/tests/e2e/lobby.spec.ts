@@ -18,6 +18,12 @@ async function openMultiplayerModal(page: Page) {
   await expect(page.locator('.modal-title').filter({ hasText: 'Multiplayer' })).toBeVisible()
 }
 
+// The create-room flow is now two steps: navigate to the form, then submit.
+async function createRoom(page: Page) {
+  await page.locator('.modal-action-teal').filter({ hasText: 'Raum erstellen' }).click()
+  await page.locator('.code-submit').click()
+}
+
 test.describe('US7 Online-Multiplayer-Lobby – two-browser integration', () => {
   let ctxA: BrowserContext
   let ctxB: BrowserContext
@@ -40,8 +46,8 @@ test.describe('US7 Online-Multiplayer-Lobby – two-browser integration', () => 
     // Step 1 & 2: Browser A opens the game and navigates to main menu
     await openMultiplayerModal(pageA)
 
-    // Step 2: Browser A creates a lobby
-    await pageA.getByRole('button', { name: /create room/i }).click()
+    // Step 2: Browser A creates a lobby (navigate to form, then submit)
+    await createRoom(pageA)
 
     // Step 3: Browser A sees a 6-character lobby code
     const codeEl = pageA.locator('.lobby-code-display')
@@ -52,7 +58,7 @@ test.describe('US7 Online-Multiplayer-Lobby – two-browser integration', () => 
     // Step 4 & 5: Browser B opens the game and enters the code
     await openMultiplayerModal(pageB)
     await pageB.locator('.code-input').fill(lobbyCode!.trim())
-    await pageB.getByRole('button', { name: /join room/i }).click()
+    await pageB.getByRole('button', { name: /raum beitreten/i }).click()
 
     // Step 6: Browser A sees in real-time that Browser B joined (2/2 players)
     await expect(pageA.getByText('2/2')).toBeVisible({ timeout: 5000 })
@@ -79,7 +85,7 @@ test.describe('US7 Online-Multiplayer-Lobby – two-browser integration', () => 
   test('shows error for non-existent lobby code', async () => {
     await openMultiplayerModal(pageA)
     await pageA.locator('.code-input').fill('ZZZ999')
-    await pageA.getByRole('button', { name: /join room/i }).click()
+    await pageA.getByRole('button', { name: /raum beitreten/i }).click()
 
     // Should show an error (either format error or server-side lobby-not-found)
     await expect(pageA.locator('.lobby-error-msg')).toBeVisible({ timeout: 5000 })
@@ -89,7 +95,7 @@ test.describe('US7 Online-Multiplayer-Lobby – two-browser integration', () => 
     await openMultiplayerModal(pageA)
     // Fill with only 3 chars — fails format check before any socket call
     await pageA.locator('.code-input').fill('ABC')
-    await pageA.getByRole('button', { name: /join room/i }).click()
+    await pageA.getByRole('button', { name: /raum beitreten/i }).click()
 
     await expect(pageA.locator('.lobby-error-msg')).toBeVisible({ timeout: 3000 })
   })
@@ -97,7 +103,7 @@ test.describe('US7 Online-Multiplayer-Lobby – two-browser integration', () => 
   test('lobby-full: third player gets error', async () => {
     // Create lobby with A
     await openMultiplayerModal(pageA)
-    await pageA.getByRole('button', { name: /create room/i }).click()
+    await createRoom(pageA)
     const codeEl = pageA.locator('.lobby-code-display')
     await expect(codeEl).toBeVisible({ timeout: 5000 })
     const lobbyCode = await codeEl.textContent()
@@ -105,7 +111,7 @@ test.describe('US7 Online-Multiplayer-Lobby – two-browser integration', () => 
     // B joins
     await openMultiplayerModal(pageB)
     await pageB.locator('.code-input').fill(lobbyCode!.trim())
-    await pageB.getByRole('button', { name: /join room/i }).click()
+    await pageB.getByRole('button', { name: /raum beitreten/i }).click()
     await expect(pageB.getByText('2/2')).toBeVisible({ timeout: 5000 })
 
     // C (third context) tries to join
@@ -113,7 +119,7 @@ test.describe('US7 Online-Multiplayer-Lobby – two-browser integration', () => 
     const pageC = await ctxC.newPage()
     await openMultiplayerModal(pageC)
     await pageC.locator('.code-input').fill(lobbyCode!.trim())
-    await pageC.getByRole('button', { name: /join room/i }).click()
+    await pageC.getByRole('button', { name: /raum beitreten/i }).click()
     await expect(pageC.locator('.lobby-error-msg')).toBeVisible({ timeout: 5000 })
     await ctxC.close()
   })
