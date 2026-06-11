@@ -52,8 +52,8 @@ export const useLobbyStore = defineStore('lobby', () => {
   let restartVoteListener: (() => void) | null = null
 
   const gameStartCh = makeChannel<string>()
-  const attackerReplayCh = makeChannel<unknown>()
-  const defenderReplyCh = makeChannel<{ defReplay: unknown; defenderWon: boolean }>()
+  const attackerReplayCh = makeChannel<ReplayData>()
+  const defenderReplyCh = makeChannel<{ defReplay: DefenderReplayData; defenderWon: boolean }>()
   const gameOverCh = makeChannel<string>()
   const restartCh = makeChannel<void>()
 
@@ -93,11 +93,11 @@ export const useLobbyStore = defineStore('lobby', () => {
     })
 
     socket.on('game:attacker-replay', ({ replay }: { replay: unknown }) => {
-      attackerReplayCh.receive(replay)
+      attackerReplayCh.receive(replay as ReplayData)
     })
 
     socket.on('game:defender-replay', ({ defReplay, defenderWon }: { defReplay: unknown; defenderWon: boolean }) => {
-      defenderReplyCh.receive({ defReplay, defenderWon })
+      defenderReplyCh.receive({ defReplay: defReplay as DefenderReplayData, defenderWon })
     })
 
     socket.on('game:over', ({ winner }: { winner: string }) => {
