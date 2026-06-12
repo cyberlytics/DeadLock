@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   applyMovement,
   createMovementState,
+  didConsumeDoubleJump,
   JUMP_VELOCITY,
   JUMP_BOOST_VELOCITY,
 } from '@/game/physics/Movement'
@@ -85,5 +86,34 @@ describe('Double-Jump (zweiter Tap in der Luft)', () => {
     // Aus h = v²/(2g) folgt: für 1.5x Höhe braucht es sqrt(1.5)-fache Geschwindigkeit.
     const ratio = Math.abs(JUMP_BOOST_VELOCITY) / Math.abs(JUMP_VELOCITY)
     expect(ratio).toBeCloseTo(Math.sqrt(1.5), 3)
+  })
+})
+
+describe('didConsumeDoubleJump', () => {
+  it('erkennt den Frame-Übergang, in dem der Double-Jump verbraucht wird', () => {
+    // Bodensprung (armiert) → Taste los → Air-Tap (verbraucht)
+    let s = applyMovement(
+      { ...createMovementState(0, 0), onGround: true },
+      jumpInput, 0.016, noSolid,
+    )
+    s = applyMovement(s, noInput, 0.05, noSolid)
+    const prev = s
+    const next = applyMovement(prev, jumpInput, 0.016, noSolid)
+    expect(didConsumeDoubleJump(prev, next)).toBe(true)
+  })
+
+  it('feuert nicht beim Bodensprung (Boost wird armiert, nicht verbraucht)', () => {
+    const grounded = { ...createMovementState(0, 0), onGround: true }
+    const next = applyMovement(grounded, jumpInput, 0.016, noSolid)
+    expect(didConsumeDoubleJump(grounded, next)).toBe(false)
+  })
+
+  it('feuert nicht ohne Zustandswechsel (Flug ohne Tap)', () => {
+    const prev = applyMovement(
+      { ...createMovementState(0, 0), onGround: true },
+      jumpInput, 0.016, noSolid,
+    )
+    const next = applyMovement(prev, noInput, 0.05, noSolid)
+    expect(didConsumeDoubleJump(prev, next)).toBe(false)
   })
 })

@@ -3,6 +3,7 @@ import {
   obstacleHitbox,
   intersectsObstacle,
   obstacleContactSide,
+  obstacleSlammedBetween,
 } from '@/game/defender/obstacle'
 import {
   TILE_SIZE,
@@ -106,5 +107,44 @@ describe('obstacleContactSide', () => {
     const playerX = 4 * TILE_SIZE + TILE_SIZE - 2  // 2px Seiten-Overlap rechts
     const playerY = 2 * TILE_SIZE + TILE_SIZE / 2 - PLAYER_H / 2 // vertikal mittig
     expect(obstacleContactSide(placement, playerX, playerY, 0)).toBe('horizontal')
+  })
+})
+
+describe('obstacleSlammedBetween', () => {
+  // Tiefpunkt des Sinus-Zyklus liegt bei timestamp + P/2 (mod P)
+  const placement = { timestamp: 0, tileX: 4, tileY: 2 }
+  const half = OBSTACLE_PERIOD / 2
+
+  it('detects a slam when the frame window crosses the bottom of the cycle', () => {
+    expect(obstacleSlammedBetween(placement, half - 100, half + 100)).toBe(true)
+  })
+
+  it('does not fire while the block is still descending', () => {
+    expect(obstacleSlammedBetween(placement, 0, half - 100)).toBe(false)
+  })
+
+  it('does not fire again while the block rises after the slam', () => {
+    expect(obstacleSlammedBetween(placement, half + 100, OBSTACLE_PERIOD - 100)).toBe(false)
+  })
+
+  it('fires once per cycle (detects the slam of the next period)', () => {
+    expect(
+      obstacleSlammedBetween(placement, OBSTACLE_PERIOD + half - 100, OBSTACLE_PERIOD + half + 100),
+    ).toBe(true)
+  })
+
+  it('fires when the window ends exactly on the bottom', () => {
+    expect(obstacleSlammedBetween(placement, half - 1, half)).toBe(true)
+    expect(obstacleSlammedBetween(placement, half, half + 1)).toBe(false)
+  })
+
+  it('never fires before the placement timestamp', () => {
+    const late = { timestamp: 5_000, tileX: 4, tileY: 2 }
+    expect(obstacleSlammedBetween(late, half - 100, half + 100)).toBe(false)
+  })
+
+  it('respects the placement timestamp as cycle origin', () => {
+    const late = { timestamp: 5_000, tileX: 4, tileY: 2 }
+    expect(obstacleSlammedBetween(late, 5_000 + half - 100, 5_000 + half + 100)).toBe(true)
   })
 })
