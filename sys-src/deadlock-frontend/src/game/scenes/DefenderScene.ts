@@ -40,6 +40,8 @@ import { obstacleHitbox, obstacleContactSide } from '../defender/obstacle'
 import { intersectsTrap } from '../defender/trap'
 import { intersectsArrowPlayer } from '../defender/arrow'
 import { drawTrapGraphic, drawObstacleGraphic } from '../defender/sprites'
+import { computePlacementPreview, previewPulseAlpha } from '../defender/placement-preview'
+import type { TileCoord } from '../defender/placement'
 
 function getAction(s: MovementState): CharacterAction {
   if (s.dashing)               return 'dash'
@@ -113,6 +115,9 @@ export class DefenderScene {
   private obstacles: ObstacleEntity[] = []
 
   private weapons: WeaponState = createWeaponState()
+  private previewContainer = new Container()
+  private previewKey: string | null = null
+  private previewOutline = new Graphics()
   // Match-Pool aus GameEngine — wird hier nur für die HUD-Anzeige gespiegelt,
   // nie verändert (Verteidiger-Phase nimmt keine Treffer entgegen).
   private lives: LivesState
@@ -164,6 +169,9 @@ export class DefenderScene {
     this.worldContainer.addChild(this.defenderSprite.container)
     this.worldContainer.addChild(this.defenderDebug)
 
+    this.previewContainer.addChild(this.previewOutline)
+    this.worldContainer.addChild(this.previewContainer)
+
     window.addEventListener('keydown', this.onKey)
     window.addEventListener('keyup', this.onKey)
     this.app.canvas.addEventListener('click', this.onCanvasClick)
@@ -207,19 +215,11 @@ export class DefenderScene {
       this.placeArrow(tileX, tileY)
     } else if (this.weapons.selected === 'trap') {
       const { tileX, tileY } = defenderTrapSpawnTile(this.defMovState.x, this.defMovState.y)
-      const occupied = collectOccupied([
-        ...this.trapPlacements.map((p) => ({ kind: 'trap' as const, ...p })),
-        ...this.obstaclePlacements.map((p) => ({ kind: 'obstacle' as const, ...p })),
-      ])
-      if (!isValidPlacement(this.mapData, tileX, tileY, occupied)) return
+      if (!isValidPlacement(this.mapData, tileX, tileY, this.collectOccupiedNow())) return
       this.placeTrap(tileX, tileY)
     } else {
       const { tileX, tileY } = defenderObstacleAnchorTile(this.defMovState.x, this.defMovState.y)
-      const occupied = collectOccupied([
-        ...this.trapPlacements.map((p) => ({ kind: 'trap' as const, ...p })),
-        ...this.obstaclePlacements.map((p) => ({ kind: 'obstacle' as const, ...p })),
-      ])
-      if (!isValidPlacement(this.mapData, tileX, tileY, occupied)) return
+      if (!isValidPlacement(this.mapData, tileX, tileY, this.collectOccupiedNow())) return
       this.placeObstacle(tileX, tileY)
     }
 
@@ -309,6 +309,7 @@ export class DefenderScene {
 
     this.updateArrows(dt)
     this.updateObstacleGraphics()
+    this.updatePreview()
 
     if (!this.finished && this.ghostHitByTrap()) {
       this.finish()
@@ -321,6 +322,60 @@ export class DefenderScene {
     if (!this.finished && this.replayElapsed >= this.replay.duration) {
       this.finish()
     }
+  }
+
+  private collectOccupiedNow(): TileCoord[] {
+    return collectOccupied([
+      ...this.trapPlacements.map((p) => ({ kind: 'trap' as const, ...p })),
+      ...this.obstaclePlacements.map((p) => ({ kind: 'obstacle' as const, ...p })),
+    ])
+  }
+
+  /**
+   * Halbtransparente Vorschau der gewählten Falle/des Hindernisses am echten
+   * Spawn-Tile (folgt dem Verteidiger). Rot getintet, wenn die Platzierung dort
+   * ungültig wäre. Graphics werden nur bei Tile-/Waffenwechsel neu gebaut.
+   */
+  private updatePreview() {
+    const p = this.finished
+      ? null
+      : computePlacementPreview(
+          this.weapons,
+          this.defMovState.x,
+          this.defMovState.y,
+          this.mapData,
+          this.collectOccupiedNow(),
+        )
+
+    if (p === null) {
+      this.previewContainer.visible = false
+      this.previewKey = null
+      return
+    }
+
+    const key = `${p.kind}:${p.tileX}:${p.tileY}:${p.valid}`
+    if (key !== this.previewKey) {
+      this.previewKey = key
+      for (const child of this.previewContainer.removeChildren()) {
+        if (child !== this.previewOutline) child.destroy()
+      }
+
+      const graphic = p.kind === 'trap' ? drawTrapGraphic(p.tileX, p.tileY) : drawObstacleGraphic()
+      if (p.kind === 'obstacle') {
+        graphic.x = p.tileX * TILE_SIZE
+        graphic.y = p.tileY * TILE_SIZE
+      }
+      graphic.tint = p.valid ? 0xFFFFFF : 0xE24B4A
+      this.previewContainer.addChild(graphic)
+
+      this.previewOutline.clear()
+        .rect(p.tileX * TILE_SIZE, p.tileY * TILE_SIZE, TILE_SIZE, TILE_SIZE)
+        .stroke({ color: p.valid ? 0x7F77DD : 0xE24B4A, width: 2 })
+      this.previewContainer.addChild(this.previewOutline)
+    }
+
+    this.previewContainer.visible = true
+    this.previewContainer.alpha = previewPulseAlpha(this.defElapsed)
   }
 
   private ghostHitByTrap(): boolean {
