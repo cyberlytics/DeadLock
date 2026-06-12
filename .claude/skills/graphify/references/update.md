@@ -80,6 +80,10 @@ fi
 ```
 
 
+First, back up the current graph so the post-merge diff below has a baseline to compare
+against — this must run before the merge, since Step 4 overwrites `graph.json` with the
+new graph: `cp graphify-out/graph.json graphify-out/.graphify_old.json`
+
 Then:
 
 ```bash
@@ -163,7 +167,6 @@ if old_data:
 "
 ```
 
-Before the merge step, save the old graph: `cp graphify-out/graph.json graphify-out/.graphify_old.json`
 Clean up after: `rm -f graphify-out/.graphify_old.json`
 
 ---
