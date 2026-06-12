@@ -513,7 +513,8 @@ describe('GameView online mode – game-over screen', () => {
 
     const fakeDefReplay = { frames: [], arrows: [], mapId: 'flatland', duration: 1000 }
     for (let i = 0; i < 3; i++) {
-      const onGoal = mockRunAttackerRound.mock.calls[i]?.[1] as ((r: unknown) => void) | undefined
+      const onGoal = mockRunAttackerRound.mock.calls[i]?.[1] as
+        ((r: unknown, o: string) => void) | undefined
       onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 }, 'goal')
       await flushPromises()
       defenderCb?.({ defReplay: fakeDefReplay, defenderWon: false })

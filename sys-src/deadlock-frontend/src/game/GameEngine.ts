@@ -1,5 +1,6 @@
 import { Application } from 'pixi.js'
-import type { TileMapData, ReplayData, DefenderReplayData } from './types'
+import type { TileMapData, ReplayData, DefenderReplayData, AttackerRoundOutcome } from './types'
+import { ATTACKER_TIME_LIMIT_MS } from './types'
 import { savedMapToTileMapData } from '@/api/maps-api'
 import { AttackerScene } from './scenes/AttackerScene'
 import type { AttackerHudUpdate } from './scenes/AttackerScene'
@@ -101,12 +102,16 @@ export class GameEngine {
       this.defenderReplays,
       this.matchLives,
       this.recordHit,
-      (attackerReplay) => {
+      (attackerReplay, outcome) => {
         attackerScene.destroy()
-        this.roundsCompleted++
-        this.onProgress?.(this.roundsCompleted)
+        // Timeout-Runden zählen nicht als gewonnen — das Teil-Replay geht trotzdem
+        // an den Verteidiger.
+        if (outcome === 'goal') {
+          this.roundsCompleted++
+          this.onProgress?.(this.roundsCompleted)
+        }
 
-        if (this.roundsCompleted >= ROUNDS_TO_WIN) {
+        if (outcome === 'goal' && this.roundsCompleted >= ROUNDS_TO_WIN) {
           this.showWinScreen('attacker')
         } else {
           // Phasen-Wechsel: HUDs sollen sich nicht mehr auf die alte Phase beziehen,
@@ -124,6 +129,7 @@ export class GameEngine {
       },
       undefined,
       (hud) => this.onHud?.({ phase: 'attacker', attacker: hud }),
+      ATTACKER_TIME_LIMIT_MS,
     )
     attackerScene.mount()
   }
@@ -181,7 +187,7 @@ export class GameEngine {
 
   runAttackerRound(
     defenderReplays: DefenderReplayData[],
-    onGoal: (replay: ReplayData) => void,
+    onGoal: (replay: ReplayData, outcome: AttackerRoundOutcome) => void,
     onHit: () => void,
     onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
     onHudUpdate?: (s: AttackerHudUpdate) => void,
@@ -193,10 +199,11 @@ export class GameEngine {
       defenderReplays,
       this.matchLives,
       this.recordHit,
-      (replay) => { scene.destroy(); onGoal(replay) },
+      (replay, outcome) => { scene.destroy(); onGoal(replay, outcome) },
       () => { scene.destroy(); onHit() },
       onLiveFrame,
       onHudUpdate,
+      ATTACKER_TIME_LIMIT_MS,
     )
     scene.mount()
   }

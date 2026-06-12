@@ -91,7 +91,10 @@ export const JUMP_BOOST_FACTOR = 1.5
 export const DASH_SPEED = 600         // px/s während eines Dash-Frames
 export const DASH_DURATION = 0.2      // s, wie lange der Dash aktiv bleibt
 export const DASH_COOLDOWN = 1.5      // s, bevor erneut gedash werden kann
-export const PHASE_TIME_LIMIT = 30    // s, maximale Planzeit pro Phase
+export const ATTACKER_TIME_LIMIT_MS = 60_000  // ms, Zeitlimit der Angreifer-Phase
+
+// Wie eine Angreifer-Runde endete: Ziel erreicht oder Zeit abgelaufen.
+export type AttackerRoundOutcome = 'goal' | 'timeout'
 
 // Pfeil-Dimensionen (Hitbox, geteilt zwischen DefenderScene und AttackerScene)
 export const ARROW_W = 20             // px Länge

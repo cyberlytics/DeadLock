@@ -8,7 +8,10 @@ import type {
   ArrowPlacement,
   TrapPlacement,
   ObstaclePlacement,
+  AttackerRoundOutcome,
 } from '../types'
+import { createPhaseTimer, tickPhaseTimer, displaySeconds } from '../attacker/phase-timer'
+import type { PhaseTimerState } from '../attacker/phase-timer'
 import {
   TILE_SIZE,
   PLAYER_W,
@@ -66,6 +69,7 @@ const HIT_INVULN_SECONDS = 0.5
 
 export interface AttackerHudUpdate {
   lives: LivesState
+  timerSeconds: number | null
 }
 
 export interface HitResult {
@@ -77,7 +81,7 @@ export class AttackerScene {
   private app: Application
   private mapData: TileMapData
   private defenderReplays: DefenderReplayData[]
-  private onComplete: (replay: ReplayData) => void
+  private onComplete: (replay: ReplayData, outcome: AttackerRoundOutcome) => void
   private onFail: () => void
   private onHudUpdate?: (s: AttackerHudUpdate) => void
   private recordHit: () => HitResult
@@ -96,6 +100,9 @@ export class AttackerScene {
 
   private goalReached = false
   private finishedByFailure = false
+  private timedOut = false
+  private timer: PhaseTimerState | null = null
+  private lastHudTimerSeconds: number | null = null
 
   private defenderGhosts: DefenderGhost[] = []
   private activeArrows: DefArrow[] = []
@@ -115,10 +122,11 @@ export class AttackerScene {
     defenderReplays: DefenderReplayData[],
     initialLives: LivesState,
     recordHit: () => HitResult,
-    onComplete: (replay: ReplayData) => void,
+    onComplete: (replay: ReplayData, outcome: AttackerRoundOutcome) => void,
     onFail: () => void,
     onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
     onHudUpdate?: (s: AttackerHudUpdate) => void,
+    timeLimitMs?: number,
   ) {
     this.app = app
     this.mapData = mapData
@@ -129,6 +137,7 @@ export class AttackerScene {
     this.onFail = onFail
     this.onLiveFrame = onLiveFrame
     this.onHudUpdate = onHudUpdate
+    this.timer = timeLimitMs !== undefined ? createPhaseTimer(timeLimitMs) : null
   }
 
   mount() {
@@ -175,9 +184,18 @@ export class AttackerScene {
   }
 
   private update(dt: number, deltaMS: number) {
-    if (this.goalReached || this.finishedByFailure) return
+    if (this.goalReached || this.finishedByFailure || this.timedOut) return
 
     this.elapsed += deltaMS
+    if (this.timer) {
+      this.timer = tickPhaseTimer(this.timer, deltaMS)
+      if (this.timer.expired) {
+        this.handleTimeout()
+        return
+      }
+      // HUD nur bei Sekundenwechsel aktualisieren (1×/s statt 60×/s)
+      if (displaySeconds(this.timer.remainingMs) !== this.lastHudTimerSeconds) this.emitHud()
+    }
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt)
 
     this.movState = applyMovement(
@@ -407,7 +425,31 @@ export class AttackerScene {
       mapId: this.mapData.id,
       duration: this.elapsed + 100,
     }
-    this.onComplete(this.replayData)
+    this.onComplete(this.replayData, 'goal')
+  }
+
+  private handleTimeout() {
+    this.timedOut = true
+    // Regelstrafe: Zeitüberschreitung kostet ein Leben — bewusst ohne invulnTimer,
+    // da es kein Kollisionstreffer ist.
+    const result = this.recordHit()
+    this.lives = result.lives
+    this.emitHud()
+    if (result.eliminated) {
+      const cd = new CountdownOverlay(this.app, 'ZEIT ABGELAUFEN!', 2, () => this.onFail())
+      cd.mount()
+      return
+    }
+    const partial: ReplayData = {
+      frames: this.frames,
+      mapId: this.mapData.id,
+      duration: this.elapsed + 100,
+    }
+    this.replayData = partial
+    const cd = new CountdownOverlay(this.app, 'ZEIT ABGELAUFEN', 2, () =>
+      this.onComplete(partial, 'timeout'),
+    )
+    cd.mount()
   }
 
   private interpolateDefender(
@@ -434,7 +476,9 @@ export class AttackerScene {
   }
 
   private emitHud() {
-    this.onHudUpdate?.({ lives: this.lives })
+    const timerSeconds = this.timer ? displaySeconds(this.timer.remainingMs) : null
+    this.lastHudTimerSeconds = timerSeconds
+    this.onHudUpdate?.({ lives: this.lives, timerSeconds })
   }
 
   private updateCamera() {
