@@ -287,6 +287,7 @@ C4Component
     Rel(scAtt, defMods, "kollidiert mit")
     Rel(scAtt, attMods, "nutzt Timer")
     Rel(scAtt, fx, "emittiert Partikel & Shake")
+    Rel(scSpec, fx, "rendert empfangene Effekte")
     Rel(scDef, phys, "nutzt")
     Rel(scDef, player, "nutzt")
     Rel(scDef, tile, "nutzt")
