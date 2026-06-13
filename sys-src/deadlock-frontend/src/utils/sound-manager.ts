@@ -56,6 +56,7 @@ class SoundManager {
   private music: HTMLAudioElement | null = null
   private currentMusicKey: string | null = null
   private muted = false
+  private musicEnabled = true
   private sfxVolume = 0.7
   private musicVolume = 0.35
   private hasHadUserInteraction = false
@@ -107,6 +108,7 @@ class SoundManager {
   }
 
   playMusic(key: string, startAt = 0) {
+    if (!this.musicEnabled) return
     if (this.currentMusicKey === key) return
     this.stopMusic()
     const src = MUSIC_FILES[key]
@@ -163,6 +165,11 @@ class SoundManager {
 
   setMusicMuted(value: boolean) {
     if (this.music) this.music.volume = value ? 0 : this.musicVolume
+  }
+
+  setMusicEnabled(value: boolean) {
+    this.musicEnabled = value
+    if (!value) this.stopMusic()
   }
 
   setSfxVolume(value: number) {

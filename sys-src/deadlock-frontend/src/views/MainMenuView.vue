@@ -256,7 +256,7 @@
         <span class="tweak-label">Musik</span>
         <div
           class="tweak-toggle"
-          :class="{ on: tweaks.musicOn }"
+          :class="{ on: sound.musicOn }"
           @click="onMusicToggle"
         ></div>
       </div>
@@ -267,7 +267,7 @@
           type="range"
           min="0"
           max="100"
-          :value="tweaks.sfxVolume"
+          :value="sound.sfxVolume"
           @input="onSfxVolume"
         />
       </div>
@@ -278,7 +278,7 @@
           type="range"
           min="0"
           max="100"
-          :value="tweaks.musicVolume"
+          :value="sound.musicVolume"
           @input="onMusicVolume"
         />
       </div>
@@ -292,6 +292,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useLobbyStore } from '@/stores/lobby'
 import { soundManager } from '@/utils/sound-manager'
+import { useSoundSettings } from '@/composables/useSoundSettings'
 
 const CODE_RE = /^[A-Z0-9]{6}$/
 
@@ -330,10 +331,9 @@ const tweaks = reactive({
   glitch: true,
   colorMode: 'default',
   blobFx: true,
-  musicOn: true,
-  sfxVolume: 70,
-  musicVolume: 35,
 })
+
+const { settings: sound, load: soundLoad, apply: soundApply, toggleMusic, onSfxVolume, onMusicVolume } = useSoundSettings()
 
 onMounted(() => {
   try {
@@ -341,27 +341,13 @@ onMounted(() => {
     Object.assign(tweaks, saved)
     applyColorMode(tweaks.colorMode)
   } catch { /* ignore */ }
-  soundManager.setMusicVolume(tweaks.musicVolume / 100)
-  soundManager.setSfxVolume(tweaks.sfxVolume / 100)
-  soundManager.setMusicMuted(!tweaks.musicOn)
-  if (tweaks.musicOn) soundManager.playMusic('menu')
+  soundLoad()
+  soundApply()
+  if (sound.musicOn) soundManager.playMusic('menu')
 })
 
 function onMusicToggle() {
-  tweaks.musicOn = !tweaks.musicOn
-  soundManager.setMusicMuted(!tweaks.musicOn)
-  if (tweaks.musicOn) soundManager.playMusic('menu')
-  else soundManager.stopMusic()
-}
-
-function onSfxVolume(e: Event) {
-  tweaks.sfxVolume = Number((e.target as HTMLInputElement).value)
-  soundManager.setSfxVolume(tweaks.sfxVolume / 100)
-}
-
-function onMusicVolume(e: Event) {
-  tweaks.musicVolume = Number((e.target as HTMLInputElement).value)
-  soundManager.setMusicVolume(tweaks.musicVolume / 100)
+  toggleMusic(() => soundManager.playMusic('menu'))
 }
 
 onUnmounted(() => {

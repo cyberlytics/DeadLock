@@ -81,6 +81,7 @@ import type { GameHudUpdate } from '@/game/GameEngine'
 import { useLobbyStore } from '@/stores/lobby'
 import type { ReplayData, DefenderReplayData, WeaponKind } from '@/game/types'
 import { soundManager } from '@/utils/sound-manager'
+import { useSoundSettings } from '@/composables/useSoundSettings'
 import type { WeaponState } from '@/game/defender/weapon-selection'
 
 const route = useRoute()
@@ -106,56 +107,24 @@ let engine: GameEngine | null = null
 
 const paused = ref(false)
 
-const soundSettings = reactive({
-  musicOn: true,
-  sfxVolume: 70,
-  musicVolume: 35,
-})
+const {
+  settings: soundSettings,
+  load: soundLoad,
+  apply: soundApply,
+  toggleMusic,
+  onSfxVolume: onPauseSfx,
+  onMusicVolume: onPauseMusic,
+} = useSoundSettings()
 
-function loadSoundSettings() {
-  try {
-    const saved = JSON.parse(localStorage.getItem('dl-tweaks') || '{}')
-    if (saved.musicOn !== undefined) soundSettings.musicOn = saved.musicOn
-    if (saved.sfxVolume !== undefined) soundSettings.sfxVolume = saved.sfxVolume
-    if (saved.musicVolume !== undefined) soundSettings.musicVolume = saved.musicVolume
-  } catch { /* ignore */ }
-}
-
-function saveSoundSettings() {
-  try {
-    const saved = JSON.parse(localStorage.getItem('dl-tweaks') || '{}')
-    localStorage.setItem('dl-tweaks', JSON.stringify({ ...saved, ...soundSettings }))
-  } catch { /* ignore */ }
-}
-
-function onPauseMusicToggle() {
-  soundSettings.musicOn = !soundSettings.musicOn
-  soundManager.setMusicMuted(!soundSettings.musicOn)
-  if (!soundSettings.musicOn) soundManager.stopMusic()
-  saveSoundSettings()
-}
-
-function onPauseSfx(e: Event) {
-  soundSettings.sfxVolume = Number((e.target as HTMLInputElement).value)
-  soundManager.setSfxVolume(soundSettings.sfxVolume / 100)
-  saveSoundSettings()
-}
-
-function onPauseMusic(e: Event) {
-  soundSettings.musicVolume = Number((e.target as HTMLInputElement).value)
-  soundManager.setMusicVolume(soundSettings.musicVolume / 100)
-  saveSoundSettings()
-}
+function onPauseMusicToggle() { toggleMusic() }
 
 function onEscKey(e: KeyboardEvent) {
   if (e.key === 'Escape' && !gameOverWinner.value) paused.value = !paused.value
 }
 
 onMounted(() => {
-  loadSoundSettings()
-  soundManager.setMusicMuted(!soundSettings.musicOn)
-  soundManager.setSfxVolume(soundSettings.sfxVolume / 100)
-  soundManager.setMusicVolume(soundSettings.musicVolume / 100)
+  soundLoad()
+  soundApply()
   window.addEventListener('keydown', onEscKey)
 })
 
