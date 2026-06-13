@@ -325,6 +325,7 @@ export class DefenderScene {
     // Phase endet, wenn das Angreifer-Replay komplett abgespielt ist
     // oder der Geist vorher von Pfeil/Falle getroffen wurde (siehe updateArrows / ghostHitByTrap).
     if (!this.finished && this.replayElapsed >= this.replay.duration) {
+      soundManager.play('defenderLoses')
       this.finish()
     }
   }

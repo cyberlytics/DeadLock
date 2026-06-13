@@ -2,12 +2,21 @@
 // Music played via HTMLAudioElement (easier looping + seeking)
 
 const SFX_DURATION: Partial<Record<string, number>> = {
-  arrow: 1.0,
+  arrow:       1.0,
+  buttonClick: 0.3,
 }
 
-// Skip leading silence in files (seconds)
 const SFX_OFFSET: Partial<Record<string, number>> = {
   arrow: 0.15,
+}
+
+const LAND_GAIN      = 3.5
+const LAND_HARD_GAIN = 4.0
+
+// Per-sound volume multiplier (applied on top of global sfxVolume)
+const SFX_GAIN: Partial<Record<string, number>> = {
+  land:     LAND_GAIN,
+  landHard: LAND_HARD_GAIN,
 }
 
 const SFX_FILES: Record<string, string> = {
@@ -18,6 +27,7 @@ const SFX_FILES: Record<string, string> = {
   goalReached:    '/sounds/Win.wav',
   trap:           '/sounds/Trap.wav',
   arrow:          '/sounds/Pfeil.wav',
+  arrowHit:       '/sounds/Pfeil_getroffen.wav',
   block:          '/sounds/Block.wav',
   ghostHit:       '/sounds/Ghost_hit.wav',
   ghostDie:       '/sounds/Geist_stirbt.wav',
@@ -46,8 +56,10 @@ class SoundManager {
   private music: HTMLAudioElement | null = null
   private currentMusicKey: string | null = null
   private muted = false
+  private musicEnabled = true
   private sfxVolume = 0.7
   private musicVolume = 0.35
+  private hasHadUserInteraction = false
 
   preload() {
     try {
@@ -77,7 +89,17 @@ class SoundManager {
 
     const source = this.ctx.createBufferSource()
     source.buffer = buf
-    source.connect(this.gainNode)
+
+    const perSoundGain = SFX_GAIN[key]
+    if (perSoundGain) {
+      const gainNode = this.ctx.createGain()
+      gainNode.gain.value = perSoundGain
+      source.connect(gainNode)
+      gainNode.connect(this.gainNode)
+      source.addEventListener('ended', () => gainNode.disconnect(), { once: true })
+    } else {
+      source.connect(this.gainNode)
+    }
 
     const offset = SFX_OFFSET[key] ?? 0
     const maxDuration = SFX_DURATION[key]
@@ -86,6 +108,7 @@ class SoundManager {
   }
 
   playMusic(key: string, startAt = 0) {
+    if (!this.musicEnabled) return
     if (this.currentMusicKey === key) return
     this.stopMusic()
     const src = MUSIC_FILES[key]
@@ -94,8 +117,9 @@ class SoundManager {
     this.music.loop = true
     this.music.volume = this.muted ? 0 : this.musicVolume
     if (startAt > 0) this.music.currentTime = startAt
-    this.music.play().catch(() => undefined)
     this.currentMusicKey = key
+    if (!this.hasHadUserInteraction) return  // resumeContext() will start it later
+    this.music.play().catch(() => undefined)
   }
 
   fadeOutMusic(durationMs = 1500) {
@@ -125,10 +149,27 @@ class SoundManager {
     }
   }
 
+  handleFirstUserInteraction() {
+    this.hasHadUserInteraction = true
+    this.ctx?.resume().catch(() => undefined)
+    if (this.music && !this.muted) {
+      this.music.play().catch(() => undefined)
+    }
+  }
+
   setMuted(value: boolean) {
     this.muted = value
     if (this.gainNode) this.gainNode.gain.value = value ? 0 : this.sfxVolume
     if (this.music) this.music.volume = value ? 0 : this.musicVolume
+  }
+
+  setMusicMuted(value: boolean) {
+    if (this.music) this.music.volume = value ? 0 : this.musicVolume
+  }
+
+  setMusicEnabled(value: boolean) {
+    this.musicEnabled = value
+    if (!value) this.stopMusic()
   }
 
   setSfxVolume(value: number) {
@@ -141,13 +182,7 @@ class SoundManager {
     if (this.music && !this.muted) this.music.volume = this.musicVolume
   }
 
-  isMuted() {
-    return this.muted
-  }
-
-  resumeContext() {
-    this.ctx?.resume().catch(() => undefined)
-  }
+  isMuted() { return this.muted }
 }
 
 export const soundManager = new SoundManager()

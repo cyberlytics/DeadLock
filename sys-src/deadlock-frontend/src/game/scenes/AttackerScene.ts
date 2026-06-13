@@ -94,8 +94,6 @@ export class AttackerScene {
   private elapsed = 0
   private frames: ReplayFrame[] = []
   private replayData: ReplayData | null = null
-  private wasOnGround = true
-  private wasJumping = false
 
   private goalReached = false
   private finishedByFailure = false
@@ -185,6 +183,7 @@ export class AttackerScene {
 
     const prevOnGround = this.movState.onGround
     const prevVy = this.movState.vy
+    const prevBoostAvailable = this.movState.boostAvailable
 
     this.movState = applyMovement(
       this.movState, this.input, dt,
@@ -192,15 +191,19 @@ export class AttackerScene {
       (tx, ty) => this.tileMap.isPlatform(tx, ty),
     )
 
+    // landing: war in der Luft, jetzt auf dem Boden
     if (!prevOnGround && this.movState.onGround) {
       if (prevVy > 600) soundManager.play('landHard')
       else soundManager.play('land')
     }
-    if (!this.wasJumping && !prevOnGround && this.movState.vy < 0) {
+    // sprung: war auf dem Boden, jetzt in der Luft mit Aufwärtsbewegung
+    if (prevOnGround && !this.movState.onGround && this.movState.vy < 0) {
       soundManager.play('jump')
     }
-    this.wasJumping = !this.movState.onGround && this.movState.vy < 0
-    this.wasOnGround = prevOnGround
+    // double-jump: boost consumed mid-air
+    if (prevBoostAvailable && !this.movState.boostAvailable) {
+      soundManager.play('jump')
+    }
 
     this.frames.push({
       timestamp: this.elapsed,

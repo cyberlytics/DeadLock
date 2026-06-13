@@ -15,7 +15,7 @@ vi.mock('pixi.js', () => ({
 vi.mock('../assets/maps/*.json', () => ({
   '../assets/maps/flatland.json': () =>
     Promise.resolve({ default: { width: 3, height: 2, tiles: [[0]], startX: 0, startY: 0, goalX: 2, goalY: 1 } }),
-}), { virtual: true })
+}))
 
 const backendMap = {
   _id: 'abc123def456abc123def456',

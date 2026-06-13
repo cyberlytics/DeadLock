@@ -11,7 +11,7 @@ import { soundManager } from '@/utils/sound-manager';
 const auth = useAuthStore();
 
 function onFirstInteraction() {
-  soundManager.resumeContext();
+  soundManager.handleFirstUserInteraction();
   window.removeEventListener('pointerdown', onFirstInteraction);
   window.removeEventListener('keydown', onFirstInteraction);
 }

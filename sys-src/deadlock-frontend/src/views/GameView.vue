@@ -70,7 +70,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
+import { ref, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MapSelection from '@/components/MapSelection.vue'
 import RoundProgressHUD from '@/components/RoundProgressHUD.vue'
@@ -81,6 +81,7 @@ import type { GameHudUpdate } from '@/game/GameEngine'
 import { useLobbyStore } from '@/stores/lobby'
 import type { ReplayData, DefenderReplayData, WeaponKind } from '@/game/types'
 import { soundManager } from '@/utils/sound-manager'
+import { useSoundSettings } from '@/composables/useSoundSettings'
 import type { WeaponState } from '@/game/defender/weapon-selection'
 
 const route = useRoute()
@@ -106,45 +107,20 @@ let engine: GameEngine | null = null
 
 const paused = ref(false)
 
-const soundSettings = reactive({
-  musicOn: true,
-  sfxVolume: 70,
-  musicVolume: 35,
-})
-
-function loadSoundSettings() {
-  try {
-    const saved = JSON.parse(localStorage.getItem('dl-tweaks') || '{}')
-    if (saved.musicOn !== undefined) soundSettings.musicOn = saved.musicOn
-    if (saved.sfxVolume !== undefined) soundSettings.sfxVolume = saved.sfxVolume
-    if (saved.musicVolume !== undefined) soundSettings.musicVolume = saved.musicVolume
-  } catch { /* ignore */ }
-}
-
-function saveSoundSettings() {
-  try {
-    const saved = JSON.parse(localStorage.getItem('dl-tweaks') || '{}')
-    localStorage.setItem('dl-tweaks', JSON.stringify({ ...saved, ...soundSettings }))
-  } catch { /* ignore */ }
-}
+const {
+  settings: soundSettings,
+  load: soundLoad,
+  apply: soundApply,
+  toggleMusic,
+  onSfxVolume: onPauseSfx,
+  onMusicVolume: onPauseMusic,
+} = useSoundSettings()
 
 function onPauseMusicToggle() {
-  soundSettings.musicOn = !soundSettings.musicOn
-  soundManager.setMuted(!soundSettings.musicOn)
-  if (!soundSettings.musicOn) soundManager.stopMusic()
-  saveSoundSettings()
-}
-
-function onPauseSfx(e: Event) {
-  soundSettings.sfxVolume = Number((e.target as HTMLInputElement).value)
-  soundManager.setSfxVolume(soundSettings.sfxVolume / 100)
-  saveSoundSettings()
-}
-
-function onPauseMusic(e: Event) {
-  soundSettings.musicVolume = Number((e.target as HTMLInputElement).value)
-  soundManager.setMusicVolume(soundSettings.musicVolume / 100)
-  saveSoundSettings()
+  toggleMusic(() => {
+    if (phase.value === 'defender') soundManager.playMusic('defender')
+    else soundManager.playMusic('attacker', 18)
+  })
 }
 
 function onEscKey(e: KeyboardEvent) {
@@ -152,10 +128,8 @@ function onEscKey(e: KeyboardEvent) {
 }
 
 onMounted(() => {
-  loadSoundSettings()
-  soundManager.setMuted(!soundSettings.musicOn)
-  soundManager.setSfxVolume(soundSettings.sfxVolume / 100)
-  soundManager.setMusicVolume(soundSettings.musicVolume / 100)
+  soundLoad()
+  soundApply()
   window.addEventListener('keydown', onEscKey)
 })
 
