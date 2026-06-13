@@ -38,6 +38,7 @@ vi.mock('@/utils/sound-manager', () => ({
     setSfxVolume: vi.fn(),
     setMusicVolume: vi.fn(),
     setMuted: vi.fn(),
+    setMusicMuted: vi.fn(),
     isMuted: vi.fn(() => false),
   },
 }))

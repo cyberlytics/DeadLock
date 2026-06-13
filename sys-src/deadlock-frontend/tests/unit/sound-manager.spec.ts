@@ -5,6 +5,8 @@ type SoundManagerInternals = {
   ctx: unknown
   gainNode: unknown
   muted: boolean
+  musicVolume: number
+  music: { volume: number } | null
   buffers: Map<string, unknown>
 }
 
@@ -83,5 +85,58 @@ describe('SoundManager.play() — per-sound GainNode cleanup', () => {
     soundManager.play('jump')
 
     expect(mockCtx.createGain).not.toHaveBeenCalled()
+  })
+})
+
+describe('SoundManager.setMusicMuted() — music-only toggle', () => {
+  let mockGainNode: { gain: { value: number }; connect: ReturnType<typeof vi.fn> }
+
+  beforeEach(() => {
+    mockGainNode = { gain: { value: 0.7 }, connect: vi.fn() }
+    const sm = internals()
+    sm.gainNode = mockGainNode
+    sm.muted = false
+    sm.musicVolume = 0.35
+    sm.music = { volume: 0.35 }
+  })
+
+  it('silences the music element without touching the SFX gainNode', () => {
+    soundManager.setMusicMuted(true)
+
+    expect(internals().music?.volume).toBe(0)
+    // SFX gainNode must remain at its current value
+    expect(mockGainNode.gain.value).toBe(0.7)
+  })
+
+  it('restores music volume when unmuted', () => {
+    soundManager.setMusicMuted(true)
+    soundManager.setMusicMuted(false)
+
+    expect(internals().music?.volume).toBe(0.35)
+  })
+
+  it('does not throw when no music element is loaded', () => {
+    internals().music = null
+    expect(() => soundManager.setMusicMuted(true)).not.toThrow()
+  })
+
+  it('play() still works (SFX not blocked) after setMusicMuted(true)', () => {
+    const mockCtx = {
+      state: 'running',
+      destination: {},
+      currentTime: 0,
+      createGain: vi.fn().mockReturnValue({ gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() }),
+      createBufferSource: vi.fn().mockReturnValue({
+        buffer: null, connect: vi.fn(), start: vi.fn(), stop: vi.fn(), addEventListener: vi.fn(),
+      }),
+      resume: vi.fn().mockResolvedValue(undefined),
+    }
+    internals().ctx = mockCtx
+    internals().buffers.set('jump', {})
+
+    soundManager.setMusicMuted(true)
+    soundManager.play('jump')
+
+    expect(mockCtx.createBufferSource).toHaveBeenCalledOnce()
   })
 })
