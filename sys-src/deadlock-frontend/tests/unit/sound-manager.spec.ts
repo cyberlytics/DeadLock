@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { soundManager } from '@/utils/sound-manager'
 
 type SoundManagerInternals = {
@@ -85,6 +85,41 @@ describe('SoundManager.play() — per-sound GainNode cleanup', () => {
     soundManager.play('jump')
 
     expect(mockCtx.createGain).not.toHaveBeenCalled()
+  })
+})
+
+describe('SoundManager — musicEnabled gate', () => {
+  beforeEach(() => {
+    vi.stubGlobal('Audio', vi.fn().mockReturnValue({
+      loop: false, volume: 0, currentTime: 0,
+      play: vi.fn().mockResolvedValue(undefined),
+    }))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    // reset to default so other tests are unaffected
+    soundManager.setMusicEnabled(true)
+  })
+
+  it('playMusic() does not create an Audio element when musicEnabled is false', () => {
+    soundManager.setMusicEnabled(false)
+    soundManager.playMusic('menu')
+    expect(internals().music).toBeNull()
+  })
+
+  it('playMusic() starts music when musicEnabled is true', () => {
+    soundManager.setMusicEnabled(true)
+    soundManager.playMusic('menu')
+    expect(internals().music).not.toBeNull()
+  })
+
+  it('setMusicEnabled(false) stops currently playing music immediately', () => {
+    soundManager.setMusicEnabled(true)
+    soundManager.playMusic('menu')
+    expect(internals().music).not.toBeNull()
+    soundManager.setMusicEnabled(false)
+    expect(internals().music).toBeNull()
   })
 })
 
