@@ -21,6 +21,12 @@ const mockOffLiveFrame = vi.fn()
 const mockEmitLiveShot = vi.fn()
 const mockOnLiveShot = vi.fn()
 const mockOffLiveShot = vi.fn()
+const mockEmitLiveEffect = vi.fn()
+const mockOnLiveEffect = vi.fn()
+const mockOffLiveEffect = vi.fn()
+const mockEmitLiveTimer = vi.fn()
+const mockOnLiveTimer = vi.fn()
+const mockOffLiveTimer = vi.fn()
 const mockEmitRestartVote = vi.fn()
 const mockOnRestartVote = vi.fn()
 const mockOffRestartVote = vi.fn()
@@ -49,6 +55,12 @@ vi.mock('@/stores/lobby', () => ({
     emitLiveShot: mockEmitLiveShot,
     onLiveShot: mockOnLiveShot,
     offLiveShot: mockOffLiveShot,
+    emitLiveEffect: mockEmitLiveEffect,
+    onLiveEffect: mockOnLiveEffect,
+    offLiveEffect: mockOffLiveEffect,
+    emitLiveTimer: mockEmitLiveTimer,
+    onLiveTimer: mockOnLiveTimer,
+    offLiveTimer: mockOffLiveTimer,
     emitRestartVote: mockEmitRestartVote,
     onRestartVote: mockOnRestartVote,
     offRestartVote: mockOffRestartVote,
@@ -65,7 +77,12 @@ const mockRunAttackerRound = vi.fn()
 const mockRunDefenderRound = vi.fn()
 const mockDestroy = vi.fn()
 // startSpectator returns a handle; showYourTurn fires onDone immediately (instant countdown)
-const mockSpectatorHandle = { updateLiveFrame: vi.fn(), addLiveShotArrow: vi.fn(), stop: vi.fn() }
+const mockSpectatorHandle = {
+  updateLiveFrame: vi.fn(),
+  addLiveShotArrow: vi.fn(),
+  playEffect: vi.fn(),
+  stop: vi.fn(),
+}
 const mockStartSpectator = vi.fn().mockReturnValue(mockSpectatorHandle)
 const mockShowYourTurn = vi.fn().mockImplementation((onDone: () => void) => onDone())
 
@@ -669,6 +686,139 @@ describe('GameView online mode – restart voting', () => {
     await flushPromises()
 
     expect(wrapper.find('.map-selection').exists()).toBe(true)
+    wrapper.unmount()
+  })
+})
+
+// ── Live effect + live timer streaming ─────────────────────────────────────
+
+describe('GameView online mode – live effect streaming', () => {
+  it('forwards the attacker onEffect callback to lobby.emitLiveEffect', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    // runAttackerRound signature: (defReplays, onGoal, onHit, onLiveFrame, onHudUpdate, onEffect, onTimerTick)
+    const onEffect = mockRunAttackerRound.mock.calls[0]?.[5] as
+      ((e: unknown) => void) | undefined
+    expect(typeof onEffect).toBe('function')
+
+    onEffect?.({ kind: 'hit-burst', x: 100, y: 200 })
+    expect(mockEmitLiveEffect).toHaveBeenCalledWith({ kind: 'hit-burst', x: 100, y: 200 })
+    wrapper.unmount()
+  })
+
+  it('forwards the attacker onTimerTick callback to lobby.emitLiveTimer', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    const onTimerTick = mockRunAttackerRound.mock.calls[0]?.[6] as
+      ((s: number) => void) | undefined
+    expect(typeof onTimerTick).toBe('function')
+
+    onTimerTick?.(42)
+    expect(mockEmitLiveTimer).toHaveBeenCalledWith(42)
+    wrapper.unmount()
+  })
+
+  it('forwards the defender onEffect callback to lobby.emitLiveEffect', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    const replayCb = mockWaitForAttackerReplay.mock.calls[0]?.[0] as ((r: unknown) => void) | undefined
+    replayCb?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    // runDefenderRound signature: (replay, onComplete, onLiveFrame, onLiveShot, onHudUpdate, onEffect)
+    const onEffect = mockRunDefenderRound.mock.calls[0]?.[5] as
+      ((e: unknown) => void) | undefined
+    expect(typeof onEffect).toBe('function')
+
+    onEffect?.({ kind: 'muzzle-flash', x: 10, y: 20, direction: 1 })
+    expect(mockEmitLiveEffect).toHaveBeenCalledWith({ kind: 'muzzle-flash', x: 10, y: 20, direction: 1 })
+    wrapper.unmount()
+  })
+
+  it('subscribes the spectating defender to lobby.onLiveEffect and replays into the spectator', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let effectCb!: (e: { kind: string; x: number; y: number }) => void
+    mockOnLiveEffect.mockImplementation((cb: (e: { kind: string; x: number; y: number }) => void) => {
+      effectCb = cb
+    })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    effectCb?.({ kind: 'hit-burst', x: 50, y: 60 })
+    expect(mockSpectatorHandle.playEffect).toHaveBeenCalledWith({ kind: 'hit-burst', x: 50, y: 60 })
+    wrapper.unmount()
+  })
+
+  it('subscribes the spectating defender to lobby.onLiveTimer and writes the seconds into the HUD', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let timerCb!: (s: number) => void
+    mockOnLiveTimer.mockImplementation((cb: (s: number) => void) => { timerCb = cb })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    timerCb?.(37)
+    await flushPromises()
+
+    expect(wrapper.find('.phase-timer').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('subscribes the spectating attacker (between rounds) to lobby.onLiveEffect', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    mockWaitForDefenderReply.mockImplementation(() => {/* hold */})
+    let effectCb!: (e: { kind: string; x: number; y: number }) => void
+    mockOnLiveEffect.mockImplementation((cb: (e: { kind: string; x: number; y: number }) => void) => {
+      effectCb = cb
+    })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    // Trigger transition to spectator after goal
+    const onGoal = mockRunAttackerRound.mock.calls[0]?.[1] as
+      ((replay: unknown, outcome: string) => void) | undefined
+    onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 }, 'goal')
+    await flushPromises()
+
+    effectCb?.({ kind: 'placement-dust', x: 1, y: 2 })
+    expect(mockSpectatorHandle.playEffect).toHaveBeenCalledWith({ kind: 'placement-dust', x: 1, y: 2 })
+    wrapper.unmount()
+  })
+
+  it('calls offLiveEffect / offLiveTimer when the spectating defender starts their own round', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    const replayCb = mockWaitForAttackerReplay.mock.calls[0]?.[0] as ((r: unknown) => void) | undefined
+    replayCb?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    expect(mockOffLiveEffect).toHaveBeenCalled()
+    expect(mockOffLiveTimer).toHaveBeenCalled()
     wrapper.unmount()
   })
 })
