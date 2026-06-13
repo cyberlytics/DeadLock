@@ -15,8 +15,14 @@
       :rounds-completed="roundsCompleted"
       :total-rounds="ROUNDS_TO_WIN"
     />
+    <!--
+      Timer-HUD: sichtbar in der eigenen Angreifer-Phase UND beim wartenden
+      Spectator-Spieler, der dem Gegner zuschaut. In der eigenen Defender-
+      Phase nie (Defender hat kein Zeitlimit). timerSeconds == null bedeutet
+      "kein Timer aktiv" und versteckt das HUD ebenfalls.
+    -->
     <PhaseTimerHUD
-      v-if="phase === 'attacker' && timerSeconds !== null"
+      v-if="timerSeconds !== null && phase !== 'defender'"
       class="timer-overlay"
       :seconds="timerSeconds"
     />
@@ -93,7 +99,7 @@ import WeaponHUD from '@/components/WeaponHUD.vue'
 import { GameEngine, ROUNDS_TO_WIN } from '@/game/GameEngine'
 import type { GameHudUpdate } from '@/game/GameEngine'
 import { useLobbyStore } from '@/stores/lobby'
-import type { ReplayData, DefenderReplayData, WeaponKind, AttackerRoundOutcome } from '@/game/types'
+import type { ReplayData, DefenderReplayData, WeaponKind, AttackerRoundOutcome, EffectEvent } from '@/game/types'
 import type { WeaponState } from '@/game/defender/weapon-selection'
 
 const route = useRoute()
@@ -245,10 +251,13 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
       const spectator = engine!.startSpectator(replay)
       lobby.onLiveFrame(({ x, y, facing }) => spectator.updateLiveFrame(x, y, facing))
       lobby.onLiveShot(({ startX, startY, vx, vy }) => spectator.addLiveShotArrow(startX, startY, vx, vy))
+      // Der Gegner ist jetzt als Defender am Zug — empfange seine Effekte und spiele sie ab.
+      lobby.onLiveEffect((e: EffectEvent) => spectator.playEffect(e))
       lobby.waitForDefenderReply(({ defReplay }) => {
         spectator.stop()
         lobby.offLiveFrame()
         lobby.offLiveShot()
+        lobby.offLiveEffect()
         engine!.showYourTurn(() => runAttackerLoop([...defenderReplays, defReplay]))
       })
     },
@@ -258,6 +267,8 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
     },
     (x, y, facing) => lobby.emitLiveFrame({ x, y, facing }),
     (hud) => onHud({ phase: 'attacker', attacker: hud }),
+    (e: EffectEvent) => lobby.emitLiveEffect(e),
+    (s: number) => lobby.emitLiveTimer(s),
   )
 }
 
@@ -269,9 +280,15 @@ function runDefenderLoop() {
   onHud({ phase: 'transition' })
   const spectator = engine.startSpectator(null)
   lobby.onLiveFrame(({ x, y, facing }) => spectator.updateLiveFrame(x, y, facing))
+  // Während des Wartens ist der Gegner als Angreifer am Zug — empfange Effekte + Timer.
+  lobby.onLiveEffect((e: EffectEvent) => spectator.playEffect(e))
+  lobby.onLiveTimer((s: number) => { timerSeconds.value = s })
   lobby.waitForAttackerReplay((replay: unknown) => {
     spectator.stop()
     lobby.offLiveFrame()
+    lobby.offLiveEffect()
+    lobby.offLiveTimer()
+    timerSeconds.value = null
     if (!engine) return
     engine.showYourTurn(() => {
       if (!engine) return
@@ -285,6 +302,7 @@ function runDefenderLoop() {
         (x, y, facing) => lobby.emitLiveFrame({ x, y, facing }),
         (startX, startY, vx, vy) => lobby.emitLiveShot({ startX, startY, vx, vy }),
         (hud) => onHud({ phase: 'defender', defender: hud }),
+        (e: EffectEvent) => lobby.emitLiveEffect(e),
       )
     })
   })
