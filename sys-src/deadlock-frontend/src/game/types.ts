@@ -96,6 +96,26 @@ export const ATTACKER_TIME_LIMIT_MS = 60_000  // ms, Zeitlimit der Angreifer-Pha
 // Wie eine Angreifer-Runde endete: Ziel erreicht oder Zeit abgelaufen.
 export type AttackerRoundOutcome = 'goal' | 'timeout'
 
+// Effekt-Stream: Welcher Preset soll am angegebenen Weltpunkt abgespielt werden.
+// Wird über Socket an den wartenden Spectator-Spieler gestreamt, damit er die
+// Partikel-Effekte des Gegners sieht.
+export type EffectKind =
+  | 'hit-burst'
+  | 'double-jump'
+  | 'goal-sparkle'
+  | 'placement-dust'
+  | 'muzzle-flash'
+  | 'arrow-spark'
+  | 'obstacle-slam'
+
+export interface EffectEvent {
+  kind: EffectKind
+  x: number
+  y: number
+  /** Nur für muzzle-flash / arrow-spark relevant (Sprüh-Richtung). */
+  direction?: 1 | -1
+}
+
 // Pfeil-Dimensionen (Hitbox, geteilt zwischen DefenderScene und AttackerScene)
 export const ARROW_W = 20             // px Länge
 export const ARROW_H = 6              // px Höhe

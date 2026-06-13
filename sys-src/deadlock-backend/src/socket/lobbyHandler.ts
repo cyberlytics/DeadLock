@@ -101,6 +101,16 @@ export function registerLobbyHandlers(io: Server, socket: Socket) {
     socket.to(lobbyId).emit('game:live-shot', { shot })
   })
 
+  // Relay live particle effect event to opponent so the spectator sees the same juice
+  socket.on('game:live-effect', ({ lobbyId, effect }: { lobbyId: string; effect: unknown }) => {
+    socket.to(lobbyId).emit('game:live-effect', { effect })
+  })
+
+  // Relay live attacker-phase timer ticks to the opponent (Spectator)
+  socket.on('game:live-timer', ({ lobbyId, seconds }: { lobbyId: string; seconds: number }) => {
+    socket.to(lobbyId).emit('game:live-timer', { seconds })
+  })
+
   // Restart voting: relay vote to opponent; broadcast game:restart once both players have voted
   socket.on('game:restart-vote', ({ lobbyId }: { lobbyId: string }) => {
     socket.to(lobbyId).emit('game:restart-vote')
