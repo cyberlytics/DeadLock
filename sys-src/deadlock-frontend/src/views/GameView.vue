@@ -130,7 +130,7 @@ function saveSoundSettings() {
 
 function onPauseMusicToggle() {
   soundSettings.musicOn = !soundSettings.musicOn
-  soundManager.setMuted(!soundSettings.musicOn)
+  soundManager.setMusicMuted(!soundSettings.musicOn)
   if (!soundSettings.musicOn) soundManager.stopMusic()
   saveSoundSettings()
 }
@@ -153,7 +153,7 @@ function onEscKey(e: KeyboardEvent) {
 
 onMounted(() => {
   loadSoundSettings()
-  soundManager.setMuted(!soundSettings.musicOn)
+  soundManager.setMusicMuted(!soundSettings.musicOn)
   soundManager.setSfxVolume(soundSettings.sfxVolume / 100)
   soundManager.setMusicVolume(soundSettings.musicVolume / 100)
   window.addEventListener('keydown', onEscKey)

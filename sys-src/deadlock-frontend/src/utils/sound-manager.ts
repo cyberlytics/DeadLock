@@ -158,6 +158,10 @@ class SoundManager {
     if (this.music) this.music.volume = value ? 0 : this.musicVolume
   }
 
+  setMusicMuted(value: boolean) {
+    if (this.music) this.music.volume = value ? 0 : this.musicVolume
+  }
+
   setSfxVolume(value: number) {
     this.sfxVolume = Math.max(0, Math.min(1, value))
     if (this.gainNode && !this.muted) this.gainNode.gain.value = this.sfxVolume

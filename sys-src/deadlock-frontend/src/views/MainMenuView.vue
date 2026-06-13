@@ -343,13 +343,13 @@ onMounted(() => {
   } catch { /* ignore */ }
   soundManager.setMusicVolume(tweaks.musicVolume / 100)
   soundManager.setSfxVolume(tweaks.sfxVolume / 100)
-  soundManager.setMuted(!tweaks.musicOn)
+  soundManager.setMusicMuted(!tweaks.musicOn)
   if (tweaks.musicOn) soundManager.playMusic('menu')
 })
 
 function onMusicToggle() {
   tweaks.musicOn = !tweaks.musicOn
-  soundManager.setMuted(!tweaks.musicOn)
+  soundManager.setMusicMuted(!tweaks.musicOn)
   if (tweaks.musicOn) soundManager.playMusic('menu')
   else soundManager.stopMusic()
 }
