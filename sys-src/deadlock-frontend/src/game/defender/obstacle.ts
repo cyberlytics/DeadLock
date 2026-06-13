@@ -51,6 +51,25 @@ export function intersectsObstacle(
   return aabbOverlap(box, { x: ghostX, y: ghostY, w: PLAYER_W, h: PLAYER_H })
 }
 
+/**
+ * Erkennt, ob der Block zwischen zwei Frame-Zeitpunkten unten aufgeschlagen ist.
+ * Der Tiefpunkt liegt bei timestamp + P/2 (mod P); gezählt wird, ob das Fenster
+ * (prevMs, nowMs] einen solchen Tiefpunkt überschreitet — feuert genau einmal pro Zyklus.
+ */
+export function obstacleSlammedBetween(
+  placement: ObstaclePlacement,
+  prevMs: number,
+  nowMs: number,
+): boolean {
+  const t1 = nowMs - placement.timestamp
+  if (t1 < 0) return false
+  const half = OBSTACLE_PERIOD / 2
+  const t0 = Math.max(prevMs - placement.timestamp, 0)
+  const k0 = Math.floor((t0 - half) / OBSTACLE_PERIOD)
+  const k1 = Math.floor((t1 - half) / OBSTACLE_PERIOD)
+  return k1 > k0
+}
+
 export type ObstacleContactSide = 'none' | 'top' | 'bottom' | 'horizontal'
 
 /**

@@ -22,13 +22,21 @@ import {
 } from '../types'
 import { CountdownOverlay } from '../ui/CountdownOverlay'
 import { TileMap } from '../maps/TileMap'
-import { applyMovement, createMovementState } from '../physics/Movement'
+import { applyMovement, createMovementState, didConsumeDoubleJump } from '../physics/Movement'
 import type { MovementState } from '../physics/Movement'
 import { PlayerSprite } from '../player/PlayerSprite'
 import type { LivesState } from '../defender/lives'
 import { intersectsTrap } from '../defender/trap'
-import { obstacleContactSide, obstacleHitbox } from '../defender/obstacle'
+import { obstacleContactSide, obstacleHitbox, obstacleSlammedBetween } from '../defender/obstacle'
 import { drawTrapGraphic, drawObstacleGraphic } from '../defender/sprites'
+import { EffectsLayer } from '../effects/EffectsLayer'
+import {
+  hitBurst,
+  doubleJumpPuff,
+  goalSparkle,
+  arrowSpark,
+  obstacleSlamDust,
+} from '../effects/presets'
 
 function getAction(s: MovementState): CharacterAction {
   if (s.dashing)               return 'dash'
@@ -95,8 +103,14 @@ export class AttackerScene {
   private ticker: ((ticker: { deltaMS: number }) => void) | null = null
 
   private elapsed = 0
+  private prevElapsed = 0
   private frames: ReplayFrame[] = []
   private replayData: ReplayData | null = null
+
+  private effects!: EffectsLayer
+  private cameraX = 0
+  private cameraY = 0
+  private goalCompleteTimeout: number | null = null
 
   private goalReached = false
   private finishedByFailure = false
@@ -166,6 +180,9 @@ export class AttackerScene {
       })
     }
 
+    // Zuletzt hinzugefügt, damit Partikel über allen anderen World-Objekten liegen
+    this.effects = new EffectsLayer(this.worldContainer)
+
     window.addEventListener('keydown', this.onKey)
     window.addEventListener('keyup', this.onKey)
 
@@ -184,8 +201,14 @@ export class AttackerScene {
   }
 
   private update(dt: number, deltaMS: number) {
+    // Effekte laufen auch nach Phasenende weiter (sonst frieren Partikel/Shake
+    // während End-Overlays ein); Kamera + Shake-Versatz jeden Frame anwenden.
+    this.effects.update(deltaMS)
+    this.applyCamera()
+
     if (this.goalReached || this.finishedByFailure || this.timedOut) return
 
+    this.prevElapsed = this.elapsed
     this.elapsed += deltaMS
     if (this.timer) {
       this.timer = tickPhaseTimer(this.timer, deltaMS)
@@ -198,11 +221,17 @@ export class AttackerScene {
     }
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt)
 
+    const prevMov = this.movState
     this.movState = applyMovement(
       this.movState, this.input, dt,
       (tx, ty) => this.tileMap.isSolid(tx, ty),
       (tx, ty) => this.tileMap.isPlatform(tx, ty),
     )
+    if (didConsumeDoubleJump(prevMov, this.movState)) {
+      this.effects.emit(
+        doubleJumpPuff(this.movState.x + PLAYER_W / 2, this.movState.y + PLAYER_H),
+      )
+    }
 
     this.frames.push({
       timestamp: this.elapsed,
@@ -230,7 +259,7 @@ export class AttackerScene {
     this.updateObstacleGraphics()
     this.checkPersistentCollisions()
 
-    this.updateCamera()
+    this.updateCameraTarget()
 
     if (this.isOnGoal()) this.startCountdown()
   }
@@ -318,6 +347,7 @@ export class AttackerScene {
       const tileX = Math.floor(arrow.x / TILE_SIZE)
       const tileY = Math.floor(arrow.y / TILE_SIZE)
       if (this.tileMap.isSolid(tileX, tileY)) {
+        this.emitArrowSpark(arrow.x, arrow.y, arrow.vx)
         this.worldContainer.removeChild(arrow.graphic)
         arrow.graphic.destroy()
         return false
@@ -353,7 +383,18 @@ export class AttackerScene {
       if (!box) continue
       ob.graphic.x = box.x
       ob.graphic.y = box.y
+      if (obstacleSlammedBetween(ob.placement, this.prevElapsed, this.elapsed)) {
+        this.effects.emit(obstacleSlamDust(box.x + TILE_SIZE / 2, box.y + TILE_SIZE))
+      }
     }
+  }
+
+  // arrowSpark sprüht standardmäßig nach links (Pfeil flog nach rechts);
+  // bei linksfliegenden Pfeilen wird horizontal gespiegelt.
+  private emitArrowSpark(x: number, y: number, arrowVx: number) {
+    const ps = arrowSpark(x, y)
+    if (arrowVx < 0) for (const p of ps) p.vx = -p.vx
+    this.effects.emit(ps)
   }
 
   private checkPersistentCollisions() {
@@ -397,6 +438,10 @@ export class AttackerScene {
 
   private triggerHit() {
     if (this.finishedByFailure || this.goalReached) return
+    this.effects.emit(
+      hitBurst(this.movState.x + PLAYER_W / 2, this.movState.y + PLAYER_H / 2),
+    )
+    this.effects.shake(6, 200)
     const result = this.recordHit()
     this.lives = result.lives
     this.invulnTimer = HIT_INVULN_SECONDS
@@ -420,12 +465,18 @@ export class AttackerScene {
 
   private startCountdown() {
     this.goalReached = true
+    const goal = this.tileMap.goalPosition
+    this.effects.emit(goalSparkle(goal.x + TILE_SIZE / 2, goal.y + TILE_SIZE / 2))
     this.replayData = {
       frames: this.frames,
       mapId: this.mapData.id,
       duration: this.elapsed + 100,
     }
-    this.onComplete(this.replayData, 'goal')
+    // 500 ms Delay, damit das Sparkle sichtbar ist, bevor die Engine die Scene zerstört
+    this.goalCompleteTimeout = window.setTimeout(() => {
+      this.goalCompleteTimeout = null
+      this.onComplete(this.replayData!, 'goal')
+    }, 500)
   }
 
   private handleTimeout() {
@@ -481,23 +532,35 @@ export class AttackerScene {
     this.onHudUpdate?.({ lives: this.lives, timerSeconds })
   }
 
-  private updateCamera() {
+  /** Berechnet die Ziel-Kameraposition (ohne Shake) — wird vor allen Renders einmal pro Frame aktualisiert. */
+  private updateCameraTarget() {
     const worldW = this.mapData.width  * TILE_SIZE
     const worldH = this.mapData.height * TILE_SIZE
     const sw = this.app.screen.width
     const sh = this.app.screen.height
     const px = this.movState.x + TILE_SIZE * 0.5
     const py = this.movState.y + TILE_SIZE * 0.5
-    this.worldContainer.x = worldW <= sw
+    this.cameraX = worldW <= sw
       ? (sw - worldW) / 2
       : Math.min(0, Math.max(sw - worldW, sw / 2 - px))
-    this.worldContainer.y = worldH <= sh
+    this.cameraY = worldH <= sh
       ? (sh - worldH) / 2
       : Math.min(0, Math.max(sh - worldH, sh / 2 - py))
   }
 
+  /** Schreibt Kamera + Shake-Versatz in den worldContainer — läuft auch nach Phasenende. */
+  private applyCamera() {
+    const off = this.effects.offset()
+    this.worldContainer.x = this.cameraX + off.x
+    this.worldContainer.y = this.cameraY + off.y
+  }
+
   destroy() {
     if (this.ticker) this.app.ticker.remove(this.ticker)
+    if (this.goalCompleteTimeout !== null) {
+      clearTimeout(this.goalCompleteTimeout)
+      this.goalCompleteTimeout = null
+    }
     window.removeEventListener('keydown', this.onKey)
     window.removeEventListener('keyup', this.onKey)
     for (const arrow of this.activeArrows) arrow.graphic.destroy()

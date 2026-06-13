@@ -19,7 +19,7 @@ function makeParticle(overrides: Partial<Particle> = {}): Particle {
 
 describe('updateParticles', () => {
   it('integrates position from velocity (px/s) over the tick', () => {
-    const [p] = updateParticles([makeParticle({ vx: 100, vy: -40 })], 500)
+    const [p] = updateParticles([makeParticle({ vx: 100, vy: -40, lifeMs: 1000 })], 500)
     expect(p.x).toBeCloseTo(150)
     expect(p.y).toBeCloseTo(30)
   })
