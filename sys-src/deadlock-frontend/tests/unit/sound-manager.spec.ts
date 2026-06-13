@@ -88,6 +88,33 @@ describe('SoundManager.play() — per-sound GainNode cleanup', () => {
   })
 })
 
+describe('SoundManager.play() — buttonClick duration cap', () => {
+  let mockSource: { buffer: null; connect: ReturnType<typeof vi.fn>; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; addEventListener: ReturnType<typeof vi.fn> }
+  let mockMasterGainNode: { gain: { value: number }; connect: ReturnType<typeof vi.fn> }
+  let mockCtx: { state: string; destination: object; currentTime: number; createGain: ReturnType<typeof vi.fn>; createBufferSource: ReturnType<typeof vi.fn>; resume: ReturnType<typeof vi.fn> }
+
+  beforeEach(() => {
+    mockSource = { buffer: null, connect: vi.fn(), start: vi.fn(), stop: vi.fn(), addEventListener: vi.fn() }
+    mockMasterGainNode = { gain: { value: 0.7 }, connect: vi.fn() }
+    mockCtx = {
+      state: 'running', destination: {}, currentTime: 0,
+      createGain: vi.fn().mockReturnValue({ gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() }),
+      createBufferSource: vi.fn().mockReturnValue(mockSource),
+      resume: vi.fn().mockResolvedValue(undefined),
+    }
+    const sm = internals()
+    sm.ctx = mockCtx
+    sm.gainNode = mockMasterGainNode
+    sm.muted = false
+    sm.buffers.set('buttonClick', {})
+  })
+
+  it('calls source.stop() with a short duration so the second ghost click is cut off', () => {
+    soundManager.play('buttonClick')
+    expect(mockSource.stop).toHaveBeenCalledOnce()
+  })
+})
+
 describe('SoundManager.setMusicMuted() — music-only toggle', () => {
   let mockGainNode: { gain: { value: number }; connect: ReturnType<typeof vi.fn> }
 

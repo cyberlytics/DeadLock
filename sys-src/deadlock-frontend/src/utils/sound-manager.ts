@@ -2,7 +2,8 @@
 // Music played via HTMLAudioElement (easier looping + seeking)
 
 const SFX_DURATION: Partial<Record<string, number>> = {
-  arrow: 1.0,
+  arrow:       1.0,
+  buttonClick: 0.3,
 }
 
 const SFX_OFFSET: Partial<Record<string, number>> = {
