@@ -1,8 +1,9 @@
 import { Application, Container, Graphics } from 'pixi.js'
-import type { TileMapData, ReplayData } from '../types'
+import type { TileMapData, ReplayData, EffectEvent } from '../types'
 import { TILE_SIZE, PLAYER_W, PLAYER_H, ARROW_W, ARROW_H } from '../types'
 import { TileMap } from '../maps/TileMap'
 import { PlayerSprite } from '../player/PlayerSprite'
+import { EffectsLayer } from '../effects/EffectsLayer'
 
 interface LiveSample {
   x: number
@@ -54,6 +55,8 @@ export class SpectatorScene {
   private replayGhostDebug = new Graphics()
   private replayElapsed = 0
 
+  private effects!: EffectsLayer
+
   private ticker: ((t: { deltaMS: number }) => void) | null = null
 
   constructor(app: Application, mapData: TileMapData, attackerReplay: ReplayData | null) {
@@ -84,12 +87,20 @@ export class SpectatorScene {
     this.worldContainer.addChild(this.liveGhost.container)
     this.worldContainer.addChild(this.liveGhostDebug)
 
+    // Effekt-Layer zuletzt: Partikel liegen über allen anderen World-Objekten
+    this.effects = new EffectsLayer(this.worldContainer)
+
     // Camera starts at start position; will follow live ghost once frames arrive
     const start = this.tileMap.startPosition
     this.updateCamera(start.x, start.y)
 
     this.ticker = (t) => this.update(t.deltaMS)
     this.app.ticker.add(this.ticker)
+  }
+
+  /** Spielt einen vom Gegner empfangenen Effekt lokal ab — ohne Rebroadcast. */
+  playEffect(e: EffectEvent) {
+    this.effects.playEffectLocal(e)
   }
 
   addLiveShotArrow(startX: number, startY: number, vx: number, vy: number) {
@@ -185,6 +196,7 @@ export class SpectatorScene {
     }
 
     this.updateArrows(deltaMS / 1000)
+    this.effects.update(deltaMS)
 
     // Camera: follow live ghost when available, fall back to replay ghost, then start position
     const camPos = live ?? replayPos ?? this.tileMap.startPosition

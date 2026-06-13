@@ -175,6 +175,8 @@ describe('GameEngine.runAttackerRound()', () => {
       expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
       expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
       60_000,
+      expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
+      expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
     )
   })
 
@@ -217,6 +219,7 @@ describe('GameEngine.runDefenderRound()', () => {
       expect.anything(), expect.anything(), fakeReplay,
       expect.anything(),
       expect.any(Function),
+      expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
       expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
       expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),
       expect.toSatisfy((v: unknown) => v === undefined || typeof v === 'function'),

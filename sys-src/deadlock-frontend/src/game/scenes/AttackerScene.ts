@@ -9,6 +9,7 @@ import type {
   TrapPlacement,
   ObstaclePlacement,
   AttackerRoundOutcome,
+  EffectEvent,
 } from '../types'
 import { createPhaseTimer, tickPhaseTimer, displaySeconds } from '../attacker/phase-timer'
 import type { PhaseTimerState } from '../attacker/phase-timer'
@@ -30,13 +31,6 @@ import { intersectsTrap } from '../defender/trap'
 import { obstacleContactSide, obstacleHitbox, obstacleSlammedBetween } from '../defender/obstacle'
 import { drawTrapGraphic, drawObstacleGraphic } from '../defender/sprites'
 import { EffectsLayer } from '../effects/EffectsLayer'
-import {
-  hitBurst,
-  doubleJumpPuff,
-  goalSparkle,
-  arrowSpark,
-  obstacleSlamDust,
-} from '../effects/presets'
 
 function getAction(s: MovementState): CharacterAction {
   if (s.dashing)               return 'dash'
@@ -127,6 +121,8 @@ export class AttackerScene {
   private invulnTimer = 0
 
   private onLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | undefined
+  private onEffect: ((e: EffectEvent) => void) | undefined
+  private onTimerTick: ((seconds: number) => void) | undefined
   private liveTimer = 0
   private readonly LIVE_INTERVAL = 50  // ms — ~20 fps stream rate
 
@@ -141,6 +137,8 @@ export class AttackerScene {
     onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
     onHudUpdate?: (s: AttackerHudUpdate) => void,
     timeLimitMs?: number,
+    onEffect?: (e: EffectEvent) => void,
+    onTimerTick?: (seconds: number) => void,
   ) {
     this.app = app
     this.mapData = mapData
@@ -151,6 +149,8 @@ export class AttackerScene {
     this.onFail = onFail
     this.onLiveFrame = onLiveFrame
     this.onHudUpdate = onHudUpdate
+    this.onEffect = onEffect
+    this.onTimerTick = onTimerTick
     this.timer = timeLimitMs !== undefined ? createPhaseTimer(timeLimitMs) : null
   }
 
@@ -181,7 +181,7 @@ export class AttackerScene {
     }
 
     // Zuletzt hinzugefügt, damit Partikel über allen anderen World-Objekten liegen
-    this.effects = new EffectsLayer(this.worldContainer)
+    this.effects = new EffectsLayer(this.worldContainer, this.onEffect)
 
     window.addEventListener('keydown', this.onKey)
     window.addEventListener('keyup', this.onKey)
@@ -228,9 +228,11 @@ export class AttackerScene {
       (tx, ty) => this.tileMap.isPlatform(tx, ty),
     )
     if (didConsumeDoubleJump(prevMov, this.movState)) {
-      this.effects.emit(
-        doubleJumpPuff(this.movState.x + PLAYER_W / 2, this.movState.y + PLAYER_H),
-      )
+      this.effects.playEffect({
+        kind: 'double-jump',
+        x: this.movState.x + PLAYER_W / 2,
+        y: this.movState.y + PLAYER_H,
+      })
     }
 
     this.frames.push({
@@ -347,7 +349,12 @@ export class AttackerScene {
       const tileX = Math.floor(arrow.x / TILE_SIZE)
       const tileY = Math.floor(arrow.y / TILE_SIZE)
       if (this.tileMap.isSolid(tileX, tileY)) {
-        this.emitArrowSpark(arrow.x, arrow.y, arrow.vx)
+        this.effects.playEffect({
+          kind: 'arrow-spark',
+          x: arrow.x,
+          y: arrow.y,
+          direction: arrow.vx >= 0 ? 1 : -1,
+        })
         this.worldContainer.removeChild(arrow.graphic)
         arrow.graphic.destroy()
         return false
@@ -384,17 +391,13 @@ export class AttackerScene {
       ob.graphic.x = box.x
       ob.graphic.y = box.y
       if (obstacleSlammedBetween(ob.placement, this.prevElapsed, this.elapsed)) {
-        this.effects.emit(obstacleSlamDust(box.x + TILE_SIZE / 2, box.y + TILE_SIZE))
+        this.effects.playEffect({
+          kind: 'obstacle-slam',
+          x: box.x + TILE_SIZE / 2,
+          y: box.y + TILE_SIZE,
+        })
       }
     }
-  }
-
-  // arrowSpark sprüht standardmäßig nach links (Pfeil flog nach rechts);
-  // bei linksfliegenden Pfeilen wird horizontal gespiegelt.
-  private emitArrowSpark(x: number, y: number, arrowVx: number) {
-    const ps = arrowSpark(x, y)
-    if (arrowVx < 0) for (const p of ps) p.vx = -p.vx
-    this.effects.emit(ps)
   }
 
   private checkPersistentCollisions() {
@@ -438,9 +441,11 @@ export class AttackerScene {
 
   private triggerHit() {
     if (this.finishedByFailure || this.goalReached) return
-    this.effects.emit(
-      hitBurst(this.movState.x + PLAYER_W / 2, this.movState.y + PLAYER_H / 2),
-    )
+    this.effects.playEffect({
+      kind: 'hit-burst',
+      x: this.movState.x + PLAYER_W / 2,
+      y: this.movState.y + PLAYER_H / 2,
+    })
     this.effects.shake(6, 200)
     const result = this.recordHit()
     this.lives = result.lives
@@ -466,7 +471,11 @@ export class AttackerScene {
   private startCountdown() {
     this.goalReached = true
     const goal = this.tileMap.goalPosition
-    this.effects.emit(goalSparkle(goal.x + TILE_SIZE / 2, goal.y + TILE_SIZE / 2))
+    this.effects.playEffect({
+      kind: 'goal-sparkle',
+      x: goal.x + TILE_SIZE / 2,
+      y: goal.y + TILE_SIZE / 2,
+    })
     this.replayData = {
       frames: this.frames,
       mapId: this.mapData.id,
@@ -530,6 +539,7 @@ export class AttackerScene {
     const timerSeconds = this.timer ? displaySeconds(this.timer.remainingMs) : null
     this.lastHudTimerSeconds = timerSeconds
     this.onHudUpdate?.({ lives: this.lives, timerSeconds })
+    if (timerSeconds !== null) this.onTimerTick?.(timerSeconds)
   }
 
   /** Berechnet die Ziel-Kameraposition (ohne Shake) — wird vor allen Renders einmal pro Frame aktualisiert. */

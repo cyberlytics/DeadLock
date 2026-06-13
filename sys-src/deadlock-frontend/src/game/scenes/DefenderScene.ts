@@ -8,6 +8,7 @@ import type {
   ArrowPlacement,
   TrapPlacement,
   ObstaclePlacement,
+  EffectEvent,
 } from '../types'
 import {
   TILE_SIZE,
@@ -43,13 +44,6 @@ import { drawTrapGraphic, drawObstacleGraphic } from '../defender/sprites'
 import { computePlacementPreview, previewPulseAlpha } from '../defender/placement-preview'
 import type { TileCoord } from '../defender/placement'
 import { EffectsLayer } from '../effects/EffectsLayer'
-import {
-  placementDust,
-  muzzleFlash,
-  arrowSpark,
-  obstacleSlamDust,
-  doubleJumpPuff,
-} from '../effects/presets'
 
 function getAction(s: MovementState): CharacterAction {
   if (s.dashing)               return 'dash'
@@ -140,6 +134,7 @@ export class DefenderScene {
 
   private onLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | undefined
   private onLiveShot: ((startX: number, startY: number, vx: number, vy: number) => void) | undefined
+  private onEffect: ((e: EffectEvent) => void) | undefined
   private liveTimer = 0
   private readonly LIVE_INTERVAL = 50  // ms — ~20 fps stream rate
 
@@ -152,6 +147,7 @@ export class DefenderScene {
     onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
     onLiveShot?: (startX: number, startY: number, vx: number, vy: number) => void,
     onHudUpdate?: (s: DefenderHudUpdate) => void,
+    onEffect?: (e: EffectEvent) => void,
   ) {
     this.app = app
     this.mapData = mapData
@@ -161,6 +157,7 @@ export class DefenderScene {
     this.onLiveFrame = onLiveFrame
     this.onLiveShot = onLiveShot
     this.onHudUpdate = onHudUpdate
+    this.onEffect = onEffect
   }
 
   mount() {
@@ -186,7 +183,7 @@ export class DefenderScene {
     this.worldContainer.addChild(this.previewContainer)
 
     // Zuletzt hinzugefügt, damit Partikel über allen anderen World-Objekten liegen
-    this.effects = new EffectsLayer(this.worldContainer)
+    this.effects = new EffectsLayer(this.worldContainer, this.onEffect)
 
     window.addEventListener('keydown', this.onKey)
     window.addEventListener('keyup', this.onKey)
@@ -264,7 +261,7 @@ export class DefenderScene {
     graphic.y = startY
     this.worldContainer.addChild(graphic)
     this.activeArrows.push({ x: startX, y: startY, vx: direction * ARROW_SPEED, vy: 0, graphic })
-    this.effects.emit(muzzleFlash(startX, startY, direction))
+    this.effects.playEffect({ kind: 'muzzle-flash', x: startX, y: startY, direction })
   }
 
   private placeTrap(tileX: number, tileY: number) {
@@ -273,9 +270,11 @@ export class DefenderScene {
     const graphic = drawTrapGraphic(tileX, tileY)
     this.worldContainer.addChild(graphic)
     this.traps.push({ placement, graphic })
-    this.effects.emit(
-      placementDust(tileX * TILE_SIZE + TILE_SIZE / 2, tileY * TILE_SIZE + TILE_SIZE),
-    )
+    this.effects.playEffect({
+      kind: 'placement-dust',
+      x: tileX * TILE_SIZE + TILE_SIZE / 2,
+      y: tileY * TILE_SIZE + TILE_SIZE,
+    })
   }
 
   private placeObstacle(tileX: number, tileY: number) {
@@ -286,9 +285,11 @@ export class DefenderScene {
     graphic.y = tileY * TILE_SIZE
     this.worldContainer.addChild(graphic)
     this.obstacles.push({ placement, graphic })
-    this.effects.emit(
-      placementDust(tileX * TILE_SIZE + TILE_SIZE / 2, tileY * TILE_SIZE + TILE_SIZE),
-    )
+    this.effects.playEffect({
+      kind: 'placement-dust',
+      x: tileX * TILE_SIZE + TILE_SIZE / 2,
+      y: tileY * TILE_SIZE + TILE_SIZE,
+    })
   }
 
   private update(dt: number, deltaMS: number) {
@@ -318,9 +319,11 @@ export class DefenderScene {
       (tx, ty) => this.tileMap.isPlatform(tx, ty),
     )
     if (didConsumeDoubleJump(prevMov, this.defMovState)) {
-      this.effects.emit(
-        doubleJumpPuff(this.defMovState.x + PLAYER_W / 2, this.defMovState.y + PLAYER_H),
-      )
+      this.effects.playEffect({
+        kind: 'double-jump',
+        x: this.defMovState.x + PLAYER_W / 2,
+        y: this.defMovState.y + PLAYER_H,
+      })
     }
     this.rideObstacleIfOnTop()
     this.defenderSprite.container.x = this.defMovState.x + PLAYER_W / 2
@@ -460,7 +463,12 @@ export class DefenderScene {
       const tileX = Math.floor(arrow.x / TILE_SIZE)
       const tileY = Math.floor(arrow.y / TILE_SIZE)
       if (this.tileMap.isSolid(tileX, tileY)) {
-        this.emitArrowSpark(arrow.x, arrow.y, arrow.vx)
+        this.effects.playEffect({
+          kind: 'arrow-spark',
+          x: arrow.x,
+          y: arrow.y,
+          direction: arrow.vx >= 0 ? 1 : -1,
+        })
         this.removeArrowGraphic(arrow); return false
       }
       if (arrow.x < 0 || arrow.x > worldW || arrow.y < 0 || arrow.y > worldH) {
@@ -486,17 +494,13 @@ export class DefenderScene {
       ob.graphic.x = box.x
       ob.graphic.y = box.y
       if (obstacleSlammedBetween(ob.placement, this.prevDefElapsed, this.defElapsed)) {
-        this.effects.emit(obstacleSlamDust(box.x + TILE_SIZE / 2, box.y + TILE_SIZE))
+        this.effects.playEffect({
+          kind: 'obstacle-slam',
+          x: box.x + TILE_SIZE / 2,
+          y: box.y + TILE_SIZE,
+        })
       }
     }
-  }
-
-  // arrowSpark sprüht standardmäßig nach links (Pfeil flog nach rechts);
-  // bei linksfliegenden Pfeilen wird horizontal gespiegelt.
-  private emitArrowSpark(x: number, y: number, arrowVx: number) {
-    const ps = arrowSpark(x, y)
-    if (arrowVx < 0) for (const p of ps) p.vx = -p.vx
-    this.effects.emit(ps)
   }
 
   private removeArrowGraphic(arrow: ActiveArrow) {

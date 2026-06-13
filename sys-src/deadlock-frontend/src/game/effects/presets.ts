@@ -1,4 +1,5 @@
 import type { Particle } from './particles'
+import type { EffectEvent } from '../types'
 
 // Bestehende Spiel-Palette — Effekte dürfen ausschließlich diese Farben nutzen,
 // damit die Retro-Optik konsistent bleibt.
@@ -137,4 +138,26 @@ export function obstacleSlamDust(x: number, y: number, rand: Rand = Math.random)
     ))
   }
   return ps
+}
+
+/**
+ * Zentrale Auswahl: mappt ein `EffectEvent` auf den passenden Preset. Wird sowohl
+ * lokal von den Scenes (über `EffectsLayer.playEffect`) als auch vom Spectator
+ * benutzt, wenn ein Effekt vom Gegner über Socket reinkommt. Damit kann das
+ * Streaming nie aus dem Tritt mit dem lokalen Rendering geraten.
+ */
+export function particlesForEffect(e: EffectEvent, rand: Rand = Math.random): Particle[] {
+  switch (e.kind) {
+    case 'hit-burst':       return hitBurst(e.x, e.y, rand)
+    case 'double-jump':     return doubleJumpPuff(e.x, e.y, rand)
+    case 'goal-sparkle':    return goalSparkle(e.x, e.y, rand)
+    case 'placement-dust':  return placementDust(e.x, e.y, rand)
+    case 'muzzle-flash':    return muzzleFlash(e.x, e.y, e.direction ?? 1, rand)
+    case 'arrow-spark': {
+      const ps = arrowSpark(e.x, e.y, rand)
+      if (e.direction === -1) for (const p of ps) p.vx = -p.vx
+      return ps
+    }
+    case 'obstacle-slam':   return obstacleSlamDust(e.x, e.y, rand)
+  }
 }
