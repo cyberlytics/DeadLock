@@ -77,7 +77,7 @@ function makeMapData() {
 }
 
 function makeLives() {
-  return { current: 3, max: 3 }
+  return { remaining: 3, total: 3 }
 }
 
 beforeEach(() => {

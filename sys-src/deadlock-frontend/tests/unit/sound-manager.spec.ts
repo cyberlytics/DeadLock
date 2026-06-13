@@ -64,7 +64,7 @@ describe('SoundManager.play() — per-sound GainNode cleanup', () => {
     soundManager.play('land')
 
     const endedCall = mockSource.addEventListener.mock.calls
-      .find(([event]: [string]) => event === 'ended')
+      .find((args) => args[0] === 'ended')
     expect(endedCall).toBeDefined()
   })
 
@@ -72,7 +72,7 @@ describe('SoundManager.play() — per-sound GainNode cleanup', () => {
     soundManager.play('land')
 
     const endedCall = mockSource.addEventListener.mock.calls
-      .find(([event]: [string]) => event === 'ended')
+      .find((args) => args[0] === 'ended')
     const listener = endedCall?.[1] as (() => void) | undefined
     listener?.()
 
