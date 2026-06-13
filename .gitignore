@@ -141,3 +141,6 @@ vite.config.ts.timestamp-*
 # macOS Finder metadata
 .DS_Store
 .claude/settings.local.json
+
+# graphify knowledge graph (local navigation aid, regenerates from code)
+graphify-out/
