@@ -91,6 +91,7 @@ class SoundManager {
       gainNode.gain.value = perSoundGain
       source.connect(gainNode)
       gainNode.connect(this.gainNode)
+      source.addEventListener('ended', () => gainNode.disconnect(), { once: true })
     } else {
       source.connect(this.gainNode)
     }

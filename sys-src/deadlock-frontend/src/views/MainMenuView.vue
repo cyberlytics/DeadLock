@@ -322,7 +322,7 @@ watch(() => lobbyStore.matchStarted, (started) => {
 
 // Play join sound when a second player enters the lobby
 watch(() => lobbyStore.players.length, (n, prev) => {
-  if (n > prev) soundManager.play('lobbyJoin')
+  if (n > prev && n > 1) soundManager.play('lobbyJoin')
 })
 
 const tweaks = reactive({

@@ -183,6 +183,7 @@ export class AttackerScene {
 
     const prevOnGround = this.movState.onGround
     const prevVy = this.movState.vy
+    const prevBoostAvailable = this.movState.boostAvailable
 
     this.movState = applyMovement(
       this.movState, this.input, dt,
@@ -197,6 +198,10 @@ export class AttackerScene {
     }
     // sprung: war auf dem Boden, jetzt in der Luft mit Aufwärtsbewegung
     if (prevOnGround && !this.movState.onGround && this.movState.vy < 0) {
+      soundManager.play('jump')
+    }
+    // double-jump: boost consumed mid-air
+    if (prevBoostAvailable && !this.movState.boostAvailable) {
       soundManager.play('jump')
     }
 
