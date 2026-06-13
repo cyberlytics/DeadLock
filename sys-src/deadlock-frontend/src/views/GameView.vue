@@ -116,7 +116,12 @@ const {
   onMusicVolume: onPauseMusic,
 } = useSoundSettings()
 
-function onPauseMusicToggle() { toggleMusic() }
+function onPauseMusicToggle() {
+  toggleMusic(() => {
+    if (phase.value === 'defender') soundManager.playMusic('defender')
+    else soundManager.playMusic('attacker', 18)
+  })
+}
 
 function onEscKey(e: KeyboardEvent) {
   if (e.key === 'Escape' && !gameOverWinner.value) paused.value = !paused.value
