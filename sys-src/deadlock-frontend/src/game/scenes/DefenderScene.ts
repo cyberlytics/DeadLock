@@ -391,7 +391,6 @@ export class DefenderScene {
     })
 
     if (ghostHit && !this.finished) {
-      soundManager.play('arrowHit')
       soundManager.play('ghostHit')
       soundManager.play('ghostDie')
       this.finish()

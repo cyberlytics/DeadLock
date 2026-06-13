@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
+const nullAs = <T>(): T => null as unknown as T
+
 // ---------- vue-router mock ----------
 const mockQuery = { mode: 'online', lobby: 'ABC123' }
 vi.mock('vue-router', () => ({
@@ -176,7 +178,7 @@ describe('GameView online mode – defender role', () => {
   it('shows transition before starting DefenderScene when replay arrives', async () => {
     mockMyRole = 'defender'
     mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
-    let replayCb: ((r: unknown) => void) | null = null as unknown as ((r: unknown) => void) | null
+    let replayCb: ((r: unknown) => void) | null = nullAs<((r: unknown) => void) | null>()
     mockWaitForAttackerReplay.mockImplementation((cb) => { replayCb = cb as (r: unknown) => void })
 
     const wrapper = mount(GameView, { attachTo: document.body })
@@ -194,7 +196,7 @@ describe('GameView online mode – defender role', () => {
   it('canvas stays in DOM across spectator→active transition (no destroy/recreate)', async () => {
     mockMyRole = 'defender'
     mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
-    let replayCb: ((r: unknown) => void) | null = null as unknown as ((r: unknown) => void) | null
+    let replayCb: ((r: unknown) => void) | null = nullAs<((r: unknown) => void) | null>()
     mockWaitForAttackerReplay.mockImplementation((cb) => { replayCb = cb as (r: unknown) => void })
 
     const wrapper = mount(GameView, { attachTo: document.body })
@@ -216,7 +218,7 @@ describe('GameView online mode – attacker round transitions', () => {
   it('starts spectating after goal and shows transition before next attacker round', async () => {
     mockMyRole = 'attacker'
     mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
-    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = null as unknown as ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null
+    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = nullAs<((r: { defReplay: unknown; defenderWon: boolean }) => void) | null>()
     mockWaitForDefenderReply.mockImplementation((cb) => {
       defenderCb = cb as (r: { defReplay: unknown; defenderWon: boolean }) => void
     })
@@ -248,7 +250,7 @@ describe('GameView online mode – attacker round transitions', () => {
   it('always accumulates defender replay regardless of defenderWon', async () => {
     mockMyRole = 'attacker'
     mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
-    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = null as unknown as ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null
+    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = nullAs<((r: { defReplay: unknown; defenderWon: boolean }) => void) | null>()
     mockWaitForDefenderReply.mockImplementation((cb) => {
       defenderCb = cb as (r: { defReplay: unknown; defenderWon: boolean }) => void
     })
@@ -276,7 +278,7 @@ describe('GameView online mode – attacker round transitions', () => {
   it('canvas stays in DOM across spectator→active transition (attacker side)', async () => {
     mockMyRole = 'attacker'
     mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
-    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = null as unknown as ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null
+    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = nullAs<((r: { defReplay: unknown; defenderWon: boolean }) => void) | null>()
     mockWaitForDefenderReply.mockImplementation((cb) => {
       defenderCb = cb as (r: { defReplay: unknown; defenderWon: boolean }) => void
     })
@@ -323,7 +325,7 @@ describe('GameView online mode – live-shot streaming', () => {
   it('calls offLiveShot when defender reply arrives (attacker side)', async () => {
     mockMyRole = 'attacker'
     mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
-    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = null as unknown as ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null
+    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = nullAs<((r: { defReplay: unknown; defenderWon: boolean }) => void) | null>()
     mockWaitForDefenderReply.mockImplementation((cb) => {
       defenderCb = cb as (r: { defReplay: unknown; defenderWon: boolean }) => void
     })
@@ -373,7 +375,7 @@ describe('GameView online mode – game-over screen', () => {
   it('shows a hauptmenü button when game:over arrives on defender side', async () => {
     mockMyRole = 'defender'
     mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
-    let gameOverCb: ((winner: string) => void) | null = null as unknown as ((winner: string) => void) | null
+    let gameOverCb: ((winner: string) => void) | null = nullAs<((winner: string) => void) | null>()
     mockWaitForGameOver.mockImplementation((cb) => { gameOverCb = cb as (w: string) => void })
 
     const wrapper = mount(GameView, { attachTo: document.body })
@@ -390,7 +392,7 @@ describe('GameView online mode – game-over screen', () => {
   it('shows the winner label in the game-over overlay', async () => {
     mockMyRole = 'defender'
     mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
-    let gameOverCb: ((winner: string) => void) | null = null as unknown as ((winner: string) => void) | null
+    let gameOverCb: ((winner: string) => void) | null = nullAs<((winner: string) => void) | null>()
     mockWaitForGameOver.mockImplementation((cb) => { gameOverCb = cb as (w: string) => void })
 
     const wrapper = mount(GameView, { attachTo: document.body })
@@ -408,7 +410,7 @@ describe('GameView online mode – game-over screen', () => {
     mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
     const mockPush = vi.fn()
     vi.mocked(await import('vue-router')).useRouter = vi.fn(() => ({ push: mockPush } as unknown as ReturnType<typeof import('vue-router').useRouter>))
-    let gameOverCb: ((winner: string) => void) | null = null as unknown as ((winner: string) => void) | null
+    let gameOverCb: ((winner: string) => void) | null = nullAs<((winner: string) => void) | null>()
     mockWaitForGameOver.mockImplementation((cb) => { gameOverCb = cb as (w: string) => void })
 
     const wrapper = mount(GameView, { attachTo: document.body })
@@ -425,7 +427,7 @@ describe('GameView online mode – game-over screen', () => {
   it('attacker side: shows game-over overlay when attacker hits ROUNDS_TO_WIN goals', async () => {
     mockMyRole = 'attacker'
     mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
-    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = null as unknown as ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null
+    let defenderCb: ((r: { defReplay: unknown; defenderWon: boolean }) => void) | null = nullAs<((r: { defReplay: unknown; defenderWon: boolean }) => void) | null>()
     mockWaitForDefenderReply.mockImplementation((cb) => {
       defenderCb = cb as (r: { defReplay: unknown; defenderWon: boolean }) => void
     })
@@ -457,8 +459,8 @@ describe('GameView online mode – game-over screen', () => {
 
 describe('GameView online mode – restart canvas recreation', () => {
   it('recreates the canvas element after restart to avoid WebGL context reuse', async () => {
-    let gameOverCb: ((w: string) => void) | null = null as unknown as ((w: string) => void) | null
-    let restartCb: (() => void) | null = null as unknown as (() => void) | null
+    let gameOverCb: ((w: string) => void) | null = nullAs<((w: string) => void) | null>()
+    let restartCb: (() => void) | null = nullAs<(() => void) | null>()
 
     mockMyRole = 'defender'
     mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
@@ -492,7 +494,7 @@ describe('GameView online mode – restart voting', () => {
   function mountWithGameOver(role: 'attacker' | 'defender') {
     mockMyRole = role
     mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
-    let gameOverCb: ((w: string) => void) | null = null as unknown as ((w: string) => void) | null
+    let gameOverCb: ((w: string) => void) | null = nullAs<((w: string) => void) | null>()
     mockWaitForGameOver.mockImplementation((cb) => { gameOverCb = cb as (w: string) => void })
     const wrapper = mount(GameView, { attachTo: document.body })
     return { wrapper, fireGameOver: (winner: string) => { gameOverCb?.(winner) } }
@@ -529,7 +531,7 @@ describe('GameView online mode – restart voting', () => {
   })
 
   it('shows opponent-voted indicator after onRestartVote fires', async () => {
-    let restartVoteCb: (() => void) | null = null as unknown as (() => void) | null
+    let restartVoteCb: (() => void) | null = nullAs<(() => void) | null>()
     mockOnRestartVote.mockImplementation((cb) => { restartVoteCb = cb as () => void })
 
     const { wrapper, fireGameOver } = mountWithGameOver('defender')
@@ -545,7 +547,7 @@ describe('GameView online mode – restart voting', () => {
   })
 
   it('hides game-over overlay and resets state when game:restart fires', async () => {
-    let restartCb: (() => void) | null = null as unknown as (() => void) | null
+    let restartCb: (() => void) | null = nullAs<(() => void) | null>()
     mockWaitForRestart.mockImplementation((cb) => { restartCb = cb as () => void })
 
     const { wrapper, fireGameOver } = mountWithGameOver('defender')
@@ -563,7 +565,7 @@ describe('GameView online mode – restart voting', () => {
   })
 
   it('calls resetGameChannels when restart is confirmed', async () => {
-    let restartCb: (() => void) | null = null as unknown as (() => void) | null
+    let restartCb: (() => void) | null = nullAs<(() => void) | null>()
     mockWaitForRestart.mockImplementation((cb) => { restartCb = cb as () => void })
 
     const { wrapper, fireGameOver } = mountWithGameOver('defender')
@@ -579,7 +581,7 @@ describe('GameView online mode – restart voting', () => {
   })
 
   it('shows MapSelection again for attacker after restart', async () => {
-    let restartCb: (() => void) | null = null as unknown as (() => void) | null
+    let restartCb: (() => void) | null = nullAs<(() => void) | null>()
     mockWaitForRestart.mockImplementation((cb) => { restartCb = cb as () => void })
 
     const { wrapper, fireGameOver } = mountWithGameOver('attacker')

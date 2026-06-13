@@ -9,10 +9,13 @@ const SFX_OFFSET: Partial<Record<string, number>> = {
   arrow: 0.15,
 }
 
+const LAND_GAIN      = 3.5
+const LAND_HARD_GAIN = 4.0
+
 // Per-sound volume multiplier (applied on top of global sfxVolume)
 const SFX_GAIN: Partial<Record<string, number>> = {
-  land:     3.5,
-  landHard: 4.0,
+  land:     LAND_GAIN,
+  landHard: LAND_HARD_GAIN,
 }
 
 const SFX_FILES: Record<string, string> = {
@@ -143,10 +146,9 @@ class SoundManager {
     }
   }
 
-  resumeContext() {
+  handleFirstUserInteraction() {
     this.hasHadUserInteraction = true
     this.ctx?.resume().catch(() => undefined)
-    // Start (or restart) whatever track was queued before the first user gesture
     if (this.music && !this.muted) {
       this.music.play().catch(() => undefined)
     }
