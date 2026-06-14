@@ -194,6 +194,11 @@ export class DefenderScene {
     this.ticker = (t) => this.update(t.deltaMS / 1000, t.deltaMS)
     this.app.ticker.add(this.ticker)
 
+    // Kamera-Position vor dem ersten Frame setzen — verhindert Aufblitzen am Ursprung.
+    const ghostStart = this.tileMap.startPosition
+    this.updateCameraTarget(ghostStart.x, ghostStart.y)
+    this.applyCamera()
+
     this.emitHud()
   }
 
@@ -296,69 +301,67 @@ export class DefenderScene {
 
   private update(dt: number, deltaMS: number) {
     // Effekte laufen auch nach Phasenende weiter (sonst frieren Partikel/Shake
-    // während End-Overlays ein); Kamera + Shake-Versatz jeden Frame anwenden.
+    // während End-Overlays ein).
     this.effects.update(deltaMS)
-    this.applyCamera()
 
-    if (this.finished) return
+    if (!this.finished) {
+      this.replayElapsed += deltaMS
+      this.prevDefElapsed = this.defElapsed
+      this.defElapsed += deltaMS
 
-    this.replayElapsed += deltaMS
-    this.prevDefElapsed = this.defElapsed
-    this.defElapsed += deltaMS
+      this.ghostFrame = this.interpolate(this.replayElapsed)
+      this.attackerSprite.container.x = this.ghostFrame.x + PLAYER_W / 2
+      this.attackerSprite.container.y = this.ghostFrame.y
+      this.attackerSprite.update(this.ghostFrame.facing)
+      this.attackerDebug.clear()
+        .rect(this.ghostFrame.x, this.ghostFrame.y, PLAYER_W, PLAYER_H)
+        .stroke({ color: 0x7F77DD, width: 2, alpha: 0.5 })
 
-    this.ghostFrame = this.interpolate(this.replayElapsed)
-    this.attackerSprite.container.x = this.ghostFrame.x + PLAYER_W / 2
-    this.attackerSprite.container.y = this.ghostFrame.y
-    this.attackerSprite.update(this.ghostFrame.facing)
-    this.attackerDebug.clear()
-      .rect(this.ghostFrame.x, this.ghostFrame.y, PLAYER_W, PLAYER_H)
-      .stroke({ color: 0x7F77DD, width: 2, alpha: 0.5 })
+      const prevMov = this.defMovState
+      this.defMovState = applyMovement(
+        this.defMovState, this.input, dt,
+        (tx, ty) => this.tileMap.isSolid(tx, ty),
+        (tx, ty) => this.tileMap.isPlatform(tx, ty),
+      )
+      const djEffect = doubleJumpEffect(prevMov, this.defMovState)
+      if (djEffect) this.effects.playEffect(djEffect)
+      this.rideObstacleIfOnTop()
+      this.defenderSprite.container.x = this.defMovState.x + PLAYER_W / 2
+      this.defenderSprite.container.y = this.defMovState.y
+      this.defenderSprite.update(this.defMovState.facing)
+      this.defenderDebug.clear()
+        .rect(this.defMovState.x, this.defMovState.y, PLAYER_W, PLAYER_H)
+        .stroke({ color: 0x00ff00, width: 2 })
 
-    const prevMov = this.defMovState
-    this.defMovState = applyMovement(
-      this.defMovState, this.input, dt,
-      (tx, ty) => this.tileMap.isSolid(tx, ty),
-      (tx, ty) => this.tileMap.isPlatform(tx, ty),
-    )
-    const djEffect = doubleJumpEffect(prevMov, this.defMovState)
-    if (djEffect) this.effects.playEffect(djEffect)
-    this.rideObstacleIfOnTop()
-    this.defenderSprite.container.x = this.defMovState.x + PLAYER_W / 2
-    this.defenderSprite.container.y = this.defMovState.y
-    this.defenderSprite.update(this.defMovState.facing)
-    this.defenderDebug.clear()
-      .rect(this.defMovState.x, this.defMovState.y, PLAYER_W, PLAYER_H)
-      .stroke({ color: 0x00ff00, width: 2 })
+      this.defFrames.push({
+        timestamp: this.defElapsed,
+        x: this.defMovState.x,
+        y: this.defMovState.y,
+        facing: this.defMovState.facing,
+        action: getAction(this.defMovState),
+      })
 
-    this.defFrames.push({
-      timestamp: this.defElapsed,
-      x: this.defMovState.x,
-      y: this.defMovState.y,
-      facing: this.defMovState.facing,
-      action: getAction(this.defMovState),
-    })
+      this.liveTimer += deltaMS
+      if (this.liveTimer >= this.LIVE_INTERVAL && this.onLiveFrame) {
+        this.onLiveFrame(this.defMovState.x, this.defMovState.y, this.defMovState.facing)
+        this.liveTimer = 0
+      }
 
-    this.liveTimer += deltaMS
-    if (this.liveTimer >= this.LIVE_INTERVAL && this.onLiveFrame) {
-      this.onLiveFrame(this.defMovState.x, this.defMovState.y, this.defMovState.facing)
-      this.liveTimer = 0
+      this.updateArrows(dt)
+      this.updateObstacleGraphics()
+      this.updatePreview()
+
+      if (this.ghostHitByTrap()) this.finish()
+
+      // Phase endet, wenn das Angreifer-Replay komplett abgespielt ist
+      // oder der Geist vorher von Pfeil/Falle getroffen wurde (siehe updateArrows / ghostHitByTrap).
+      if (!this.finished && this.replayElapsed >= this.replay.duration) this.finish()
     }
 
-    this.updateArrows(dt)
-    this.updateObstacleGraphics()
-    this.updatePreview()
-
-    if (!this.finished && this.ghostHitByTrap()) {
-      this.finish()
-    }
-
+    // Kamera + Shake-Versatz jeden Frame anwenden — auch nach Phasenende,
+    // damit Partikel-Overlays nicht einfrieren.
     this.updateCameraTarget(this.ghostFrame.x, this.ghostFrame.y)
-
-    // Phase endet, wenn das Angreifer-Replay komplett abgespielt ist
-    // oder der Geist vorher von Pfeil/Falle getroffen wurde (siehe updateArrows / ghostHitByTrap).
-    if (!this.finished && this.replayElapsed >= this.replay.duration) {
-      this.finish()
-    }
+    this.applyCamera()
   }
 
   private collectOccupiedNow(): TileCoord[] {

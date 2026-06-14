@@ -191,6 +191,10 @@ export class AttackerScene {
     this.ticker = (ticker) => this.update(ticker.deltaMS / 1000, ticker.deltaMS)
     this.app.ticker.add(this.ticker)
 
+    // Kamera-Position vor dem ersten Frame setzen — verhindert Aufblitzen am Ursprung.
+    this.updateCameraTarget()
+    this.applyCamera()
+
     this.emitHud()
   }
 
@@ -204,63 +208,68 @@ export class AttackerScene {
 
   private update(dt: number, deltaMS: number) {
     // Effekte laufen auch nach Phasenende weiter (sonst frieren Partikel/Shake
-    // während End-Overlays ein); Kamera + Shake-Versatz jeden Frame anwenden.
+    // während End-Overlays ein).
     this.effects.update(deltaMS)
-    this.applyCamera()
 
-    if (this.goalReached || this.finishedByFailure || this.timedOut) return
-
-    this.prevElapsed = this.elapsed
-    this.elapsed += deltaMS
-    if (this.timer) {
-      this.timer = tickPhaseTimer(this.timer, deltaMS)
-      if (this.timer.expired) {
-        this.handleTimeout()
-        return
+    if (!(this.goalReached || this.finishedByFailure || this.timedOut)) {
+      this.prevElapsed = this.elapsed
+      this.elapsed += deltaMS
+      if (this.timer) {
+        this.timer = tickPhaseTimer(this.timer, deltaMS)
+        if (this.timer.expired) {
+          this.handleTimeout()
+          // Kamera noch anwenden bevor wir zurückkehren
+          this.updateCameraTarget()
+          this.applyCamera()
+          return
+        }
+        // HUD nur bei Sekundenwechsel aktualisieren (1×/s statt 60×/s)
+        if (displaySeconds(this.timer.remainingMs) !== this.lastHudTimerSeconds) this.emitHud()
       }
-      // HUD nur bei Sekundenwechsel aktualisieren (1×/s statt 60×/s)
-      if (displaySeconds(this.timer.remainingMs) !== this.lastHudTimerSeconds) this.emitHud()
+      if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt)
+
+      const prevMov = this.movState
+      this.movState = applyMovement(
+        this.movState, this.input, dt,
+        (tx, ty) => this.tileMap.isSolid(tx, ty),
+        (tx, ty) => this.tileMap.isPlatform(tx, ty),
+      )
+      const djEffect = doubleJumpEffect(prevMov, this.movState)
+      if (djEffect) this.effects.playEffect(djEffect)
+
+      this.frames.push({
+        timestamp: this.elapsed,
+        x: this.movState.x,
+        y: this.movState.y,
+        facing: this.movState.facing,
+        action: getAction(this.movState),
+      })
+
+      this.liveTimer += deltaMS
+      if (this.liveTimer >= this.LIVE_INTERVAL && this.onLiveFrame) {
+        this.onLiveFrame(this.movState.x, this.movState.y, this.movState.facing)
+        this.liveTimer = 0
+      }
+
+      this.player.container.x = this.movState.x + PLAYER_W / 2
+      this.player.container.y = this.movState.y
+      this.player.update(this.movState.facing)
+
+      this.debugBox.clear()
+        .rect(this.movState.x, this.movState.y, PLAYER_W, PLAYER_H)
+        .stroke({ color: 0x00ff00, width: 2 })
+
+      this.updateDefenderGhosts(dt)
+      this.updateObstacleGraphics()
+      this.checkPersistentCollisions()
+
+      if (this.isOnGoal()) this.startCountdown()
     }
-    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt)
 
-    const prevMov = this.movState
-    this.movState = applyMovement(
-      this.movState, this.input, dt,
-      (tx, ty) => this.tileMap.isSolid(tx, ty),
-      (tx, ty) => this.tileMap.isPlatform(tx, ty),
-    )
-    const djEffect = doubleJumpEffect(prevMov, this.movState)
-    if (djEffect) this.effects.playEffect(djEffect)
-
-    this.frames.push({
-      timestamp: this.elapsed,
-      x: this.movState.x,
-      y: this.movState.y,
-      facing: this.movState.facing,
-      action: getAction(this.movState),
-    })
-
-    this.liveTimer += deltaMS
-    if (this.liveTimer >= this.LIVE_INTERVAL && this.onLiveFrame) {
-      this.onLiveFrame(this.movState.x, this.movState.y, this.movState.facing)
-      this.liveTimer = 0
-    }
-
-    this.player.container.x = this.movState.x + PLAYER_W / 2
-    this.player.container.y = this.movState.y
-    this.player.update(this.movState.facing)
-
-    this.debugBox.clear()
-      .rect(this.movState.x, this.movState.y, PLAYER_W, PLAYER_H)
-      .stroke({ color: 0x00ff00, width: 2 })
-
-    this.updateDefenderGhosts(dt)
-    this.updateObstacleGraphics()
-    this.checkPersistentCollisions()
-
+    // Kamera + Shake-Versatz jeden Frame anwenden — auch nach Phasenende,
+    // damit Partikel-Overlays nicht einfrieren.
     this.updateCameraTarget()
-
-    if (this.isOnGoal()) this.startCountdown()
+    this.applyCamera()
   }
 
   private updateDefenderGhosts(dt: number) {
