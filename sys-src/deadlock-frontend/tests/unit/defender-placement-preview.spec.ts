@@ -72,10 +72,10 @@ describe('computePlacementPreview', () => {
     })
   })
 
-  it('previews an obstacle at the anchor tile OBSTACLE_RANGE_TILES above the defender', () => {
+  it('previews an obstacle at the defender tile (anchor = defender position)', () => {
     const { defX, defY } = defenderAt(2, 4)
     const expected = defenderObstacleAnchorTile(defX, defY)
-    expect(expected.tileY).toBe(4 - OBSTACLE_RANGE_TILES)
+    expect(expected.tileY).toBe(4)  // Anker liegt jetzt am Verteidiger-Tile
     expect(computePlacementPreview(weaponsWith('obstacle'), defX, defY, previewMap, [])).toEqual({
       kind: 'obstacle',
       tileX: expected.tileX,
@@ -114,10 +114,11 @@ describe('computePlacementPreview', () => {
     expect(p!.valid).toBe(false)
   })
 
-  it('marks the obstacle preview invalid when the anchor lies above the map top', () => {
-    // Verteidiger in Reihe 1 → Anker bei 1 - OBSTACLE_RANGE_TILES < 0
-    const { defX, defY } = defenderAt(2, 1)
-    const p = computePlacementPreview(weaponsWith('obstacle'), defX, defY, previewMap, [])
+  it('marks the obstacle preview invalid when the anchor tile is occupied', () => {
+    // Verteidiger in Reihe 4 — Anker bei (2,4); bereits von einem anderen Hindernis belegt
+    const { defX, defY } = defenderAt(2, 4)
+    const occupied = [{ tileX: 2, tileY: 4 }]
+    const p = computePlacementPreview(weaponsWith('obstacle'), defX, defY, previewMap, occupied)
     expect(p).not.toBeNull()
     expect(p!.kind).toBe('obstacle')
     expect(p!.valid).toBe(false)

@@ -14,6 +14,8 @@ import {
 } from '@/game/types'
 
 describe('obstacleHitbox', () => {
+  // Anker liegt am Verteidiger-Tile (tileY=2). Der Block startet hier und
+  // schwingt nach oben — Slam wenn er an den Anker zurückkehrt (t=P, 2P, …).
   const placement = { timestamp: 0, tileX: 4, tileY: 2 }
 
   it('sits exactly on the anchor tile when elapsed time relative is 0', () => {
@@ -24,19 +26,19 @@ describe('obstacleHitbox', () => {
     expect(box.h).toBe(TILE_SIZE)
   })
 
-  it('returns to the anchor at the start of every full period', () => {
+  it('returns to the anchor at the start of every full period (Slam-Moment)', () => {
     const box = obstacleHitbox(placement, OBSTACLE_PERIOD)!
     expect(box.y).toBeCloseTo(2 * TILE_SIZE, 1)
   })
 
-  it('reaches the bottom of its range exactly at half period', () => {
+  it('reaches the top of its arc exactly at half period (RANGE tiles above anchor)', () => {
     const box = obstacleHitbox(placement, OBSTACLE_PERIOD / 2)!
-    expect(box.y).toBeCloseTo(2 * TILE_SIZE + OBSTACLE_RANGE_TILES * TILE_SIZE, 1)
+    expect(box.y).toBeCloseTo(2 * TILE_SIZE - OBSTACLE_RANGE_TILES * TILE_SIZE, 1)
   })
 
-  it('stays within [anchor, anchor + range] vertically over a full period', () => {
-    const top    = 2 * TILE_SIZE
-    const bottom = top + OBSTACLE_RANGE_TILES * TILE_SIZE
+  it('stays within [anchor - range, anchor] vertically over a full period', () => {
+    const bottom = 2 * TILE_SIZE
+    const top    = bottom - OBSTACLE_RANGE_TILES * TILE_SIZE
     for (let t = 0; t <= OBSTACLE_PERIOD; t += OBSTACLE_PERIOD / 16) {
       const box = obstacleHitbox(placement, t)!
       expect(box.y).toBeGreaterThanOrEqual(top - 0.01)
@@ -45,26 +47,33 @@ describe('obstacleHitbox', () => {
   })
 
   it('is ignored (off-screen) before its placement timestamp', () => {
-    // sub-zero relative time → vor Platzierung; Hitbox darf nicht treffen
     const before = obstacleHitbox(placement, -1)
     expect(before).toBeNull()
   })
 })
 
 describe('intersectsObstacle', () => {
+  // Anker bei tileY=2; Block schwingt nach oben bis tileY=2-RANGE.
   const placement = { timestamp: 0, tileX: 4, tileY: 2 }
 
-  it('detects a ghost directly under the block at half period', () => {
-    // half period → Block ist ganz unten
+  it('detects a ghost at the anchor position at t=0 (block starts at anchor)', () => {
+    // t=0 → Block liegt am Anker
     const ghostX = 4 * TILE_SIZE
-    const ghostY = 2 * TILE_SIZE + OBSTACLE_RANGE_TILES * TILE_SIZE
-    expect(intersectsObstacle(placement, ghostX, ghostY, OBSTACLE_PERIOD / 2)).toBe(true)
+    const ghostY = 2 * TILE_SIZE - PLAYER_H + 1  // Spieler-Kopf 1px in Block
+    expect(intersectsObstacle(placement, ghostX, ghostY, 0)).toBe(true)
   })
 
-  it('does not detect a ghost two tiles below the resting anchor', () => {
+  it('does not detect a ghost far below the anchor', () => {
     const ghostX = 4 * TILE_SIZE
-    const ghostY = 2 * TILE_SIZE + (OBSTACLE_RANGE_TILES + 1) * TILE_SIZE + PLAYER_H
+    const ghostY = 2 * TILE_SIZE + 2 * TILE_SIZE  // unterhalb des Ankers
     expect(intersectsObstacle(placement, ghostX, ghostY, 0)).toBe(false)
+  })
+
+  it('detects a ghost at the top of the arc at half period', () => {
+    // half period → Block ist ganz oben (anchor - RANGE)
+    const ghostX = 4 * TILE_SIZE
+    const ghostY = (2 - OBSTACLE_RANGE_TILES) * TILE_SIZE
+    expect(intersectsObstacle(placement, ghostX, ghostY, OBSTACLE_PERIOD / 2)).toBe(true)
   })
 
   it('returns false before placement timestamp', () => {
@@ -111,40 +120,47 @@ describe('obstacleContactSide', () => {
 })
 
 describe('obstacleSlammedBetween', () => {
-  // Tiefpunkt des Sinus-Zyklus liegt bei timestamp + P/2 (mod P)
+  // Block schwingt nach oben und kehrt nach einer vollen Periode (t=P) zum Anker
+  // zurück — das ist der Slam-Moment. Der Dust-Effekt feuert genau einmal pro Zyklus.
   const placement = { timestamp: 0, tileX: 4, tileY: 2 }
-  const half = OBSTACLE_PERIOD / 2
+  const period = OBSTACLE_PERIOD
 
-  it('detects a slam when the frame window crosses the bottom of the cycle', () => {
-    expect(obstacleSlammedBetween(placement, half - 100, half + 100)).toBe(true)
+  it('detects a slam when the frame window crosses the end of a full period (return to anchor)', () => {
+    expect(obstacleSlammedBetween(placement, period - 100, period + 100)).toBe(true)
   })
 
-  it('does not fire while the block is still descending', () => {
-    expect(obstacleSlammedBetween(placement, 0, half - 100)).toBe(false)
+  it('does not fire while the block is rising (first half)', () => {
+    expect(obstacleSlammedBetween(placement, 0, period / 2 - 100)).toBe(false)
   })
 
-  it('does not fire again while the block rises after the slam', () => {
-    expect(obstacleSlammedBetween(placement, half + 100, OBSTACLE_PERIOD - 100)).toBe(false)
+  it('does not fire at the top of the arc (half period)', () => {
+    expect(obstacleSlammedBetween(placement, period / 2 - 100, period / 2 + 100)).toBe(false)
   })
 
-  it('fires once per cycle (detects the slam of the next period)', () => {
-    expect(
-      obstacleSlammedBetween(placement, OBSTACLE_PERIOD + half - 100, OBSTACLE_PERIOD + half + 100),
-    ).toBe(true)
+  it('does not fire while the block is descending toward the anchor (second half)', () => {
+    expect(obstacleSlammedBetween(placement, period / 2 + 100, period - 100)).toBe(false)
   })
 
-  it('fires when the window ends exactly on the bottom', () => {
-    expect(obstacleSlammedBetween(placement, half - 1, half)).toBe(true)
-    expect(obstacleSlammedBetween(placement, half, half + 1)).toBe(false)
+  it('fires once per cycle (second slam at 2×period)', () => {
+    expect(obstacleSlammedBetween(placement, 2 * period - 100, 2 * period + 100)).toBe(true)
+  })
+
+  it('fires when the window ends exactly on the period boundary', () => {
+    expect(obstacleSlammedBetween(placement, period - 1, period)).toBe(true)
+    expect(obstacleSlammedBetween(placement, period, period + 1)).toBe(false)
   })
 
   it('never fires before the placement timestamp', () => {
     const late = { timestamp: 5_000, tileX: 4, tileY: 2 }
-    expect(obstacleSlammedBetween(late, half - 100, half + 100)).toBe(false)
+    expect(obstacleSlammedBetween(late, period - 100, period + 100)).toBe(false)
   })
 
   it('respects the placement timestamp as cycle origin', () => {
     const late = { timestamp: 5_000, tileX: 4, tileY: 2 }
-    expect(obstacleSlammedBetween(late, 5_000 + half - 100, 5_000 + half + 100)).toBe(true)
+    expect(obstacleSlammedBetween(late, 5_000 + period - 100, 5_000 + period + 100)).toBe(true)
+  })
+
+  it('does not fire at t=0 (start placement is not a slam)', () => {
+    expect(obstacleSlammedBetween(placement, -1, 1)).toBe(false)
   })
 })

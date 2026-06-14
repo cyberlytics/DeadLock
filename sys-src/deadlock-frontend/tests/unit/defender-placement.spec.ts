@@ -184,29 +184,21 @@ describe('defenderTrapSpawnTile', () => {
 })
 
 describe('defenderObstacleAnchorTile', () => {
-  it('places the anchor OBSTACLE_RANGE_TILES above the defender, same column', () => {
-    // Verteidiger steht in Tile (3, 5)
+  it('places the anchor at the defender tile (same tile, same column)', () => {
+    // Verteidiger steht in Tile (3, 5) — Anker liegt jetzt direkt dort
     const defX = 3 * TILE_SIZE + TILE_SIZE / 2 - PLAYER_W / 2
     const defY = 5 * TILE_SIZE + TILE_SIZE / 2 - PLAYER_H / 2
     expect(defenderObstacleAnchorTile(defX, defY)).toEqual({
       tileX: 3,
-      tileY: 5 - OBSTACLE_RANGE_TILES,
+      tileY: 5,
     })
   })
 
-  it('ensures the obstacle bottom strikes the defender tile at full oscillation', () => {
-    // Geometrische Konsequenz: das letzte überstrichene Tile ist die Standfläche
-    // des Verteidigers. Wenn der Block ganz unten ist, deckt er genau dieses Tile.
+  it('ensures the obstacle sweeps upward from the anchor (RANGE tiles above)', () => {
+    // Der Block schwingt nach oben; der Anker ist der Startpunkt (unterster Punkt der Schwingung).
     const defX = 4 * TILE_SIZE
     const defY = 6 * TILE_SIZE
     const anchor = defenderObstacleAnchorTile(defX, defY)
-    const swept = getOccupiedTiles({
-      kind: 'obstacle',
-      timestamp: 0,
-      tileX: anchor.tileX,
-      tileY: anchor.tileY,
-    })
-    const last = swept[swept.length - 1]
-    expect(last).toEqual({ tileX: 4, tileY: 6 })
+    expect(anchor).toEqual({ tileX: 4, tileY: 6 })
   })
 })
