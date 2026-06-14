@@ -30,6 +30,28 @@ const tinyMap: TileMapData = {
   ],
 }
 
+// 4×4 Map mit Plattform (PLATFORM=2) in Reihe 2 zum Testen der Boden-Regel:
+//  row 0: A A A A
+//  row 1: A A A A
+//  row 2: P P P P  (PLATFORM)
+//  row 3: S S S S  (SOLID)
+const platformMap: TileMapData = {
+  id: 'platform',
+  name: 'platform',
+  width: 4,
+  height: 4,
+  startX: 0,
+  startY: 1,
+  goalX: 3,
+  goalY: 1,
+  tiles: [
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [2, 2, 2, 2],
+    [1, 1, 1, 1],
+  ],
+}
+
 describe('isValidPlacement', () => {
   it('accepts an empty AIR tile inside the map with no occupants', () => {
     expect(isValidPlacement(tinyMap, 1, 1, [])).toBe(true)
@@ -67,6 +89,33 @@ describe('isValidPlacement', () => {
   it('rejects the map goal tile', () => {
     // tinyMap.goalX = 3, tinyMap.goalY = 1
     expect(isValidPlacement(tinyMap, 3, 1, [])).toBe(false)
+  })
+
+  describe('trap ground check (kind="trap")', () => {
+    it('accepts a trap tile directly above solid ground', () => {
+      // tinyMap: row 1 is AIR, row 2 is SOLID — tile (1,1) has solid below
+      expect(isValidPlacement(tinyMap, 1, 1, [], 'trap')).toBe(true)
+    })
+
+    it('rejects a trap tile with air below (mid-air placement)', () => {
+      // tinyMap: row 0 is AIR, row 1 is AIR — tile (1,0) has air below
+      expect(isValidPlacement(tinyMap, 1, 0, [], 'trap')).toBe(false)
+    })
+
+    it('accepts a trap tile directly above a platform', () => {
+      // platformMap: row 1 is AIR, row 2 is PLATFORM — tile (1,1) has platform below
+      expect(isValidPlacement(platformMap, 1, 1, [], 'trap')).toBe(true)
+    })
+
+    it('does not apply the ground check for obstacles (obstacle allows mid-air)', () => {
+      // tinyMap: row 0 is AIR, row 1 is AIR — fine for obstacles
+      expect(isValidPlacement(tinyMap, 1, 0, [], 'obstacle')).toBe(true)
+    })
+
+    it('does not apply the ground check when kind is omitted', () => {
+      // Backward-compatible: no kind → no ground check
+      expect(isValidPlacement(tinyMap, 1, 0, [])).toBe(true)
+    })
   })
 })
 
