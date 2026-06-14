@@ -159,5 +159,6 @@ export function particlesForEffect(e: EffectEvent, rand: Rand = Math.random): Pa
       return ps
     }
     case 'obstacle-slam':   return obstacleSlamDust(e.x, e.y, rand)
+    default:                return []
   }
 }
