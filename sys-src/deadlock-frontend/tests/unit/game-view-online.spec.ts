@@ -3,7 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
 // ---------- vue-router mock ----------
-const mockQuery = { mode: 'online', lobby: 'ABC123' }
+const mockQuery: { mode: string; lobby: string; map?: string } = { mode: 'online', lobby: 'ABC123' }
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: mockQuery }),
   useRouter: vi.fn(() => ({ push: vi.fn() })),
@@ -99,6 +99,7 @@ beforeEach(() => {
   mockMyRole = null
   mockQuery.mode = 'online'
   mockQuery.lobby = 'ABC123'
+  mockQuery.map = undefined
   mockStartSpectator.mockReturnValue(mockSpectatorHandle)
   mockShowYourTurn.mockImplementation((onDone: () => void) => onDone())
 })
@@ -130,6 +131,18 @@ describe('GameView online mode – attacker role', () => {
     const wrapper = mount(GameView, { attachTo: document.body })
     await flushPromises()
     expect(mockWaitForGameOver).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('auto-confirms the preselected ranked map without showing MapSelection', async () => {
+    mockMyRole = 'attacker'
+    mockQuery.map = 'cavern' // ranked match preselected a standard map
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    expect(wrapper.find('.map-selection').exists()).toBe(false)
+    expect(mockEmitMapSelected).toHaveBeenCalledWith('cavern')
+    expect(mockWaitForGameStart).toHaveBeenCalled()
     wrapper.unmount()
   })
 })
