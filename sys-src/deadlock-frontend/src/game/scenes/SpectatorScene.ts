@@ -4,6 +4,7 @@ import { TILE_SIZE, PLAYER_W, PLAYER_H, ARROW_W, ARROW_H } from '../types'
 import { TileMap } from '../maps/TileMap'
 import { PlayerSprite } from '../player/PlayerSprite'
 import { EffectsLayer } from '../effects/EffectsLayer'
+import { computeCameraPosition } from './camera'
 
 interface LiveSample {
   x: number
@@ -252,14 +253,16 @@ export class SpectatorScene {
   }
 
   private updateCamera(x: number, y: number) {
-    const worldW = this.mapData.width  * TILE_SIZE
-    const worldH = this.mapData.height * TILE_SIZE
-    const sw = this.app.screen.width
-    const sh = this.app.screen.height
-    const px = x + PLAYER_W / 2
-    const py = y + PLAYER_H / 2
-    this.worldContainer.x = worldW <= sw ? (sw - worldW) / 2 : Math.min(0, Math.max(sw - worldW, sw / 2 - px))
-    this.worldContainer.y = worldH <= sh ? (sh - worldH) / 2 : Math.min(0, Math.max(sh - worldH, sh / 2 - py))
+    const pos = computeCameraPosition(
+      this.mapData.width  * TILE_SIZE,
+      this.mapData.height * TILE_SIZE,
+      this.app.screen.width,
+      this.app.screen.height,
+      x + PLAYER_W / 2,
+      y + PLAYER_H / 2,
+    )
+    this.worldContainer.x = pos.x
+    this.worldContainer.y = pos.y
   }
 
   destroy() {

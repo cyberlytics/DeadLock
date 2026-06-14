@@ -19,7 +19,7 @@ import {
   ARROW_H,
 } from '../types'
 import { TileMap } from '../maps/TileMap'
-import { applyMovement, createMovementState, didConsumeDoubleJump } from '../physics/Movement'
+import { applyMovement, createMovementState } from '../physics/Movement'
 import type { MovementState } from '../physics/Movement'
 import { PlayerSprite } from '../player/PlayerSprite'
 import {
@@ -44,6 +44,8 @@ import { drawTrapGraphic, drawObstacleGraphic } from '../defender/sprites'
 import { computePlacementPreview, previewPulseAlpha } from '../defender/placement-preview'
 import type { TileCoord } from '../defender/placement'
 import { EffectsLayer } from '../effects/EffectsLayer'
+import { computeCameraPosition } from './camera'
+import { doubleJumpEffect, arrowSparkEffect, obstacleSlamEffect } from './scene-effects'
 
 function getAction(s: MovementState): CharacterAction {
   if (s.dashing)               return 'dash'
@@ -318,13 +320,8 @@ export class DefenderScene {
       (tx, ty) => this.tileMap.isSolid(tx, ty),
       (tx, ty) => this.tileMap.isPlatform(tx, ty),
     )
-    if (didConsumeDoubleJump(prevMov, this.defMovState)) {
-      this.effects.playEffect({
-        kind: 'double-jump',
-        x: this.defMovState.x + PLAYER_W / 2,
-        y: this.defMovState.y + PLAYER_H,
-      })
-    }
+    const djEffect = doubleJumpEffect(prevMov, this.defMovState)
+    if (djEffect) this.effects.playEffect(djEffect)
     this.rideObstacleIfOnTop()
     this.defenderSprite.container.x = this.defMovState.x + PLAYER_W / 2
     this.defenderSprite.container.y = this.defMovState.y
@@ -463,12 +460,7 @@ export class DefenderScene {
       const tileX = Math.floor(arrow.x / TILE_SIZE)
       const tileY = Math.floor(arrow.y / TILE_SIZE)
       if (this.tileMap.isSolid(tileX, tileY)) {
-        this.effects.playEffect({
-          kind: 'arrow-spark',
-          x: arrow.x,
-          y: arrow.y,
-          direction: arrow.vx >= 0 ? 1 : -1,
-        })
+        this.effects.playEffect(arrowSparkEffect(arrow.x, arrow.y, arrow.vx))
         this.removeArrowGraphic(arrow); return false
       }
       if (arrow.x < 0 || arrow.x > worldW || arrow.y < 0 || arrow.y > worldH) {
@@ -494,11 +486,7 @@ export class DefenderScene {
       ob.graphic.x = box.x
       ob.graphic.y = box.y
       if (obstacleSlammedBetween(ob.placement, this.prevDefElapsed, this.defElapsed)) {
-        this.effects.playEffect({
-          kind: 'obstacle-slam',
-          x: box.x + TILE_SIZE / 2,
-          y: box.y + TILE_SIZE,
-        })
+        this.effects.playEffect(obstacleSlamEffect(box))
       }
     }
   }
@@ -548,18 +536,16 @@ export class DefenderScene {
 
   /** Berechnet die Ziel-Kameraposition (ohne Shake), folgt dem Geist. */
   private updateCameraTarget(x: number, y: number) {
-    const worldW = this.mapData.width  * TILE_SIZE
-    const worldH = this.mapData.height * TILE_SIZE
-    const sw = this.app.screen.width
-    const sh = this.app.screen.height
-    const px = x + TILE_SIZE * 0.5
-    const py = y + TILE_SIZE * 0.5
-    this.cameraX = worldW <= sw
-      ? (sw - worldW) / 2
-      : Math.min(0, Math.max(sw - worldW, sw / 2 - px))
-    this.cameraY = worldH <= sh
-      ? (sh - worldH) / 2
-      : Math.min(0, Math.max(sh - worldH, sh / 2 - py))
+    const pos = computeCameraPosition(
+      this.mapData.width  * TILE_SIZE,
+      this.mapData.height * TILE_SIZE,
+      this.app.screen.width,
+      this.app.screen.height,
+      x + TILE_SIZE * 0.5,
+      y + TILE_SIZE * 0.5,
+    )
+    this.cameraX = pos.x
+    this.cameraY = pos.y
   }
 
   /** Schreibt Kamera + Shake-Versatz in den worldContainer — läuft auch nach Phasenende. */
