@@ -127,12 +127,14 @@ describe('getOccupiedTiles', () => {
     ])
   })
 
-  it('returns all swept tiles for an obstacle (anchor + range below)', () => {
+  it('returns only the anchor tile for an obstacle (sweep is movement, not occupancy)', () => {
+    // Das Hindernis blockiert nur das Tile, auf dem es platziert wurde — nicht den
+    // gesamten Schwingungsbereich. Dadurch kann eine Falle im Bereich über dem Block
+    // platziert werden (US2-Feedback: Falle 3 soll nur ihr eigenes Tile belegen).
     const obstacle: ObstaclePlacement = { timestamp: 0, tileX: 2, tileY: 0 }
     const tiles = getOccupiedTiles({ kind: 'obstacle', ...obstacle })
-    expect(tiles).toHaveLength(OBSTACLE_RANGE_TILES + 1)
+    expect(tiles).toHaveLength(1)
     expect(tiles[0]).toEqual({ tileX: 2, tileY: 0 })
-    expect(tiles[tiles.length - 1]).toEqual({ tileX: 2, tileY: OBSTACLE_RANGE_TILES })
   })
 
   it('returns no occupied tiles for an arrow (projectile does not block)', () => {
