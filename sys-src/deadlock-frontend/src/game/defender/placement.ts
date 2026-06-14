@@ -106,14 +106,12 @@ export function defenderTrapSpawnTile(defX: number, defY: number): TileCoord {
 }
 
 /**
- * Anker-Tile für ein Hindernis, das auf das Verteidiger-Tile aufschlägt:
- * gleiche Spalte, OBSTACLE_RANGE_TILES Reihen höher. Im untersten Punkt
- * der Oszillation deckt der Block dann genau das Verteidiger-Tile ab —
- * d.h. die Block-Unterkante schlägt am Boden dieses Tiles auf.
+ * Anker-Tile für ein Hindernis: das Tile, auf dem der Verteidiger steht.
+ * Der Block startet hier und schwingt nach oben (OBSTACLE_RANGE_TILES Tiles).
+ * Der Slam-Moment ist die Rückkehr an diesen Anker.
  */
 export function defenderObstacleAnchorTile(defX: number, defY: number): TileCoord {
-  const stand = pixelToTile(defX + PLAYER_W / 2, defY + PLAYER_H / 2, TILE_SIZE)
-  return { tileX: stand.tileX, tileY: stand.tileY - OBSTACLE_RANGE_TILES }
+  return pixelToTile(defX + PLAYER_W / 2, defY + PLAYER_H / 2, TILE_SIZE)
 }
 
 // Nur zur Vollständigkeit: gibt die Anzeige-Reihenfolge der Waffen im HUD wieder

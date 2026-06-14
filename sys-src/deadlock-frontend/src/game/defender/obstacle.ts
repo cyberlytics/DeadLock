@@ -10,13 +10,13 @@ import { aabbOverlap } from './trap'
 import type { AABB } from './trap'
 
 /**
- * Beweglicher Stein-Block (US2): oszilliert vertikal zwischen dem Anker-Tile und
- * OBSTACLE_RANGE_TILES Tiles darunter. "Thwomp-Feel" — Block ist beim halben Zyklus
- * ganz unten, am Anfang/Ende ganz oben am Anker. Bewegung ist deterministisch (Zeit
- * relativ zur Platzierung), damit Replay-Wiedergabe in folgenden Runden konsistent ist.
+ * Beweglicher Stein-Block (US2): startet am Anker-Tile (Verteidiger-Position) und
+ * schwingt OBSTACLE_RANGE_TILES Tiles nach oben. Der Block kehrt nach einer vollen
+ * Periode zum Anker zurück — das ist der Slam-Moment (Dust-Effekt, Crush-Schaden).
+ * Bewegung ist deterministisch (Zeit relativ zur Platzierung), damit die Replay-
+ * Wiedergabe in folgenden Runden konsistent ist.
  *
- * Gibt `null` zurück, solange `elapsedMs` vor `placement.timestamp` liegt — das
- * vereinfacht den Spawn-Mechanismus in der AttackerScene (Replay-Wiedergabe).
+ * Gibt `null` zurück, solange `elapsedMs` vor `placement.timestamp` liegt.
  */
 export function obstacleHitbox(
   placement: ObstaclePlacement,
@@ -25,7 +25,7 @@ export function obstacleHitbox(
   const tMs = elapsedMs - placement.timestamp
   if (tMs < 0) return null
 
-  // Sinus-Easing 0→1→0 über eine Periode; bei t=0 oben, bei t=P/2 unten
+  // Sinus-Easing 0→1→0 über eine Periode; bei t=0 am Anker, bei t=P/2 ganz oben
   const phase = (tMs % OBSTACLE_PERIOD) / OBSTACLE_PERIOD   // 0..1
   const easing = (1 - Math.cos(phase * 2 * Math.PI)) / 2    // 0..1..0
 
@@ -34,7 +34,7 @@ export function obstacleHitbox(
 
   return {
     x: placement.tileX * TILE_SIZE,
-    y: baseY + yOffset,
+    y: baseY - yOffset,   // schwingt nach oben (y nimmt ab)
     w: TILE_SIZE,
     h: TILE_SIZE,
   }
@@ -52,9 +52,9 @@ export function intersectsObstacle(
 }
 
 /**
- * Erkennt, ob der Block zwischen zwei Frame-Zeitpunkten unten aufgeschlagen ist.
- * Der Tiefpunkt liegt bei timestamp + P/2 (mod P); gezählt wird, ob das Fenster
- * (prevMs, nowMs] einen solchen Tiefpunkt überschreitet — feuert genau einmal pro Zyklus.
+ * Erkennt, ob der Block zwischen zwei Frame-Zeitpunkten an den Anker zurückgekehrt ist
+ * (Slam-Moment). Der Block kehrt nach jeder vollen Periode (t = k·P, k ≥ 1) zurück.
+ * Feuert genau einmal pro Zyklus; k=0 (Start-Platzierung) zählt nicht als Slam.
  */
 export function obstacleSlammedBetween(
   placement: ObstaclePlacement,
@@ -62,12 +62,12 @@ export function obstacleSlammedBetween(
   nowMs: number,
 ): boolean {
   const t1 = nowMs - placement.timestamp
-  if (t1 < 0) return false
-  const half = OBSTACLE_PERIOD / 2
+  if (t1 <= 0) return false
   const t0 = Math.max(prevMs - placement.timestamp, 0)
-  const k0 = Math.floor((t0 - half) / OBSTACLE_PERIOD)
-  const k1 = Math.floor((t1 - half) / OBSTACLE_PERIOD)
-  return k1 > k0
+  const k0 = Math.floor(t0 / OBSTACLE_PERIOD)
+  const k1 = Math.floor(t1 / OBSTACLE_PERIOD)
+  // k=0 ist der Startzeitpunkt (keine Rückkehr), k≥1 sind echte Slam-Momente
+  return k1 > k0 && k1 >= 1
 }
 
 export type ObstacleContactSide = 'none' | 'top' | 'bottom' | 'horizontal'
