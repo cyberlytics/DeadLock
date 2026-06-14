@@ -53,4 +53,9 @@ describe('particlesForEffect — kind dispatch', () => {
       expect(p.y).toBe(300)
     }
   })
+
+  it('returns an empty array for an unknown kind (no crash on malformed socket data)', () => {
+    const ps = particlesForEffect({ kind: 'unknown-effect' as never, x: 0, y: 0 }, rand)
+    expect(ps).toEqual([])
+  })
 })
