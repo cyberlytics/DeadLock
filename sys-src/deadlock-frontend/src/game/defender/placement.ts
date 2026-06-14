@@ -1,6 +1,5 @@
 import {
   TileType,
-  OBSTACLE_RANGE_TILES,
   TILE_SIZE,
   PLAYER_W,
   PLAYER_H,
@@ -60,18 +59,13 @@ export function isValidPlacement(
 /**
  * Tiles, die eine Platzierung für die Phase belegt (für Validierung weiterer Klicks).
  * - Falle: das eine Tile, auf dem sie liegt.
- * - Hindernis: Anker + alle Tiles, die der Block beim Oszillieren überstreicht.
- * - Pfeil: keine — der Pfeil verlässt die Tile sofort.
+ * - Hindernis: nur das Anker-Tile — der Schwingungsbereich ist Bewegung, keine Belegung.
+ *   Dadurch können Fallen im Bereich über dem Block platziert werden.
+ * - Pfeil: keine — der Pfeil verlässt das Tile sofort.
  */
 export function getOccupiedTiles(p: PlacementInput): TileCoord[] {
-  if (p.kind === 'arrow')    return []
-  if (p.kind === 'trap')     return [{ tileX: p.tileX, tileY: p.tileY }]
-  // Obstacle: vom Anker tileY bis tileY + OBSTACLE_RANGE_TILES (inkl.) — vertikal nach unten
-  const tiles: TileCoord[] = []
-  for (let dy = 0; dy <= OBSTACLE_RANGE_TILES; dy++) {
-    tiles.push({ tileX: p.tileX, tileY: p.tileY + dy })
-  }
-  return tiles
+  if (p.kind === 'arrow') return []
+  return [{ tileX: p.tileX, tileY: p.tileY }]
 }
 
 // Bei Bedarf vom Aufrufer importierbarer Helper, der eine bestehende Liste von Platzierungen
