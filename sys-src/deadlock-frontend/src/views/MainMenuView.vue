@@ -203,6 +203,13 @@
           </div>
           <div class="modal-btn-row">
             <button
+              class="modal-action modal-action-ranked"
+              @click="openRanked"
+            >
+              Ranglistenspiel
+              <span class="modal-action-label">Gegen echte Gegner · Zählt fürs Ranking</span>
+            </button>
+            <button
               class="modal-action modal-action-teal"
               @click="multiStep = 'create'"
             >
@@ -478,6 +485,34 @@
             ← Verlassen
           </button>
         </template>
+
+        <!-- Step: ranked matchmaking queue -->
+        <template v-else-if="multiStep === 'ranked'">
+          <div class="modal-sub">
+            Ranglistenspiel
+          </div>
+          <div class="ranked-search">
+            <div class="ranked-spinner" />
+            <div class="ranked-status">
+              Suche Gegner …
+            </div>
+            <div class="ranked-timer">
+              {{ rankedElapsedLabel }}
+            </div>
+            <div
+              v-if="lobbyStore.queueError"
+              class="lobby-error-msg"
+            >
+              {{ lobbyStore.queueError }}
+            </div>
+          </div>
+          <button
+            class="lobby-leave-btn"
+            @click="cancelRanked"
+          >
+            ← Abbrechen
+          </button>
+        </template>
       </div>
     </div>
 
@@ -603,9 +638,45 @@ const router = useRouter()
 const auth = useAuthStore()
 const lobbyStore = useLobbyStore()
 
-type MultiStep = 'main' | 'create' | 'search' | 'lobby'
+type MultiStep = 'main' | 'create' | 'search' | 'lobby' | 'ranked'
 const multiStep = ref<MultiStep>('main')
 const joinError = ref('')
+
+// Ranked queue elapsed-time display
+const rankedElapsed = ref(0)
+let rankedTimer: ReturnType<typeof setInterval> | null = null
+const rankedElapsedLabel = computed(() => {
+  const total = rankedElapsed.value
+  const mm = String(Math.floor(total / 60)).padStart(2, '0')
+  const ss = String(total % 60).padStart(2, '0')
+  return `${mm}:${ss}`
+})
+
+function startRankedTimer() {
+  rankedElapsed.value = 0
+  stopRankedTimer()
+  rankedTimer = setInterval(() => { rankedElapsed.value += 1 }, 1000)
+}
+
+function stopRankedTimer() {
+  if (rankedTimer) { clearInterval(rankedTimer); rankedTimer = null }
+}
+
+function openRanked() {
+  if (!auth.isLoggedIn()) {
+    router.push('/login')
+    return
+  }
+  multiStep.value = 'ranked'
+  lobbyStore.connectRanked(auth.user?.username ?? 'Spieler')
+  startRankedTimer()
+}
+
+function cancelRanked() {
+  lobbyStore.leaveRankedQueue()
+  stopRankedTimer()
+  multiStep.value = 'main'
+}
 
 const inviteUrl = computed(() =>
   lobbyStore.lobbyId ? `${window.location.origin}/lobby/${lobbyStore.lobbyId}` : '',
@@ -635,6 +706,7 @@ const isJoining = ref(false)
 // Navigate to game when server signals match-start
 watch(() => lobbyStore.matchStarted, (started) => {
   if (started) {
+    stopRankedTimer()
     showMultiModal.value = false
     multiStep.value = 'main'
   }
@@ -847,6 +919,7 @@ function leaveLobby() {
 function closeMultiModal() {
   // Tear the socket down for both the live lobby and any in-flight join — the
   // server would otherwise still seat us in a match after the modal closes.
+  if (multiStep.value === 'ranked') cancelRanked()
   if (multiStep.value === 'lobby' || isJoining.value) leaveLobby()
   showMultiModal.value = false
   multiStep.value = 'main'
@@ -867,7 +940,10 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 onMounted(() => document.addEventListener('keydown', onKeydown))
-onUnmounted(() => document.removeEventListener('keydown', onKeydown))
+onUnmounted(() => {
+  document.removeEventListener('keydown', onKeydown)
+  stopRankedTimer()
+})
 </script>
 
 <style scoped>
@@ -1160,6 +1236,14 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 .modal-action-red { border-color: var(--red); color: var(--red); }
 .modal-action-red:hover { background: var(--red); color: var(--bg); }
 .modal-action-red:hover .modal-action-label { color: rgba(44,44,42,0.6); }
+/* Ranked stands out: filled teal by default to mark it as the headline action */
+.modal-action-ranked {
+  border-color: var(--teal); background: var(--teal); color: var(--bg);
+  margin-bottom: 4px;
+}
+.modal-action-ranked .modal-action-label { color: rgba(44,44,42,0.6); }
+.modal-action-ranked:hover { background: transparent; color: var(--teal); }
+.modal-action-ranked:hover .modal-action-label { color: var(--fg-dim); }
 .modal-action-signout { border-color: var(--fg-dim); color: var(--fg-dim); }
 .modal-action-signout:hover { background: var(--fg-dim); color: var(--bg); }
 .modal-action-signout:hover .modal-action-label { color: rgba(44,44,42,0.6); }
@@ -1324,6 +1408,33 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
   font-size: 11px; color: var(--red);
   letter-spacing: 0.08em; margin: 8px 0;
   padding: 6px 0; border-left: 3px solid var(--red); padding-left: 10px;
+}
+
+/* — RANKED SEARCH — */
+.ranked-search {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 14px; padding: 28px 0 18px;
+}
+.ranked-spinner {
+  width: 44px; height: 44px;
+  border: 4px solid rgba(240,237,230,0.15);
+  border-top-color: var(--teal);
+  border-radius: 50%;
+  animation: ranked-spin 0.9s linear infinite;
+}
+@keyframes ranked-spin {
+  to { transform: rotate(360deg); }
+}
+.ranked-status {
+  font-family: 'Space Mono', monospace;
+  font-size: 13px; color: var(--fg);
+  letter-spacing: 0.12em; text-transform: uppercase;
+  animation: blink-wait 2s ease-in-out infinite;
+}
+.ranked-timer {
+  font-family: 'Space Mono', monospace;
+  font-size: 22px; font-weight: 700;
+  letter-spacing: 0.2em; color: var(--teal);
 }
 
 /* — WAITING HINT — */

@@ -196,7 +196,15 @@ function startOnlineRoleFlow() {
       runDefenderLoop()
     })
   } else {
-    showMapSelect.value = true
+    // Ranked matches preselect a random standard map (route.query.map): the
+    // attacker skips the picker and confirms it directly. Manual lobbies have
+    // no preselected map, so the attacker chooses one as before.
+    const preselectedMap = route.query.map as string | undefined
+    if (preselectedMap) {
+      onMapConfirm(preselectedMap)
+    } else {
+      showMapSelect.value = true
+    }
   }
 }
 
