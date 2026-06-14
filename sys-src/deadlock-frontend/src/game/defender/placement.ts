@@ -11,6 +11,7 @@ import type {
   ArrowPlacement,
   TrapPlacement,
   ObstaclePlacement,
+  TileTypeValue,
 } from '../types'
 
 export type TileCoord = { tileX: number; tileY: number }
@@ -27,12 +28,16 @@ export type PlacementInput =
  * Start- und Zielfeld sind ebenfalls gesperrt, damit der Angreifer beim Spawn
  * bzw. am Ziel nicht zwangsläufig Schaden nimmt.
  * Pfeile blockieren keine Tiles — sie sollten daher nicht in `occupied` enthalten sein.
+ *
+ * Waffen-spezifische Zusatzregel: Fallen ('trap') dürfen nur auf einem AIR-Tile
+ * platziert werden, unter dem sich ein SOLID- oder PLATFORM-Tile befindet.
  */
 export function isValidPlacement(
   map: TileMapData,
   tileX: number,
   tileY: number,
   occupied: ReadonlyArray<TileCoord>,
+  kind?: WeaponKind,
 ): boolean {
   if (tileX < 0 || tileY < 0) return false
   if (tileX >= map.width || tileY >= map.height) return false
@@ -43,6 +48,11 @@ export function isValidPlacement(
 
   if (tileX === map.startX && tileY === map.startY) return false
   if (tileX === map.goalX  && tileY === map.goalY)  return false
+
+  if (kind === 'trap') {
+    const below = (map.tiles[tileY + 1]?.[tileX] ?? TileType.AIR) as TileTypeValue
+    if (below !== TileType.SOLID && below !== TileType.PLATFORM) return false
+  }
 
   return !occupied.some((t) => t.tileX === tileX && t.tileY === tileY)
 }

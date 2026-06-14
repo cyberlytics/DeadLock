@@ -40,7 +40,7 @@ export function computePlacementPreview(
     kind,
     tileX,
     tileY,
-    valid: isValidPlacement(map, tileX, tileY, occupied),
+    valid: isValidPlacement(map, tileX, tileY, occupied, kind),
   }
 }
 

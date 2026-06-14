@@ -235,11 +235,11 @@ export class DefenderScene {
       this.placeArrow(tileX, tileY)
     } else if (this.weapons.selected === 'trap') {
       const { tileX, tileY } = defenderTrapSpawnTile(this.defMovState.x, this.defMovState.y)
-      if (!isValidPlacement(this.mapData, tileX, tileY, this.collectOccupiedNow())) return
+      if (!isValidPlacement(this.mapData, tileX, tileY, this.collectOccupiedNow(), 'trap')) return
       this.placeTrap(tileX, tileY)
     } else {
       const { tileX, tileY } = defenderObstacleAnchorTile(this.defMovState.x, this.defMovState.y)
-      if (!isValidPlacement(this.mapData, tileX, tileY, this.collectOccupiedNow())) return
+      if (!isValidPlacement(this.mapData, tileX, tileY, this.collectOccupiedNow(), 'obstacle')) return
       this.placeObstacle(tileX, tileY)
     }
 
