@@ -37,7 +37,7 @@ import {
   defenderTrapSpawnTile,
   defenderObstacleAnchorTile,
 } from '../defender/placement'
-import { obstacleHitbox, obstacleContactSide, obstacleSlammedBetween } from '../defender/obstacle'
+import { obstacleHitbox, obstacleSlammedBetween } from '../defender/obstacle'
 import { intersectsTrap } from '../defender/trap'
 import { intersectsArrowPlayer } from '../defender/arrow'
 import { drawTrapGraphic, drawObstacleGraphic } from '../defender/sprites'
@@ -325,7 +325,6 @@ export class DefenderScene {
       )
       const djEffect = doubleJumpEffect(prevMov, this.defMovState)
       if (djEffect) this.effects.playEffect(djEffect)
-      this.rideObstacleIfOnTop()
       this.defenderSprite.container.x = this.defMovState.x + PLAYER_W / 2
       this.defenderSprite.container.y = this.defMovState.y
       this.defenderSprite.update(this.defMovState.facing)
@@ -423,30 +422,6 @@ export class DefenderScene {
       if (intersectsTrap(t.placement, this.ghostFrame.x, this.ghostFrame.y)) return true
     }
     return false
-  }
-
-  /**
-   * Spiegelt das Attacker-Verhalten: Steht der Verteidiger auf einem
-   * eigenen Block, wird er auf die Oberkante gesnappt und fährt mit dem
-   * Block hoch/runter. Crush von unten bleibt folgenlos — die Verteidiger-
-   * Phase kennt keinen Schaden am Verteidiger.
-   */
-  private rideObstacleIfOnTop() {
-    for (const ob of this.obstacles) {
-      const side = obstacleContactSide(
-        ob.placement, this.defMovState.x, this.defMovState.y, this.defElapsed,
-      )
-      if (side !== 'top') continue
-      const box = obstacleHitbox(ob.placement, this.defElapsed)
-      if (!box) continue
-      this.defMovState = {
-        ...this.defMovState,
-        y: box.y - PLAYER_H,
-        vy: 0,
-        onGround: true,
-      }
-      return
-    }
   }
 
   private updateArrows(dt: number) {
