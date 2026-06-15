@@ -94,7 +94,10 @@ die letzten 3 Gegner) ist eine reine Funktion in
 gefundenes Paar wird in eine reguläre Lobby gesetzt und durchläuft den bestehenden
 `match-start`-Fluss. Der In-Memory-Queue-Zustand ist hinter `lobby-state` gekapselt, sodass
 ein späterer Wechsel auf einen geteilten Store (z.B. Redis bei horizontaler Skalierung)
-lokal begrenzt bleibt.
+lokal begrenzt bleibt. **Hinweis:** Solange dieser geteilte Store fehlt, setzt der
+Lobby- und Queue-Zustand genau **eine Backend-Instanz** voraus — bei mehreren Instanzen
+(Load-Balancer) hätte jede ihre eigene Queue und Matchmaking über Instanzgrenzen hinweg
+würde nicht funktionieren.
 
 ---
 

@@ -20,6 +20,9 @@ export const restartVotes = new Map<string, Set<string>>()
 // ── Ranked matchmaking state (in-memory) ──────────────────────────────────────
 // Kept in-memory like `lobbies`. Encapsulated behind these helpers so a later
 // move to a shared store (e.g. Redis for horizontal scaling) stays local.
+// NOTE: until that shared store exists, this assumes a SINGLE backend instance.
+// Running multiple instances behind a load balancer would give each its own
+// queue, so matchmaking across instances would silently never match.
 
 import type { QueueEntry } from './matchmaking'
 
