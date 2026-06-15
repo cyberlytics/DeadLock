@@ -3,6 +3,8 @@ import {
   obstacleHitbox,
   intersectsObstacle,
   ghostHitByObstacles,
+  isObstacleCrush,
+  ghostCrushedByObstacles,
   obstacleContactSide,
   obstacleSlammedBetween,
 } from '@/game/defender/obstacle'
@@ -193,5 +195,90 @@ describe('ghostHitByObstacles', () => {
   it('respects placement timestamp — obstacle not yet active does not count as a hit', () => {
     const placements = [{ timestamp: 5_000, tileX: 4, tileY: 2 }]
     expect(ghostHitByObstacles(placements, ghostX, ghostY, 4_999)).toBe(false)
+  })
+})
+
+// Für isObstacleCrush und ghostCrushedByObstacles:
+// Block bei tileX=4, tileY=2 (t=0): Hitbox {x:256, y:128, w:64, h:64}, ocy=160
+// 'bottom'-Position (Spieler UNTER Block): playerX=270, playerY=191 → footRow=3, col=4
+// 'top'-Position    (Spieler ÜBER Block):  playerX=270, playerY=73  → headRow=1, col=4
+// 'horizontal'-Position:                   playerX=318, playerY=132
+
+describe('isObstacleCrush', () => {
+  const placement = { timestamp: 0, tileX: 4, tileY: 2 }
+  // 'bottom': Obstacle oben, drückt Spieler nach unten → Boden-Tile bei (4, 3)
+  const bottomX = 4 * TILE_SIZE + (TILE_SIZE - PLAYER_W) / 2   // 270
+  const bottomY = 2 * TILE_SIZE + TILE_SIZE - 1                  // 191
+  // 'top': Spieler steht auf dem Block → Decken-Tile bei (4, 1)
+  const topX = bottomX
+  const topY = 2 * TILE_SIZE - PLAYER_H + 1                      // 73
+  // 'horizontal': Seite des Blocks
+  const sideX = 4 * TILE_SIZE + TILE_SIZE - 2                    // 318
+  const sideY = 2 * TILE_SIZE + TILE_SIZE / 2 - PLAYER_H / 2    // 132
+
+  const neverSolid = () => false
+
+  it('returns true when obstacle presses player down onto solid floor (bottom crush)', () => {
+    const hasFloor = (tx: number, ty: number) => tx === 4 && ty === 3
+    expect(isObstacleCrush(placement, bottomX, bottomY, 0, hasFloor)).toBe(true)
+  })
+
+  it('returns false for bottom contact when there is no solid floor below', () => {
+    expect(isObstacleCrush(placement, bottomX, bottomY, 0, neverSolid)).toBe(false)
+  })
+
+  it('returns true when obstacle lifts player into a solid ceiling (top crush)', () => {
+    const hasCeiling = (tx: number, ty: number) => tx === 4 && ty === 1
+    expect(isObstacleCrush(placement, topX, topY, 0, hasCeiling)).toBe(true)
+  })
+
+  it('returns false for top contact when there is no ceiling above', () => {
+    expect(isObstacleCrush(placement, topX, topY, 0, neverSolid)).toBe(false)
+  })
+
+  it('returns false for horizontal (side) contact regardless of surrounding tiles', () => {
+    const alwaysSolid = () => true
+    expect(isObstacleCrush(placement, sideX, sideY, 0, alwaysSolid)).toBe(false)
+  })
+
+  it('returns false when there is no contact', () => {
+    expect(isObstacleCrush(placement, 0, 0, 0, () => true)).toBe(false)
+  })
+
+  it('returns false before the placement timestamp', () => {
+    const hasTiles = () => true
+    expect(isObstacleCrush({ timestamp: 5_000, tileX: 4, tileY: 2 }, bottomX, bottomY, 4_999, hasTiles)).toBe(false)
+  })
+})
+
+describe('ghostCrushedByObstacles', () => {
+  // Ghost steht am Boden unter dem Block → footRow=3 ist solid
+  const ghostX = 4 * TILE_SIZE + (TILE_SIZE - PLAYER_W) / 2
+  const ghostY = 2 * TILE_SIZE + TILE_SIZE - 1
+  const hasFloor = (tx: number, ty: number) => tx === 4 && ty === 3
+
+  it('returns true when any obstacle would crush the ghost', () => {
+    const placements = [
+      { timestamp: 0, tileX: 0, tileY: 10 },
+      { timestamp: 0, tileX: 4, tileY: 2 },
+    ]
+    expect(ghostCrushedByObstacles(placements, ghostX, ghostY, 0, hasFloor)).toBe(true)
+  })
+
+  it('returns false when obstacles only touch laterally (side contact)', () => {
+    // Ghost ist seitlich am Block; footRow=3 ist solid, aber Kontakt ist 'horizontal'
+    const sideGhostX = 4 * TILE_SIZE + TILE_SIZE - 2
+    const sideGhostY = 2 * TILE_SIZE + TILE_SIZE / 2 - PLAYER_H / 2
+    const placements = [{ timestamp: 0, tileX: 4, tileY: 2 }]
+    expect(ghostCrushedByObstacles(placements, sideGhostX, sideGhostY, 0, () => true)).toBe(false)
+  })
+
+  it('returns false for an empty list', () => {
+    expect(ghostCrushedByObstacles([], ghostX, ghostY, 0, hasFloor)).toBe(false)
+  })
+
+  it('returns false before placement timestamp', () => {
+    const placements = [{ timestamp: 5_000, tileX: 4, tileY: 2 }]
+    expect(ghostCrushedByObstacles(placements, ghostX, ghostY, 4_999, hasFloor)).toBe(false)
   })
 })
