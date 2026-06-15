@@ -1,0 +1,13 @@
+# Developer tooling (Python). Not needed to run the app — only for the
+# graphify knowledge graph referenced in CLAUDE.md.
+#
+# Install once per machine:
+#   pip install -r requirements-dev.txt
+#   # or, preferred (isolated global CLI):
+#   uv tool install graphifyy
+#
+# Note: the /graphify skill (committed under .claude/skills/graphify/) also
+# auto-installs this on first run inside Claude Code, so this file is mainly a
+# declarative record and for using the `graphify` CLI outside Claude Code.
+
+graphifyy

@@ -1,27 +1,56 @@
 <template>
   <div class="page">
     <!-- Background layers -->
-    <div class="bg-grid"></div>
-    <div v-show="tweaks.blobFx" class="blob blob-a"></div>
-    <div v-show="tweaks.blobFx" class="blob blob-b"></div>
-    <div v-show="tweaks.scanlines" class="scanlines"></div>
+    <div class="bg-grid" />
+    <div
+      v-show="tweaks.blobFx"
+      class="blob blob-a"
+    />
+    <div
+      v-show="tweaks.blobFx"
+      class="blob blob-b"
+    />
+    <div
+      v-show="tweaks.scanlines"
+      class="scanlines"
+    />
     <div
       class="flash-overlay"
       :class="{ flash: isFlashing }"
       @animationend="isFlashing = false"
-    ></div>
+    />
 
     <!-- Top bar -->
     <div class="topbar">
       <span class="topbar-tag">WAE · DeadLock · v0.3</span>
       <div class="topbar-right">
         <template v-if="!auth.isLoggedIn()">
-          <RouterLink to="/login" class="nav-link">Sign In</RouterLink>
-          <RouterLink to="/register" class="nav-link">Register</RouterLink>
+          <RouterLink
+            to="/login"
+            class="nav-link"
+          >
+            Sign In
+          </RouterLink>
+          <RouterLink
+            to="/register"
+            class="nav-link"
+          >
+            Register
+          </RouterLink>
         </template>
         <template v-else>
-          <div class="topbar-dot"></div>
-          <button class="nav-link" @click="auth.logout()">Sign Out</button>
+          <RouterLink
+            to="/account"
+            class="nav-link topbar-username"
+          >
+            {{ auth.user?.username }}
+          </RouterLink>
+          <button
+            class="nav-link"
+            @click="auth.logout()"
+          >
+            Sign Out
+          </button>
         </template>
       </div>
     </div>
@@ -30,12 +59,12 @@
     <div class="screen">
       <div class="player-icons animate-in">
         <div class="player-chip player-chip-a">
-          <div class="chip-dot chip-dot-a"></div>
+          <div class="chip-dot chip-dot-a" />
           Player A
         </div>
         <span class="chip-vs">VS</span>
         <div class="player-chip player-chip-b">
-          <div class="chip-dot chip-dot-b"></div>
+          <div class="chip-dot chip-dot-b" />
           Player B
         </div>
       </div>
@@ -45,7 +74,9 @@
           class="title-shadow"
           :class="{ 'title-glitch': tweaks.glitch }"
           aria-hidden="true"
-        >DEAD<span style="color: var(--teal)">LOCK</span></div>
+        >
+          DEAD<span style="color: var(--teal)">LOCK</span>
+        </div>
         <div class="title-main">
           <span class="title-dead">DEAD</span><span class="title-lock">LOCK</span>
         </div>
@@ -56,21 +87,47 @@
       </p>
 
       <div class="btn-group animate-in-delay-3">
-        <button class="btn btn-local" @click="soundManager.play('buttonClick'); showLocalModal = true">Local</button>
-        <div class="btn-divider"></div>
-        <button class="btn btn-multi" @click="soundManager.play('buttonClick'); showMultiModal = true">Multiplayer</button>
-        <div class="btn-divider"></div>
-        <button class="btn btn-extras" @click="soundManager.play('buttonClick'); showExtrasModal = true">Extras</button>
+        <button
+          class="btn btn-local"
+          @click="soundManager.play('buttonClick'); showLocalModal = true"
+        >
+          Local
+        </button>
+        <div class="btn-divider" />
+        <button
+          class="btn btn-multi"
+          @click="soundManager.play('buttonClick'); openMultiModal()"
+        >
+          Multiplayer
+        </button>
+        <div class="btn-divider" />
+        <button
+          class="btn btn-extras"
+          @click="soundManager.play('buttonClick'); showExtrasModal = true"
+        >
+          Extras
+        </button>
       </div>
     </div>
 
     <!-- Bottom nav -->
     <div class="bottom-nav animate-in-delay-4">
-      <RouterLink to="/leaderboard" class="nav-link">Leaderboard</RouterLink>
-      <RouterLink to="/maps" class="nav-link">Maps</RouterLink>
-      <button v-if="auth.isLoggedIn()" class="nav-link" @click="showOptionsModal = true">Options</button>
+      <RouterLink
+        to="/leaderboard"
+        class="nav-link"
+      >
+        Leaderboard
+      </RouterLink>
+      <RouterLink
+        to="/maps"
+        class="nav-link"
+      >
+        Maps
+      </RouterLink>
     </div>
-    <div class="version-badge">v0.3 · April 2026</div>
+    <div class="version-badge">
+      v0.3 · April 2026
+    </div>
 
     <!-- Extras Modal -->
     <div
@@ -79,15 +136,33 @@
       @click.self="showExtrasModal = false"
     >
       <div class="modal modal-extras">
-        <button class="modal-close" @click="showExtrasModal = false">✕</button>
-        <div class="modal-title" style="color: var(--red)">Extras</div>
-        <div class="modal-sub">Editor · Inhalte</div>
+        <button
+          class="modal-close"
+          @click="showExtrasModal = false"
+        >
+          ✕
+        </button>
+        <div
+          class="modal-title"
+          style="color: var(--red)"
+        >
+          Extras
+        </div>
+        <div class="modal-sub">
+          Editor · Content
+        </div>
         <div class="modal-btn-row">
-          <button class="modal-action modal-action-red" @click="openMapEditor">
+          <button
+            class="modal-action modal-action-red"
+            @click="openMapEditor"
+          >
             Map Editor
             <span class="modal-action-label">Eigene Maps erstellen und speichern</span>
           </button>
-          <button class="modal-action modal-action-red" @click="openMapGallery">
+          <button
+            class="modal-action modal-action-red"
+            @click="openMapGallery"
+          >
             Karten-Galerie
             <span class="modal-action-label">Gespeicherte Spieler-Maps durchsuchen</span>
           </button>
@@ -95,51 +170,52 @@
       </div>
     </div>
 
-    <!-- Options Modal -->
+    <!-- Multiplayer Modal (blurred backdrop) -->
     <div
-      class="modal-overlay"
-      :class="{ open: showOptionsModal }"
-      @click.self="showOptionsModal = false"
-    >
-      <div class="modal modal-options">
-        <button class="modal-close" @click="showOptionsModal = false">✕</button>
-        <div class="modal-title" style="color: var(--violet)">Options</div>
-        <div class="modal-sub">Konto · Sicherheit</div>
-        <div class="modal-btn-row">
-          <RouterLink to="/2fa-setup" class="modal-action modal-action-violet" @click="showOptionsModal = false">
-            2-Faktor-Auth
-            <span class="modal-action-label">TOTP einrichten oder verwalten</span>
-          </RouterLink>
-          <RouterLink to="/passkey-setup" class="modal-action modal-action-violet" @click="showOptionsModal = false">
-            Passkey
-            <span class="modal-action-label">Touch ID, Face ID oder Security Key</span>
-          </RouterLink>
-        </div>
-      </div>
-    </div>
-
-    <!-- Multiplayer Modal -->
-    <div
-      class="modal-overlay"
+      class="modal-overlay modal-overlay-blur"
       :class="{ open: showMultiModal }"
       @click.self="closeMultiModal"
     >
       <div class="modal modal-multi">
-        <button class="modal-close" @click="closeMultiModal">✕</button>
-        <div class="modal-title" style="color: var(--teal)">Multiplayer</div>
+        <button
+          class="modal-close"
+          @click="closeMultiModal"
+        >
+          ✕
+        </button>
+        <div
+          class="modal-title"
+          style="color: var(--teal)"
+        >
+          Multiplayer
+        </div>
 
-        <!-- Default: create / join -->
-        <template v-if="!lobbyActive">
-          <div class="modal-sub">Online 1v1 · WebSocket</div>
+        <!-- Step: main (default: not in a lobby yet) -->
+        <template v-if="multiStep === 'main'">
+          <div class="modal-sub">
+            Online 1v1
+          </div>
           <div class="modal-btn-row">
-            <button class="modal-action modal-action-teal" @click="createRoom">
-              Create Room
-              <span class="modal-action-label">Generate invite code · Share with opponent</span>
+            <button
+              class="modal-action modal-action-teal"
+              @click="multiStep = 'create'"
+            >
+              Raum erstellen
+              <span class="modal-action-label">Name festlegen · Passwort optional</span>
+            </button>
+            <button
+              class="modal-action modal-action-teal"
+              @click="openRoomSearch"
+            >
+              Räume suchen
+              <span class="modal-action-label">Offene Räume durchsuchen · Beitreten</span>
             </button>
           </div>
-          <div class="or-divider"><span>or</span></div>
+          <div class="or-divider">
+            <span>oder</span>
+          </div>
           <div class="code-input-wrap">
-            <label class="code-label">Enter Room Code</label>
+            <label class="code-label">Raum-Code eingeben</label>
             <input
               :value="roomCode"
               class="code-input"
@@ -147,31 +223,238 @@
               maxlength="6"
               placeholder="_ _ _ _ _ _"
               @input="roomCode = ($event.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
-            />
-            <button class="code-submit" @click="joinRoom">Join Room →</button>
+            >
+            <button
+              class="code-submit"
+              @click="joinRoomByCode"
+            >
+              Raum beitreten →
+            </button>
           </div>
-          <div v-if="joinError" class="lobby-error-msg">{{ joinError }}</div>
+          <div
+            v-if="joinError"
+            class="lobby-error-msg"
+          >
+            {{ joinError }}
+          </div>
         </template>
 
-        <!-- Lobby active -->
-        <template v-else>
-          <div class="modal-sub">Warteraum</div>
-          <div class="lobby-code-wrap">
-            <div class="code-label">Room Code</div>
-            <div class="lobby-code-display">{{ lobbyStore.lobbyId }}</div>
-            <div class="lobby-invite-url">{{ inviteUrl }}</div>
+        <!-- Step: create room form -->
+        <template v-else-if="multiStep === 'create'">
+          <div class="modal-sub">
+            Neuen Raum erstellen
           </div>
-          <div v-if="lobbyStore.error" class="lobby-error-msg">{{ lobbyStore.error }}</div>
+          <div class="create-form">
+            <div class="field-wrap">
+              <label class="code-label">Raumname</label>
+              <input
+                v-model="newRoomName"
+                class="text-input"
+                type="text"
+                maxlength="40"
+                placeholder="Raum#1"
+              >
+            </div>
+            <div class="field-wrap">
+              <label class="code-label">Passwort <span class="optional-hint">(leer = öffentlich)</span></label>
+              <input
+                v-model="newRoomPassword"
+                class="text-input"
+                type="password"
+                maxlength="72"
+                placeholder="Passwort …"
+                autocomplete="new-password"
+              >
+            </div>
+            <div
+              v-if="joinError"
+              class="lobby-error-msg"
+            >
+              {{ joinError }}
+            </div>
+            <button
+              class="code-submit"
+              @click="createRoom"
+            >
+              Raum erstellen →
+            </button>
+            <button
+              class="lobby-leave-btn"
+              @click="multiStep = 'main'"
+            >
+              ← Zurück
+            </button>
+          </div>
+        </template>
+
+        <!-- Step: room search list -->
+        <template v-else-if="multiStep === 'search'">
+          <!-- Password panel (replaces list when a private room is selected) -->
+          <template v-if="joinTargetRoom">
+            <div class="modal-sub">
+              Passwort erforderlich
+            </div>
+            <div class="password-panel">
+              <div class="password-panel-room">
+                <span class="room-name">{{ joinTargetRoom.name }}</span>
+                <span class="room-badges">
+                  <span class="room-badge badge-private">🔒 Privat</span>
+                  <span class="room-badge badge-players">{{ joinTargetRoom.playerCount }}/2</span>
+                </span>
+              </div>
+              <div class="field-wrap">
+                <label class="code-label">Raumpasswort</label>
+                <input
+                  v-model="passwordInput"
+                  class="text-input"
+                  type="password"
+                  maxlength="72"
+                  placeholder="Raumpasswort eingeben …"
+                  autocomplete="current-password"
+                  @keyup.enter="joinRoomFromList(joinTargetRoom)"
+                >
+              </div>
+              <div
+                v-if="joinError"
+                class="lobby-error-msg"
+              >
+                {{ joinError }}
+              </div>
+              <button
+                class="code-submit"
+                :disabled="isJoining"
+                @click="joinRoomFromList(joinTargetRoom)"
+              >
+                {{ isJoining ? 'Trete bei …' : 'Raum beitreten →' }}
+              </button>
+              <button
+                class="lobby-leave-btn"
+                @click="joinTargetRoom = null; joinError = ''; passwordInput = ''"
+              >
+                ← Zurück zur Liste
+              </button>
+            </div>
+          </template>
+
+          <!-- Room list -->
+          <template v-else>
+            <div class="modal-sub">
+              Offene Räume
+            </div>
+            <div class="search-toolbar">
+              <button
+                class="refresh-btn"
+                :disabled="roomListLoading"
+                @click="loadRoomList"
+              >
+                ↻ Aktualisieren
+              </button>
+            </div>
+            <div
+              v-if="roomListLoading"
+              class="room-list-hint"
+            >
+              Lade Räume …
+            </div>
+            <div
+              v-else-if="roomList.length === 0"
+              class="room-list-hint"
+            >
+              Keine offenen Räume gefunden.
+            </div>
+            <div
+              v-else
+              class="room-list"
+            >
+              <div
+                v-for="room in roomList"
+                :key="room.id"
+                class="room-row"
+                :class="{ 'room-row-full': room.isFull }"
+              >
+                <div class="room-row-info">
+                  <span class="room-name">{{ room.name }}</span>
+                  <span class="room-badges">
+                    <span
+                      class="room-badge"
+                      :class="room.isPrivate ? 'badge-private' : 'badge-public'"
+                    >{{ room.isPrivate ? '🔒 Privat' : '🌐 Öffentlich' }}</span>
+                    <span class="room-badge badge-players">{{ room.playerCount }}/2</span>
+                    <span
+                      v-if="room.isFull"
+                      class="room-badge badge-full"
+                    >Voll</span>
+                  </span>
+                </div>
+                <button
+                  class="room-join-btn"
+                  :disabled="room.isFull"
+                  @click="onRoomJoinClick(room)"
+                >
+                  {{ room.isFull ? 'Voll' : 'Beitreten' }}
+                </button>
+              </div>
+            </div>
+            <div
+              v-if="joinError"
+              class="lobby-error-msg"
+            >
+              {{ joinError }}
+            </div>
+            <button
+              class="lobby-leave-btn lobby-leave-btn-spaced"
+              @click="multiStep = 'main'; joinError = ''"
+            >
+              ← Zurück
+            </button>
+          </template>
+        </template>
+
+        <!-- Step: lobby active (waiting room) -->
+        <template v-else-if="multiStep === 'lobby'">
+          <div class="modal-sub">
+            Warteraum
+          </div>
+          <div class="lobby-code-wrap">
+            <div class="code-label">
+              Raum-Code
+            </div>
+            <div class="lobby-code-display">
+              {{ lobbyStore.lobbyId }}
+            </div>
+            <div class="lobby-invite-url">
+              {{ inviteUrl }}
+            </div>
+          </div>
+          <div
+            v-if="lobbyStore.error"
+            class="lobby-error-msg"
+          >
+            {{ lobbyStore.error }}
+          </div>
           <div class="lobby-players-wrap">
-            <div class="code-label" style="margin-bottom: 10px;">
+            <div
+              class="code-label"
+              style="margin-bottom: 10px;"
+            >
               Spieler ({{ lobbyStore.players.length }}/2)
             </div>
-            <div v-for="p in lobbyStore.players" :key="p.id" class="lobby-player-row">
-              <span class="lobby-player-dot" :class="{ ready: p.status === 'ready' }"></span>
+            <div
+              v-for="p in lobbyStore.players"
+              :key="p.id"
+              class="lobby-player-row"
+            >
+              <span
+                class="lobby-player-dot"
+                :class="{ ready: p.status === 'ready' }"
+              />
               <span class="lobby-player-name">{{ p.name }}</span>
               <span class="lobby-player-status">{{ p.status === 'ready' ? '✓ Bereit' : 'Verbunden' }}</span>
             </div>
-            <div v-if="lobbyStore.players.length < 2" class="lobby-waiting-hint">
+            <div
+              v-if="lobbyStore.players.length < 2"
+              class="lobby-waiting-hint"
+            >
               Warte auf zweiten Spieler …
             </div>
           </div>
@@ -179,8 +462,15 @@
             class="code-submit"
             :disabled="lobbyStore.players.length < 2"
             @click="lobbyStore.setReady()"
-          >Bereit →</button>
-          <button class="lobby-leave-btn" @click="leaveLobby">← Verlassen</button>
+          >
+            Bereit →
+          </button>
+          <button
+            class="lobby-leave-btn"
+            @click="leaveLobby"
+          >
+            ← Verlassen
+          </button>
         </template>
       </div>
     </div>
@@ -192,19 +482,40 @@
       @click.self="showLocalModal = false"
     >
       <div class="modal modal-local">
-        <button class="modal-close" @click="showLocalModal = false">✕</button>
-        <div class="modal-title" style="color: var(--violet)">Local</div>
-        <div class="modal-sub">Hot-Seat · Same Device</div>
+        <button
+          class="modal-close"
+          @click="showLocalModal = false"
+        >
+          ✕
+        </button>
+        <div
+          class="modal-title"
+          style="color: var(--violet)"
+        >
+          Local
+        </div>
+        <div class="modal-sub">
+          Hot-Seat · Same Device
+        </div>
         <div class="modal-btn-row">
-          <button class="modal-action modal-action-violet" @click="quickMatch">
+          <button
+            class="modal-action modal-action-violet"
+            @click="quickMatch"
+          >
             Quick Match
             <span class="modal-action-label">Jump straight in · Random stage</span>
           </button>
-          <button class="modal-action modal-action-violet" @click="stageSelect">
+          <button
+            class="modal-action modal-action-violet"
+            @click="stageSelect"
+          >
             Stage Select
             <span class="modal-action-label">Choose your battlefield</span>
           </button>
-          <button class="modal-action modal-action-violet" @click="training">
+          <button
+            class="modal-action modal-action-violet"
+            @click="training"
+          >
             Training Grounds
             <span class="modal-action-label">Zone 1 · Learn the Echo System</span>
           </button>
@@ -212,16 +523,21 @@
       </div>
     </div>
 
-    <!-- Tweaks Panel -->
-    <div class="tweaks-panel">
-      <div class="tweaks-title">// Tweaks</div>
+    <!-- Tweaks Panel (blurred when a modal is open) -->
+    <div
+      class="tweaks-panel"
+      :class="{ 'tweaks-blurred': anyModalOpen }"
+    >
+      <div class="tweaks-title">
+        // Tweaks
+      </div>
       <div class="tweak-row">
         <span class="tweak-label">Scanlines</span>
         <div
           class="tweak-toggle"
           :class="{ on: tweaks.scanlines }"
           @click="tweaks.scanlines = !tweaks.scanlines"
-        ></div>
+        />
       </div>
       <div class="tweak-row">
         <span class="tweak-label">Glitch</span>
@@ -229,7 +545,7 @@
           class="tweak-toggle"
           :class="{ on: tweaks.glitch }"
           @click="tweaks.glitch = !tweaks.glitch"
-        ></div>
+        />
       </div>
       <div class="tweak-row">
         <span class="tweak-label">Color Mode</span>
@@ -238,9 +554,15 @@
           :value="tweaks.colorMode"
           @change="onColorModeChange"
         >
-          <option value="default">Default</option>
-          <option value="high-contrast">High Contrast</option>
-          <option value="void">Void</option>
+          <option value="default">
+            Default
+          </option>
+          <option value="high-contrast">
+            High Contrast
+          </option>
+          <option value="void">
+            Void
+          </option>
         </select>
       </div>
       <div class="tweak-row">
@@ -249,7 +571,7 @@
           class="tweak-toggle"
           :class="{ on: tweaks.blobFx }"
           @click="tweaks.blobFx = !tweaks.blobFx"
-        ></div>
+        />
       </div>
       <div class="tweaks-divider"></div>
       <div class="tweak-row">
@@ -294,12 +616,22 @@ import { useLobbyStore } from '@/stores/lobby'
 import { soundManager } from '@/utils/sound-manager'
 import { useSoundSettings } from '@/composables/useSoundSettings'
 
+interface RoomEntry {
+  id: string
+  name: string
+  playerCount: number
+  isFull: boolean
+  isPrivate: boolean
+}
+
 const CODE_RE = /^[A-Z0-9]{6}$/
 
 const router = useRouter()
 const auth = useAuthStore()
 const lobbyStore = useLobbyStore()
-const lobbyActive = ref(false)
+
+type MultiStep = 'main' | 'create' | 'search' | 'lobby'
+const multiStep = ref<MultiStep>('main')
 const joinError = ref('')
 
 const inviteUrl = computed(() =>
@@ -309,16 +641,49 @@ const inviteUrl = computed(() =>
 const showLocalModal = ref(false)
 const showMultiModal = ref(false)
 const showExtrasModal = ref(false)
-const showOptionsModal = ref(false)
 const isFlashing = ref(false)
+
+const anyModalOpen = computed(() =>
+  showLocalModal.value || showMultiModal.value || showExtrasModal.value,
+)
+
+// Create room form
 const roomCode = ref('')
+const newRoomName = ref('')
+const newRoomPassword = ref('')
+
+// Room search
+const roomList = ref<RoomEntry[]>([])
+const roomListLoading = ref(false)
+const joinTargetRoom = ref<RoomEntry | null>(null)
+const passwordInput = ref('')
+const isJoining = ref(false)
 
 // Navigate to game when server signals match-start
 watch(() => lobbyStore.matchStarted, (started) => {
   if (started) {
     showMultiModal.value = false
-    lobbyActive.value = false
+    multiStep.value = 'main'
   }
+})
+
+// Transition to lobby once server confirms the join (players list populated)
+watch(() => lobbyStore.players, (players) => {
+  if (isJoining.value && players.length > 0) {
+    isJoining.value = false
+    joinTargetRoom.value = null
+    passwordInput.value = ''
+    multiStep.value = 'lobby'
+  }
+}, { deep: true })
+
+// Stay at password panel on join failure; disconnect the dangling socket
+watch(() => lobbyStore.error, (err) => {
+  if (!err || !isJoining.value) return
+  isJoining.value = false
+  joinError.value = err
+  lobbyStore.clearError()
+  lobbyStore.disconnect()
 })
 
 // Play join sound when a second player enters the lobby
@@ -399,22 +764,38 @@ function quickMatch()  { triggerFlash(() => router.push('/game?mode=local&map=ca
 function stageSelect() { triggerFlash(() => router.push('/game?mode=local')) }
 function training()    { triggerFlash(() => router.push('/game?mode=single&map=cavern')) }
 
+function openMultiModal() {
+  showMultiModal.value = true
+  multiStep.value = 'main'
+  joinError.value = ''
+  newRoomName.value = ''
+  newRoomPassword.value = ''
+}
+
 async function createRoom() {
   joinError.value = ''
   try {
-    const res = await fetch('/api/lobby', { method: 'POST', credentials: 'include' })
-    if (!res.ok) throw new Error('Server-Fehler beim Erstellen der Lobby.')
+    const body: { name?: string; password?: string } = {}
+    if (newRoomName.value.trim()) body.name = newRoomName.value.trim()
+    if (newRoomPassword.value) body.password = newRoomPassword.value
+
+    const res = await fetch('/api/lobby', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    if (!res.ok) throw new Error('Serverfehler beim Erstellen des Raums.')
     const { lobbyId } = (await res.json()) as { lobbyId: string }
     const playerName = auth.user?.username ?? 'Gast'
-    lobbyStore.connect(lobbyId, playerName)
-    lobbyActive.value = true
-    showMultiModal.value = true
+    lobbyStore.connect(lobbyId, playerName, newRoomPassword.value || undefined)
+    multiStep.value = 'lobby'
   } catch (err) {
-    joinError.value = err instanceof Error ? err.message : 'Fehler beim Erstellen der Lobby.'
+    joinError.value = err instanceof Error ? err.message : 'Fehler beim Erstellen des Raums.'
   }
 }
 
-function joinRoom() {
+async function joinRoomByCode() {
   joinError.value = ''
   lobbyStore.clearError()
   if (!roomCode.value) return
@@ -422,22 +803,104 @@ function joinRoom() {
     joinError.value = 'Bitte einen gültigen 6-stelligen Code eingeben (A–Z, 0–9).'
     return
   }
+
+  const code = roomCode.value
+  let meta: RoomEntry
+  try {
+    const res = await fetch(`/api/lobby/${code}`, { credentials: 'include' })
+    if (res.status === 404) {
+      joinError.value = 'Lobby nicht gefunden.'
+      return
+    }
+    if (!res.ok) throw new Error('Serverfehler beim Nachschlagen der Lobby.')
+    meta = (await res.json()) as RoomEntry
+  } catch (err) {
+    joinError.value = err instanceof Error ? err.message : 'Fehler beim Nachschlagen der Lobby.'
+    return
+  }
+
+  if (meta.isPrivate) {
+    // Surface the password panel inside the search step; user enters the
+    // password and joinRoomFromList drives the connect.
+    joinTargetRoom.value = meta
+    passwordInput.value = ''
+    multiStep.value = 'search'
+    roomCode.value = ''
+    return
+  }
+
   const playerName = auth.user?.username ?? 'Gast'
-  lobbyStore.connect(roomCode.value, playerName)
-  lobbyActive.value = true
+  // Wait for server confirmation before transitioning; the players watcher
+  // promotes to 'lobby' on success and the error watcher surfaces failures.
+  isJoining.value = true
+  lobbyStore.connect(code, playerName)
   roomCode.value = ''
+}
+
+async function loadRoomList() {
+  roomListLoading.value = true
+  joinError.value = ''
+  try {
+    const res = await fetch('/api/lobby', { credentials: 'include' })
+    if (!res.ok) throw new Error('Fehler beim Laden der Räume.')
+    const data = (await res.json()) as { lobbies: RoomEntry[] }
+    roomList.value = data.lobbies
+  } catch (err) {
+    joinError.value = err instanceof Error ? err.message : 'Fehler beim Laden der Räume.'
+  } finally {
+    roomListLoading.value = false
+  }
+}
+
+async function openRoomSearch() {
+  multiStep.value = 'search'
+  joinTargetRoom.value = null
+  passwordInput.value = ''
+  joinError.value = ''
+  await loadRoomList()
+}
+
+function onRoomJoinClick(room: RoomEntry) {
+  if (room.isFull) return
+  joinError.value = ''
+  lobbyStore.clearError()
+  if (room.isPrivate) {
+    joinTargetRoom.value = room
+    passwordInput.value = ''
+  } else {
+    joinRoomFromList(room)
+  }
+}
+
+function joinRoomFromList(room: RoomEntry) {
+  joinError.value = ''
+  lobbyStore.clearError()
+  const playerName = auth.user?.username ?? 'Gast'
+  const password = room.isPrivate ? passwordInput.value : undefined
+  isJoining.value = true
+  lobbyStore.connect(room.id, playerName, password)
+  // Step transition is handled by the players watcher on success,
+  // or the error watcher on failure — never switch immediately here.
 }
 
 function leaveLobby() {
   lobbyStore.disconnect()
-  lobbyActive.value = false
+  multiStep.value = 'main'
   joinError.value = ''
 }
 
 function closeMultiModal() {
-  if (lobbyActive.value) leaveLobby()
+  // Tear the socket down for both the live lobby and any in-flight join — the
+  // server would otherwise still seat us in a match after the modal closes.
+  if (multiStep.value === 'lobby' || isJoining.value) leaveLobby()
   showMultiModal.value = false
+  multiStep.value = 'main'
   joinError.value = ''
+  newRoomName.value = ''
+  newRoomPassword.value = ''
+  joinTargetRoom.value = null
+  passwordInput.value = ''
+  isJoining.value = false
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -445,7 +908,6 @@ function onKeydown(e: KeyboardEvent) {
     if (showMultiModal.value) closeMultiModal()
     showLocalModal.value = false
     showExtrasModal.value = false
-    showOptionsModal.value = false
   }
 }
 
@@ -676,10 +1138,18 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 }
 .modal-overlay.open { opacity: 1; pointer-events: all; }
 
+/* Multiplayer overlay uses backdrop blur instead of flat overlay */
+.modal-overlay-blur {
+  background: rgba(44,44,42,0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
 .modal {
   background: var(--bg); border: 3px solid var(--fg);
   position: relative; padding: 40px;
-  min-width: 380px; max-width: 90vw;
+  min-width: 420px; max-width: 90vw; max-height: 85vh;
+  overflow-y: auto;
   transform: translateY(16px); transition: transform 0.25s;
 }
 .modal-overlay.open .modal { transform: translateY(0); }
@@ -690,6 +1160,8 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 .modal-extras::after { border-color: var(--red); }
 .modal-multi::after { border-color: var(--teal); }
 .modal-local::after { border-color: var(--violet); }
+.topbar-username { color: var(--teal); font-weight: 700; }
+
 .modal-options::after { border-color: var(--violet); }
 
 .modal-title {
@@ -749,7 +1221,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
   font-size: 10px; color: var(--fg-dim);
   letter-spacing: 0.2em; text-transform: uppercase;
 }
-.code-input-wrap { margin-top: 28px; }
+.code-input-wrap { margin-top: 8px; }
 .code-label {
   font-family: 'Space Mono', monospace;
   font-size: 10px; color: var(--fg-dim);
@@ -777,15 +1249,38 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 }
 .code-submit:hover { background: transparent; color: var(--teal); }
 
+/* — TEXT INPUT (create form / password) — */
+.create-form { display: flex; flex-direction: column; gap: 0; }
+.field-wrap { margin-bottom: 18px; }
+.text-input {
+  font-family: 'Space Mono', monospace;
+  font-size: 15px; font-weight: 500;
+  background: transparent; border: 3px solid var(--fg-dim);
+  color: var(--fg); padding: 10px 14px; width: 100%; outline: none;
+  transition: border-color 0.15s;
+}
+.text-input:focus { border-color: var(--teal); }
+.text-input::placeholder { color: var(--fg-dim); opacity: 0.5; }
+.optional-hint {
+  font-weight: 400; text-transform: none; letter-spacing: 0;
+  color: var(--fg-dim); font-size: 9px;
+}
+
 /* — TWEAKS PANEL — */
 .tweaks-panel {
   position: fixed; bottom: 80px; right: 24px; z-index: 200;
   background: var(--bg); border: 3px solid var(--fg);
   padding: 20px; min-width: 220px;
+  transition: filter 0.25s, opacity 0.25s;
 }
 .tweaks-panel::after {
   content: ''; position: absolute; bottom: -6px; right: -6px;
   width: 100%; height: 100%; border: 3px solid var(--violet); z-index: -1;
+}
+.tweaks-blurred {
+  filter: blur(4px);
+  opacity: 0.45;
+  pointer-events: none;
 }
 .tweaks-title {
   font-family: 'Space Mono', monospace;
@@ -869,6 +1364,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
   padding: 8px; transition: color 0.15s;
 }
 .lobby-leave-btn:hover { color: var(--red); }
+.lobby-leave-btn-spaced { margin-top: 16px; }
 
 /* — LOBBY CODE DISPLAY — */
 .lobby-code-wrap { margin-bottom: 20px; }
@@ -903,6 +1399,86 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 .code-submit:disabled {
   opacity: 0.35; cursor: not-allowed;
   background: var(--fg-dim); border-color: var(--fg-dim); color: var(--bg);
+}
+
+/* — ROOM LIST — */
+.search-toolbar {
+  display: flex; justify-content: flex-end; margin-bottom: 12px;
+}
+.refresh-btn {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px; color: var(--teal);
+  letter-spacing: 0.15em; text-transform: uppercase;
+  background: none; border: 2px solid var(--teal);
+  padding: 5px 12px; cursor: pointer; transition: background 0.12s, color 0.12s;
+}
+.refresh-btn:hover { background: var(--teal); color: var(--bg); }
+.refresh-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.room-list {
+  display: flex; flex-direction: column; gap: 8px;
+  max-height: 300px; overflow-y: auto;
+  margin-bottom: 4px;
+}
+.room-list-hint {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px; color: var(--fg-dim);
+  letter-spacing: 0.1em; padding: 20px 0; text-align: center;
+}
+.room-row {
+  border: 2px solid rgba(240,237,230,0.15);
+  padding: 12px 14px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  transition: border-color 0.15s;
+}
+.room-row:hover { border-color: var(--teal); }
+.room-row-full { opacity: 0.5; }
+.room-row-full:hover { border-color: rgba(240,237,230,0.15); }
+
+.room-row-info {
+  display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 0;
+}
+.room-name {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 14px; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.room-badges {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.room-badge {
+  font-family: 'Space Mono', monospace;
+  font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 2px 6px; border: 1px solid;
+}
+.badge-public { border-color: var(--teal); color: var(--teal); }
+.badge-private { border-color: var(--red); color: var(--red); }
+.badge-players { border-color: var(--fg-dim); color: var(--fg-dim); }
+.badge-full { border-color: var(--red); color: var(--red); background: rgba(226,75,74,0.1); }
+
+.room-join-btn {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 12px; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 8px 16px; border: 2px solid var(--teal);
+  background: transparent; color: var(--teal); cursor: pointer;
+  white-space: nowrap; flex-shrink: 0;
+  transition: background 0.12s, color 0.12s;
+}
+.room-join-btn:hover:not(:disabled) { background: var(--teal); color: var(--bg); }
+.room-join-btn:disabled { border-color: var(--fg-dim); color: var(--fg-dim); cursor: not-allowed; }
+
+/* — PASSWORD PANEL — */
+.password-panel {
+  display: flex; flex-direction: column; gap: 0;
+}
+.password-panel-room {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; border: 2px solid var(--teal);
+  margin-bottom: 20px;
+}
+.password-panel-room .room-name {
+  font-size: 15px;
 }
 
 /* — ANIMATIONS — */

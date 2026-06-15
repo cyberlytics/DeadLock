@@ -2,17 +2,39 @@
   <div class="leaderboard">
     <h2>Rangliste</h2>
     <div class="filters">
-      <select v-model="filterMap" @change="load">
-        <option value="all">Alle Maps</option>
-        <option value="cavern">Cavern</option>
-        <option value="open-sky">Open Sky</option>
-        <option value="maze">Maze</option>
+      <select
+        v-model="filterMap"
+        @change="load"
+      >
+        <option value="all">
+          Alle Maps
+        </option>
+        <option value="cavern">
+          Cavern
+        </option>
+        <option value="open-sky">
+          Open Sky
+        </option>
+        <option value="maze">
+          Maze
+        </option>
       </select>
-      <select v-model="filterMode" @change="load">
-        <option value="all">Alle Modi</option>
-        <option value="local">Lokal</option>
-        <option value="online">Online</option>
-        <option value="single">Singleplayer</option>
+      <select
+        v-model="filterMode"
+        @change="load"
+      >
+        <option value="all">
+          Alle Modi
+        </option>
+        <option value="local">
+          Lokal
+        </option>
+        <option value="online">
+          Online
+        </option>
+        <option value="single">
+          Singleplayer
+        </option>
       </select>
     </div>
     <table>
@@ -20,7 +42,10 @@
         <tr><th>#</th><th>Spieler</th><th>Siege</th><th>Winrate</th><th>Spiele</th></tr>
       </thead>
       <tbody>
-        <tr v-for="(entry, i) in entries" :key="entry.userId">
+        <tr
+          v-for="(entry, i) in entries"
+          :key="entry.userId"
+        >
           <td>{{ i + 1 }}</td>
           <td>{{ entry.username }}</td>
           <td>{{ entry.wins }}</td>
@@ -29,7 +54,9 @@
         </tr>
       </tbody>
     </table>
-    <button @click="loadMore">Mehr laden</button>
+    <button @click="loadMore">
+      Mehr laden
+    </button>
   </div>
 </template>
 

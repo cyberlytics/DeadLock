@@ -1,12 +1,24 @@
 import type { Server, Socket } from 'socket.io'
+import { createHash, timingSafeEqual } from 'crypto'
 import { lobbies, restartVotes } from '../services/lobby-state'
 
 // 10s reconnect window before a disconnect is treated as final
 const DISCONNECT_TIMEOUT = 10_000
 const LOBBY_CODE_RE = /^[A-Z0-9]{6}$/
 
+// Constant-time compare via SHA-256 digests so we never leak password length
+// or per-character match progress through response timing.
+function passwordsMatch(expected: string, provided: string | undefined): boolean {
+  if (provided === undefined) return false
+  const a = createHash('sha256').update(expected).digest()
+  const b = createHash('sha256').update(provided).digest()
+  return timingSafeEqual(a, b)
+}
+
 export function registerLobbyHandlers(io: Server, socket: Socket) {
-  socket.on('join-lobby', ({ lobbyId, playerName }: { lobbyId: string; playerName: string }) => {
+  socket.on('join-lobby', ({
+    lobbyId, playerName, password,
+  }: { lobbyId: string; playerName: string; password?: string }) => {
     if (!LOBBY_CODE_RE.test(lobbyId)) {
       socket.emit('lobby-error', { message: 'Ungültiger Lobby-Code.' })
       return
@@ -15,6 +27,11 @@ export function registerLobbyHandlers(io: Server, socket: Socket) {
     const lobby = lobbies.get(lobbyId)
     if (!lobby) {
       socket.emit('lobby-error', { message: 'Lobby nicht gefunden.' })
+      return
+    }
+
+    if (lobby.isPrivate && !passwordsMatch(lobby.password ?? '', password)) {
+      socket.emit('lobby-error', { message: 'Falsches Passwort.', code: 'WRONG_PASSWORD' })
       return
     }
 
@@ -84,6 +101,16 @@ export function registerLobbyHandlers(io: Server, socket: Socket) {
     socket.to(lobbyId).emit('game:live-shot', { shot })
   })
 
+  // Relay live particle effect event to opponent so the spectator sees the same juice
+  socket.on('game:live-effect', ({ lobbyId, effect }: { lobbyId: string; effect: unknown }) => {
+    socket.to(lobbyId).emit('game:live-effect', { effect })
+  })
+
+  // Relay live attacker-phase timer ticks to the opponent (Spectator)
+  socket.on('game:live-timer', ({ lobbyId, seconds }: { lobbyId: string; seconds: number }) => {
+    socket.to(lobbyId).emit('game:live-timer', { seconds })
+  })
+
   // Restart voting: relay vote to opponent; broadcast game:restart once both players have voted
   socket.on('game:restart-vote', ({ lobbyId }: { lobbyId: string }) => {
     socket.to(lobbyId).emit('game:restart-vote')
@@ -109,6 +136,19 @@ export function registerLobbyHandlers(io: Server, socket: Socket) {
 
       const lobby = lobbies.get(room)
       if (!lobby) continue
+
+      // Pre-match: free the seat immediately so the remaining player keeps
+      // waiting with an accurate roster. Mid-match: keep the 10s grace window
+      // for reconnects before ending the match.
+      if (!lobby.matchStarted) {
+        lobby.players = lobby.players.filter(p => p.id !== socket.id)
+        if (lobby.players.length === 0) {
+          lobbies.delete(room)
+        } else {
+          io.to(room).emit('lobby-update', lobby.players)
+        }
+        continue
+      }
 
       setTimeout(() => {
         const still = lobbies.get(room)

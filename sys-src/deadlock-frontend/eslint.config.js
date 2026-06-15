@@ -19,8 +19,14 @@ export default [
     ignores: ['dist/', 'coverage/'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
+      ],
       'vue/multi-word-component-names': 'off',
+      // v-html wird ausschließlich mit ?raw-importierten SVG-Icons aus dem
+      // eigenen Bundle verwendet — keine User-Eingabe, kein XSS-Risiko.
+      'vue/no-v-html': 'off',
     },
   },
 ]

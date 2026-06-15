@@ -23,7 +23,14 @@ export function savedMapToTileMapData(map: SavedMap): TileMapData {
     }
     tiles.push(rowArr);
   }
-  return { id: map._id, name: map.title, width: map.cols, height: map.rows, tiles, startX, startY, goalX, goalY };
+  return {
+    id: map._id,
+    name: map.title,
+    width: map.cols,
+    height: map.rows,
+    tiles,
+    startX, startY, goalX, goalY,
+  };
 }
 
 export async function getMaps(): Promise<SavedMap[]> {

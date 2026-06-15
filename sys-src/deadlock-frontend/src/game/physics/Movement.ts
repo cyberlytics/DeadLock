@@ -46,6 +46,15 @@ export function createMovementState(x: number, y: number): MovementState {
   }
 }
 
+/**
+ * Frame-Übergangs-Detektor für Effekte: true genau in dem Frame, in dem der
+ * Double-Jump verbraucht wird. Eindeutig, weil der Air-Tap der einzige Codepfad
+ * ist, der boostAvailable auf false setzt (Landung re-armiert nicht).
+ */
+export function didConsumeDoubleJump(prev: MovementState, next: MovementState): boolean {
+  return prev.boostAvailable && !next.boostAvailable
+}
+
 export interface InputState {
   left: boolean
   right: boolean

@@ -6,9 +6,17 @@
         <span class="playtest-name">{{ mapName }}</span>
       </div>
       <span class="playtest-hint">Bewege dich mit <kbd>A</kbd><kbd>D</kbd> / Springen <kbd>Space</kbd> · Erreiche das Ziel <span class="goal-tag">G</span></span>
-      <button class="abort-btn" @click="abort">✕ Abbrechen</button>
+      <button
+        class="abort-btn"
+        @click="abort"
+      >
+        ✕ Abbrechen
+      </button>
     </header>
-    <canvas ref="canvasRef" class="game-canvas" />
+    <canvas
+      ref="canvasRef"
+      class="game-canvas"
+    />
   </div>
 </template>
 

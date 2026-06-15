@@ -144,3 +144,6 @@ vite.config.ts.timestamp-*
 
 # Raw sound assets (deployed copies live in public/sounds/)
 Deadlock_Sounds/
+
+# graphify knowledge graph (local navigation aid, regenerates from code)
+graphify-out/
