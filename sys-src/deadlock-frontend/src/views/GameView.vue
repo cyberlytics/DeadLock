@@ -15,6 +15,17 @@
       :rounds-completed="roundsCompleted"
       :total-rounds="ROUNDS_TO_WIN"
     />
+    <!--
+      Timer-HUD: sichtbar in der eigenen Angreifer-Phase UND beim wartenden
+      Spectator-Spieler, der dem Gegner zuschaut. In der eigenen Defender-
+      Phase nie (Defender hat kein Zeitlimit). timerSeconds == null bedeutet
+      "kein Timer aktiv" und versteckt das HUD ebenfalls.
+    -->
+    <PhaseTimerHUD
+      v-if="timerSeconds !== null && phase !== 'defender'"
+      class="timer-overlay"
+      :seconds="timerSeconds"
+    />
     <LivesHUD
       v-if="livesTotal > 0"
       class="lives-overlay"
@@ -82,12 +93,13 @@ import { ref, nextTick, onUnmounted, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MapSelection from '@/components/MapSelection.vue'
 import RoundProgressHUD from '@/components/RoundProgressHUD.vue'
+import PhaseTimerHUD from '@/components/PhaseTimerHUD.vue'
 import LivesHUD from '@/components/LivesHUD.vue'
 import WeaponHUD from '@/components/WeaponHUD.vue'
 import { GameEngine, ROUNDS_TO_WIN } from '@/game/GameEngine'
 import type { GameHudUpdate } from '@/game/GameEngine'
 import { useLobbyStore } from '@/stores/lobby'
-import type { ReplayData, DefenderReplayData, WeaponKind } from '@/game/types'
+import type { ReplayData, DefenderReplayData, WeaponKind, AttackerRoundOutcome, EffectEvent } from '@/game/types'
 import type { WeaponState } from '@/game/defender/weapon-selection'
 
 const route = useRoute()
@@ -107,6 +119,7 @@ const phase = ref<'attacker' | 'defender' | 'transition'>('attacker')
 const weaponState = ref<WeaponState | null>(null)
 const livesRemaining = ref(0)
 const livesTotal = ref(0)
+const timerSeconds = ref<number | null>(null)
 const hitFlashing = ref(false)
 
 let engine: GameEngine | null = null
@@ -196,6 +209,7 @@ function handleRestart() {
   weaponState.value = null
   livesRemaining.value = 0
   livesTotal.value = 0
+  timerSeconds.value = null
   hitFlashing.value = false
   gameKey.value++  // forces Vue to unmount/remount game-container, giving PixiJS a fresh canvas
 
@@ -221,22 +235,29 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
   const lobby = useLobbyStore()
   engine.runAttackerRound(
     defenderReplays,
-    (replay: ReplayData) => {
-      roundsCompleted.value++
+    (replay: ReplayData, outcome: AttackerRoundOutcome) => {
       onHud({ phase: 'transition' })
-      if (roundsCompleted.value >= ROUNDS_TO_WIN) {
-        lobby.emitGameOver('attacker')
-        gameOverWinner.value = 'attacker'
-        return
+      // Timeout-Runden zählen nicht als gewonnen — das Teil-Replay geht trotzdem
+      // an den Verteidiger.
+      if (outcome === 'goal') {
+        roundsCompleted.value++
+        if (roundsCompleted.value >= ROUNDS_TO_WIN) {
+          lobby.emitGameOver('attacker')
+          gameOverWinner.value = 'attacker'
+          return
+        }
       }
       lobby.emitAttackerReplay(replay)
       const spectator = engine!.startSpectator(replay)
       lobby.onLiveFrame(({ x, y, facing }) => spectator.updateLiveFrame(x, y, facing))
       lobby.onLiveShot(({ startX, startY, vx, vy }) => spectator.addLiveShotArrow(startX, startY, vx, vy))
+      // Der Gegner ist jetzt als Defender am Zug — empfange seine Effekte und spiele sie ab.
+      lobby.onLiveEffect((e: EffectEvent) => spectator.playEffect(e))
       lobby.waitForDefenderReply(({ defReplay }) => {
         spectator.stop()
         lobby.offLiveFrame()
         lobby.offLiveShot()
+        lobby.offLiveEffect()
         engine!.showYourTurn(() => runAttackerLoop([...defenderReplays, defReplay]))
       })
     },
@@ -246,6 +267,8 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
     },
     (x, y, facing) => lobby.emitLiveFrame({ x, y, facing }),
     (hud) => onHud({ phase: 'attacker', attacker: hud }),
+    (e: EffectEvent) => lobby.emitLiveEffect(e),
+    (s: number) => lobby.emitLiveTimer(s),
   )
 }
 
@@ -257,9 +280,15 @@ function runDefenderLoop() {
   onHud({ phase: 'transition' })
   const spectator = engine.startSpectator(null)
   lobby.onLiveFrame(({ x, y, facing }) => spectator.updateLiveFrame(x, y, facing))
+  // Während des Wartens ist der Gegner als Angreifer am Zug — empfange Effekte + Timer.
+  lobby.onLiveEffect((e: EffectEvent) => spectator.playEffect(e))
+  lobby.onLiveTimer((s: number) => { timerSeconds.value = s })
   lobby.waitForAttackerReplay((replay: unknown) => {
     spectator.stop()
     lobby.offLiveFrame()
+    lobby.offLiveEffect()
+    lobby.offLiveTimer()
+    timerSeconds.value = null
     if (!engine) return
     engine.showYourTurn(() => {
       if (!engine) return
@@ -273,6 +302,7 @@ function runDefenderLoop() {
         (x, y, facing) => lobby.emitLiveFrame({ x, y, facing }),
         (startX, startY, vx, vy) => lobby.emitLiveShot({ startX, startY, vx, vy }),
         (hud) => onHud({ phase: 'defender', defender: hud }),
+        (e: EffectEvent) => lobby.emitLiveEffect(e),
       )
     })
   })
@@ -296,16 +326,19 @@ function onHud(s: GameHudUpdate) {
   phase.value = s.phase
   if (s.phase === 'transition') {
     weaponState.value = null
+    timerSeconds.value = null
     return
   }
   if (s.defender) {
     weaponState.value     = s.defender.weapons
     livesRemaining.value  = s.defender.lives.remaining
     livesTotal.value      = s.defender.lives.total
+    timerSeconds.value    = null
   } else if (s.attacker) {
     weaponState.value     = null
     livesRemaining.value  = s.attacker.lives.remaining
     livesTotal.value      = s.attacker.lives.total
+    timerSeconds.value    = s.attacker.timerSeconds
   }
 }
 
@@ -337,6 +370,14 @@ canvas {
 .hud-overlay {
   position: absolute;
   top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.timer-overlay {
+  position: absolute;
+  top: 84px;
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;

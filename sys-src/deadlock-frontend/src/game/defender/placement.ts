@@ -1,6 +1,5 @@
 import {
   TileType,
-  OBSTACLE_RANGE_TILES,
   TILE_SIZE,
   PLAYER_W,
   PLAYER_H,
@@ -11,6 +10,7 @@ import type {
   ArrowPlacement,
   TrapPlacement,
   ObstaclePlacement,
+  TileTypeValue,
 } from '../types'
 
 export type TileCoord = { tileX: number; tileY: number }
@@ -27,12 +27,16 @@ export type PlacementInput =
  * Start- und Zielfeld sind ebenfalls gesperrt, damit der Angreifer beim Spawn
  * bzw. am Ziel nicht zwangsläufig Schaden nimmt.
  * Pfeile blockieren keine Tiles — sie sollten daher nicht in `occupied` enthalten sein.
+ *
+ * Waffen-spezifische Zusatzregel: Fallen ('trap') dürfen nur auf einem AIR-Tile
+ * platziert werden, unter dem sich ein SOLID- oder PLATFORM-Tile befindet.
  */
 export function isValidPlacement(
   map: TileMapData,
   tileX: number,
   tileY: number,
   occupied: ReadonlyArray<TileCoord>,
+  kind?: WeaponKind,
 ): boolean {
   if (tileX < 0 || tileY < 0) return false
   if (tileX >= map.width || tileY >= map.height) return false
@@ -44,24 +48,24 @@ export function isValidPlacement(
   if (tileX === map.startX && tileY === map.startY) return false
   if (tileX === map.goalX  && tileY === map.goalY)  return false
 
+  if (kind === 'trap') {
+    const below = (map.tiles[tileY + 1]?.[tileX] ?? TileType.AIR) as TileTypeValue
+    if (below !== TileType.SOLID && below !== TileType.PLATFORM) return false
+  }
+
   return !occupied.some((t) => t.tileX === tileX && t.tileY === tileY)
 }
 
 /**
  * Tiles, die eine Platzierung für die Phase belegt (für Validierung weiterer Klicks).
  * - Falle: das eine Tile, auf dem sie liegt.
- * - Hindernis: Anker + alle Tiles, die der Block beim Oszillieren überstreicht.
- * - Pfeil: keine — der Pfeil verlässt die Tile sofort.
+ * - Hindernis: nur das Anker-Tile — der Schwingungsbereich ist Bewegung, keine Belegung.
+ *   Dadurch können Fallen im Bereich über dem Block platziert werden.
+ * - Pfeil: keine — der Pfeil verlässt das Tile sofort.
  */
 export function getOccupiedTiles(p: PlacementInput): TileCoord[] {
-  if (p.kind === 'arrow')    return []
-  if (p.kind === 'trap')     return [{ tileX: p.tileX, tileY: p.tileY }]
-  // Obstacle: vom Anker tileY bis tileY + OBSTACLE_RANGE_TILES (inkl.) — vertikal nach unten
-  const tiles: TileCoord[] = []
-  for (let dy = 0; dy <= OBSTACLE_RANGE_TILES; dy++) {
-    tiles.push({ tileX: p.tileX, tileY: p.tileY + dy })
-  }
-  return tiles
+  if (p.kind === 'arrow') return []
+  return [{ tileX: p.tileX, tileY: p.tileY }]
 }
 
 // Bei Bedarf vom Aufrufer importierbarer Helper, der eine bestehende Liste von Platzierungen
@@ -96,14 +100,12 @@ export function defenderTrapSpawnTile(defX: number, defY: number): TileCoord {
 }
 
 /**
- * Anker-Tile für ein Hindernis, das auf das Verteidiger-Tile aufschlägt:
- * gleiche Spalte, OBSTACLE_RANGE_TILES Reihen höher. Im untersten Punkt
- * der Oszillation deckt der Block dann genau das Verteidiger-Tile ab —
- * d.h. die Block-Unterkante schlägt am Boden dieses Tiles auf.
+ * Anker-Tile für ein Hindernis: das Tile, auf dem der Verteidiger steht.
+ * Der Block startet hier und schwingt nach oben (OBSTACLE_RANGE_TILES Tiles).
+ * Der Slam-Moment ist die Rückkehr an diesen Anker.
  */
 export function defenderObstacleAnchorTile(defX: number, defY: number): TileCoord {
-  const stand = pixelToTile(defX + PLAYER_W / 2, defY + PLAYER_H / 2, TILE_SIZE)
-  return { tileX: stand.tileX, tileY: stand.tileY - OBSTACLE_RANGE_TILES }
+  return pixelToTile(defX + PLAYER_W / 2, defY + PLAYER_H / 2, TILE_SIZE)
 }
 
 // Nur zur Vollständigkeit: gibt die Anzeige-Reihenfolge der Waffen im HUD wieder

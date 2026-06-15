@@ -1,5 +1,6 @@
 import { Application } from 'pixi.js'
-import type { TileMapData, ReplayData, DefenderReplayData } from './types'
+import type { TileMapData, ReplayData, DefenderReplayData, AttackerRoundOutcome, EffectEvent } from './types'
+import { ATTACKER_TIME_LIMIT_MS } from './types'
 import { savedMapToTileMapData } from '@/api/maps-api'
 import { AttackerScene } from './scenes/AttackerScene'
 import type { AttackerHudUpdate } from './scenes/AttackerScene'
@@ -101,12 +102,16 @@ export class GameEngine {
       this.defenderReplays,
       this.matchLives,
       this.recordHit,
-      (attackerReplay) => {
+      (attackerReplay, outcome) => {
         attackerScene.destroy()
-        this.roundsCompleted++
-        this.onProgress?.(this.roundsCompleted)
+        // Timeout-Runden zählen nicht als gewonnen — das Teil-Replay geht trotzdem
+        // an den Verteidiger.
+        if (outcome === 'goal') {
+          this.roundsCompleted++
+          this.onProgress?.(this.roundsCompleted)
+        }
 
-        if (this.roundsCompleted >= ROUNDS_TO_WIN) {
+        if (outcome === 'goal' && this.roundsCompleted >= ROUNDS_TO_WIN) {
           this.showWinScreen('attacker')
         } else {
           // Phasen-Wechsel: HUDs sollen sich nicht mehr auf die alte Phase beziehen,
@@ -124,6 +129,7 @@ export class GameEngine {
       },
       undefined,
       (hud) => this.onHud?.({ phase: 'attacker', attacker: hud }),
+      ATTACKER_TIME_LIMIT_MS,
     )
     attackerScene.mount()
   }
@@ -181,10 +187,12 @@ export class GameEngine {
 
   runAttackerRound(
     defenderReplays: DefenderReplayData[],
-    onGoal: (replay: ReplayData) => void,
+    onGoal: (replay: ReplayData, outcome: AttackerRoundOutcome) => void,
     onHit: () => void,
     onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
     onHudUpdate?: (s: AttackerHudUpdate) => void,
+    onEffect?: (e: EffectEvent) => void,
+    onTimerTick?: (seconds: number) => void,
   ) {
     if (!this.mapData) return
     const scene = new AttackerScene(
@@ -193,10 +201,13 @@ export class GameEngine {
       defenderReplays,
       this.matchLives,
       this.recordHit,
-      (replay) => { scene.destroy(); onGoal(replay) },
+      (replay, outcome) => { scene.destroy(); onGoal(replay, outcome) },
       () => { scene.destroy(); onHit() },
       onLiveFrame,
       onHudUpdate,
+      ATTACKER_TIME_LIMIT_MS,
+      onEffect,
+      onTimerTick,
     )
     scene.mount()
   }
@@ -207,6 +218,7 @@ export class GameEngine {
     onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
     onLiveShot?: (startX: number, startY: number, vx: number, vy: number) => void,
     onHudUpdate?: (s: DefenderHudUpdate) => void,
+    onEffect?: (e: EffectEvent) => void,
   ) {
     if (!this.mapData) return
     const scene = new DefenderScene(
@@ -218,6 +230,7 @@ export class GameEngine {
       onLiveFrame,
       onLiveShot,
       onHudUpdate,
+      onEffect,
     )
     scene.mount()
   }
@@ -225,14 +238,20 @@ export class GameEngine {
   startSpectator(attackerReplay: ReplayData | null): {
     updateLiveFrame: (x: number, y: number, facing: 1 | -1) => void
     addLiveShotArrow: (startX: number, startY: number, vx: number, vy: number) => void
+    playEffect: (e: EffectEvent) => void
     stop: () => void
   } {
-    if (!this.mapData) return { updateLiveFrame: () => {}, addLiveShotArrow: () => {}, stop: () => {} }
+    if (!this.mapData) {
+      return {
+        updateLiveFrame: () => {}, addLiveShotArrow: () => {}, playEffect: () => {}, stop: () => {},
+      }
+    }
     const scene = new SpectatorScene(this.app, this.mapData, attackerReplay)
     scene.mount()
     return {
       updateLiveFrame: (x, y, facing) => scene.updateLiveFrame(x, y, facing),
       addLiveShotArrow: (startX, startY, vx, vy) => scene.addLiveShotArrow(startX, startY, vx, vy),
+      playEffect: (e) => scene.playEffect(e),
       stop: () => scene.destroy(),
     }
   }
