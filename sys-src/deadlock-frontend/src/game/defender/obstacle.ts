@@ -70,6 +70,15 @@ export function obstacleSlammedBetween(
   return k1 > k0 && k1 >= 1
 }
 
+export function ghostHitByObstacles(
+  placements: ObstaclePlacement[],
+  ghostX: number,
+  ghostY: number,
+  elapsedMs: number,
+): boolean {
+  return placements.some((p) => intersectsObstacle(p, ghostX, ghostY, elapsedMs))
+}
+
 export type ObstacleContactSide = 'none' | 'top' | 'bottom' | 'horizontal'
 
 /**
