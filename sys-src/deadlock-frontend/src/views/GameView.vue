@@ -15,6 +15,10 @@
       :rounds-completed="roundsCompleted"
       :total-rounds="ROUNDS_TO_WIN"
     />
+    <PhaseHUD
+      class="phase-overlay"
+      :phase="phaseLabel"
+    />
     <LivesHUD
       v-if="livesTotal > 0"
       class="lives-overlay"
@@ -78,14 +82,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick, onUnmounted, shallowRef, watch } from 'vue'
+import { ref, computed, nextTick, onUnmounted, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MapSelection from '@/components/MapSelection.vue'
 import RoundProgressHUD from '@/components/RoundProgressHUD.vue'
+import PhaseHUD from '@/components/PhaseHUD.vue'
 import LivesHUD from '@/components/LivesHUD.vue'
 import WeaponHUD from '@/components/WeaponHUD.vue'
 import { GameEngine, ROUNDS_TO_WIN } from '@/game/GameEngine'
-import type { GameHudUpdate } from '@/game/GameEngine'
+import type { GameHudUpdate, GameHudPhase } from '@/game/GameEngine'
 import { useLobbyStore } from '@/stores/lobby'
 import type { ReplayData, DefenderReplayData, WeaponKind } from '@/game/types'
 import type { WeaponState } from '@/game/defender/weapon-selection'
@@ -108,6 +113,13 @@ const weaponState = ref<WeaponState | null>(null)
 const livesRemaining = ref(0)
 const livesTotal = ref(0)
 const hitFlashing = ref(false)
+
+// Label shown by PhaseHUD. Online clients keep a fixed role for the whole match,
+// so the label must stay visible even while spectating the opponent (when `phase`
+// is briefly 'transition'). Local play alternates roles, so it follows `phase`.
+const phaseLabel = computed<GameHudPhase>(() =>
+  isOnline ? (useLobbyStore().myRole ?? 'transition') : phase.value,
+)
 
 let engine: GameEngine | null = null
 
@@ -368,6 +380,13 @@ canvas {
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
+}
+
+.phase-overlay {
+  position: absolute;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 .lives-overlay {
