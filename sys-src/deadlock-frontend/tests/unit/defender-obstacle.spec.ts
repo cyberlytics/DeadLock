@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   obstacleHitbox,
   intersectsObstacle,
+  ghostHitByObstacles,
   obstacleContactSide,
   obstacleSlammedBetween,
 } from '@/game/defender/obstacle'
@@ -162,5 +163,35 @@ describe('obstacleSlammedBetween', () => {
 
   it('does not fire at t=0 (start placement is not a slam)', () => {
     expect(obstacleSlammedBetween(placement, -1, 1)).toBe(false)
+  })
+})
+
+describe('ghostHitByObstacles', () => {
+  const ghostX = 4 * TILE_SIZE
+  const ghostY = 2 * TILE_SIZE - PLAYER_H + 1
+
+  it('returns true when the ghost overlaps any obstacle in the list', () => {
+    const placements = [
+      { timestamp: 0, tileX: 0, tileY: 10 },  // weit weg
+      { timestamp: 0, tileX: 4, tileY: 2 },    // trifft den Geist
+    ]
+    expect(ghostHitByObstacles(placements, ghostX, ghostY, 0)).toBe(true)
+  })
+
+  it('returns false when no obstacle overlaps the ghost', () => {
+    const placements = [
+      { timestamp: 0, tileX: 0, tileY: 10 },
+      { timestamp: 0, tileX: 8, tileY: 2 },
+    ]
+    expect(ghostHitByObstacles(placements, ghostX, ghostY, 0)).toBe(false)
+  })
+
+  it('returns false for an empty obstacle list', () => {
+    expect(ghostHitByObstacles([], ghostX, ghostY, 0)).toBe(false)
+  })
+
+  it('respects placement timestamp — obstacle not yet active does not count as a hit', () => {
+    const placements = [{ timestamp: 5_000, tileX: 4, tileY: 2 }]
+    expect(ghostHitByObstacles(placements, ghostX, ghostY, 4_999)).toBe(false)
   })
 })
