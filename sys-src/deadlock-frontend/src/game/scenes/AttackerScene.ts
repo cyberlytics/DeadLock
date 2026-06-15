@@ -1,4 +1,5 @@
 import { Application, Container, Graphics } from 'pixi.js'
+import { soundManager } from '@/utils/sound-manager'
 import type {
   TileMapData,
   ReplayData,
@@ -241,6 +242,18 @@ export class AttackerScene {
       const djEffect = doubleJumpEffect(prevMov, this.movState)
       if (djEffect) this.effects.playEffect(djEffect)
 
+      // Bewegungs-Sounds (aus prevMov abgeleitet, deckt Landung + Sprung + Double-Jump)
+      if (!prevMov.onGround && this.movState.onGround) {
+        if (prevMov.vy > 600) soundManager.play('landHard')
+        else soundManager.play('land')
+      }
+      if (prevMov.onGround && !this.movState.onGround && this.movState.vy < 0) {
+        soundManager.play('jump')
+      }
+      if (prevMov.boostAvailable && !this.movState.boostAvailable) {
+        soundManager.play('jump')
+      }
+
       this.frames.push({
         timestamp: this.elapsed,
         x: this.movState.x,
@@ -473,6 +486,7 @@ export class AttackerScene {
     this.lives = result.lives
     this.invulnTimer = HIT_INVULN_SECONDS
     this.emitHud()
+    soundManager.play('die')
     if (result.eliminated) {
       this.finishedByFailure = true
       const cd = new CountdownOverlay(this.app, 'TREFFER!', 2, () => this.onFail())
@@ -492,6 +506,8 @@ export class AttackerScene {
 
   private startCountdown() {
     this.goalReached = true
+    soundManager.play('goalReached')
+    soundManager.fadeOutMusic(1800)
     const goal = this.tileMap.goalPosition
     this.effects.playEffect({
       kind: 'goal-sparkle',

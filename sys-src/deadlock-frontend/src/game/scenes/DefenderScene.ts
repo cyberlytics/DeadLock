@@ -1,4 +1,5 @@
 import { Application, Container, Graphics } from 'pixi.js'
+import { soundManager } from '@/utils/sound-manager'
 import type {
   TileMapData,
   ReplayData,
@@ -248,6 +249,7 @@ export class DefenderScene {
   }
 
   private placeArrow(tileX: number, tileY: number) {
+    soundManager.play('arrow')
     const direction = this.defMovState.facing
     const placement: ArrowPlacement = {
       timestamp: this.defElapsed,
@@ -272,6 +274,7 @@ export class DefenderScene {
   }
 
   private placeTrap(tileX: number, tileY: number) {
+    soundManager.play('trap')
     const placement: TrapPlacement = { timestamp: this.defElapsed, tileX, tileY }
     this.trapPlacements.push(placement)
     const graphic = drawTrapGraphic(tileX, tileY)
@@ -285,6 +288,7 @@ export class DefenderScene {
   }
 
   private placeObstacle(tileX: number, tileY: number) {
+    soundManager.play('block')
     const placement: ObstaclePlacement = { timestamp: this.defElapsed, tileX, tileY }
     this.obstaclePlacements.push(placement)
     const graphic = drawObstacleGraphic()
@@ -350,7 +354,11 @@ export class DefenderScene {
       this.updateObstacleGraphics()
       this.updatePreview()
 
-      if (this.ghostHitByTrap()) this.finish()
+      if (this.ghostHitByTrap()) {
+        soundManager.play('ghostHit')
+        soundManager.play('ghostDie')
+        this.finish()
+      }
       if (!this.finished && ghostCrushedByObstacles(
         this.obstaclePlacements, this.ghostFrame.x, this.ghostFrame.y, this.defElapsed,
         (tx, ty) => this.tileMap.isSolid(tx, ty),
@@ -358,7 +366,10 @@ export class DefenderScene {
 
       // Phase endet, wenn das Angreifer-Replay komplett abgespielt ist
       // oder der Geist vorher von Pfeil/Falle getroffen wurde (siehe updateArrows / ghostHitByTrap).
-      if (!this.finished && this.replayElapsed >= this.replay.duration) this.finish()
+      if (!this.finished && this.replayElapsed >= this.replay.duration) {
+        soundManager.play('defenderLoses')
+        this.finish()
+      }
     }
 
     // Kamera + Shake-Versatz jeden Frame anwenden — auch nach Phasenende,
@@ -458,7 +469,11 @@ export class DefenderScene {
       return true
     })
 
-    if (ghostHit && !this.finished) this.finish()
+    if (ghostHit && !this.finished) {
+      soundManager.play('ghostHit')
+      soundManager.play('ghostDie')
+      this.finish()
+    }
   }
 
   private updateObstacleGraphics() {

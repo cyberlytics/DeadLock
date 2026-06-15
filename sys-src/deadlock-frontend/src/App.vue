@@ -6,9 +6,22 @@
 import { onMounted } from 'vue';
 import { RouterView } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
+import { soundManager } from '@/utils/sound-manager';
 
 const auth = useAuthStore();
-onMounted(() => { auth.fetchMe(); });
+
+function onFirstInteraction() {
+  soundManager.handleFirstUserInteraction();
+  window.removeEventListener('pointerdown', onFirstInteraction);
+  window.removeEventListener('keydown', onFirstInteraction);
+}
+
+onMounted(() => {
+  auth.fetchMe();
+  soundManager.preload();
+  window.addEventListener('pointerdown', onFirstInteraction);
+  window.addEventListener('keydown', onFirstInteraction);
+});
 </script>
 
 <style>

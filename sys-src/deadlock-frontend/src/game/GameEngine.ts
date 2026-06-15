@@ -1,4 +1,5 @@
 import { Application } from 'pixi.js'
+import { soundManager } from '@/utils/sound-manager'
 import type { TileMapData, ReplayData, DefenderReplayData, AttackerRoundOutcome, EffectEvent } from './types'
 import { ATTACKER_TIME_LIMIT_MS } from './types'
 import { savedMapToTileMapData } from '@/api/maps-api'
@@ -114,6 +115,7 @@ export class GameEngine {
         if (outcome === 'goal' && this.roundsCompleted >= ROUNDS_TO_WIN) {
           this.showWinScreen('attacker')
         } else {
+          soundManager.play('roundWin')
           // Phasen-Wechsel: HUDs sollen sich nicht mehr auf die alte Phase beziehen,
           // solange der Countdown läuft.
           this.onHud?.({ phase: 'transition' })
@@ -175,6 +177,8 @@ export class GameEngine {
         this.matchLives = createLives()
         this.onProgress?.(0)
         screen.destroy()
+        soundManager.stopMusic()
+        this.onHud?.({ phase: 'transition' })
         this.startAttackerPhase()
       },
       () => {

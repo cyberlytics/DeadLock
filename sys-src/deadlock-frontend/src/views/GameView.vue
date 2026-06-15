@@ -52,6 +52,29 @@
         {{ waitingMessage }}
       </p>
     </div>
+    <!-- ESC Pause Menu -->
+    <div v-if="paused" class="pause-overlay" @click.self="paused = false">
+      <div class="pause-card">
+        <div class="pause-title">PAUSE</div>
+        <div class="pause-section">
+          <div class="pause-row">
+            <span class="pause-label">Musik</span>
+            <div class="tweak-toggle" :class="{ on: soundSettings.musicOn }" @click="onPauseMusicToggle"></div>
+          </div>
+          <div class="pause-row pause-row--col">
+            <span class="pause-label">SFX-Lautstärke</span>
+            <input class="pause-slider" type="range" min="0" max="100" :value="soundSettings.sfxVolume" @input="onPauseSfx" />
+          </div>
+          <div class="pause-row pause-row--col">
+            <span class="pause-label">Musik-Lautstärke</span>
+            <input class="pause-slider" type="range" min="0" max="100" :value="soundSettings.musicVolume" @input="onPauseMusic" />
+          </div>
+        </div>
+        <button class="pause-btn pause-btn--resume" @click="paused = false">Weiter spielen →</button>
+        <button class="pause-btn pause-btn--exit" @click="onGameOverExit">← Zum Hauptmenü</button>
+      </div>
+    </div>
+
     <div
       v-if="gameOverWinner"
       class="waiting-overlay game-over-overlay"
@@ -89,7 +112,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick, onUnmounted, shallowRef, watch } from 'vue'
+import { ref, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MapSelection from '@/components/MapSelection.vue'
 import RoundProgressHUD from '@/components/RoundProgressHUD.vue'
@@ -100,6 +123,8 @@ import { GameEngine, ROUNDS_TO_WIN } from '@/game/GameEngine'
 import type { GameHudUpdate } from '@/game/GameEngine'
 import { useLobbyStore } from '@/stores/lobby'
 import type { ReplayData, DefenderReplayData, WeaponKind, AttackerRoundOutcome, EffectEvent } from '@/game/types'
+import { soundManager } from '@/utils/sound-manager'
+import { useSoundSettings } from '@/composables/useSoundSettings'
 import type { WeaponState } from '@/game/defender/weapon-selection'
 
 const route = useRoute()
@@ -124,6 +149,34 @@ const hitFlashing = ref(false)
 
 let engine: GameEngine | null = null
 
+const paused = ref(false)
+
+const {
+  settings: soundSettings,
+  load: soundLoad,
+  apply: soundApply,
+  toggleMusic,
+  onSfxVolume: onPauseSfx,
+  onMusicVolume: onPauseMusic,
+} = useSoundSettings()
+
+function onPauseMusicToggle() {
+  toggleMusic(() => {
+    if (phase.value === 'defender') soundManager.playMusic('defender')
+    else soundManager.playMusic('attacker', 18)
+  })
+}
+
+function onEscKey(e: KeyboardEvent) {
+  if (e.key === 'Escape' && !gameOverWinner.value) paused.value = !paused.value
+}
+
+onMounted(() => {
+  soundLoad()
+  soundApply()
+  window.addEventListener('keydown', onEscKey)
+})
+
 // ── Local mode ─────────────────────────────────────────────────────────────
 
 if (!isOnline) {
@@ -139,9 +192,11 @@ async function initLocalGame(mapId: string) {
   engine = new GameEngine(canvasRef.value)
   await engine.init()
   await engine.loadMap(mapId)
+  soundManager.play('gameStart')
+  soundManager.playMusic('attacker', 18)
   engine.start(
     (n) => { roundsCompleted.value = n },
-    () => { router.push('/') },
+    () => { soundManager.stopMusic(); router.push('/') },
     onHud,
   )
 }
@@ -226,6 +281,8 @@ async function startOnlineGame(mapId: string) {
   await engine.init()
   await engine.loadMap(mapId)
   waitingMessage.value = null
+  soundManager.play('gameStart')
+  soundManager.playMusic('attacker', 18)
 }
 
 // ── Online attacker loop ───────────────────────────────────────────────────
@@ -244,6 +301,8 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
         if (roundsCompleted.value >= ROUNDS_TO_WIN) {
           lobby.emitGameOver('attacker')
           gameOverWinner.value = 'attacker'
+          soundManager.stopMusic()
+          soundManager.play('matchWin')
           return
         }
       }
@@ -264,6 +323,8 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
     () => {
       lobby.emitGameOver('defender')
       gameOverWinner.value = 'defender'
+      soundManager.stopMusic()
+      soundManager.play('matchLose')
     },
     (x, y, facing) => lobby.emitLiveFrame({ x, y, facing }),
     (hud) => onHud({ phase: 'attacker', attacker: hud }),
@@ -292,6 +353,7 @@ function runDefenderLoop() {
     if (!engine) return
     engine.showYourTurn(() => {
       if (!engine) return
+      soundManager.playMusic('defender')
       engine.runDefenderRound(
         replay as ReplayData,
         (defReplay, defenderWon) => {
@@ -315,6 +377,7 @@ function onRestartVoteClick() {
 }
 
 function onGameOverExit() {
+  soundManager.stopMusic()
   const lobby = useLobbyStore()
   lobby.disconnect()
   router.push('/')
@@ -323,7 +386,10 @@ function onGameOverExit() {
 // ── HUD callbacks (local mode) ──────────────────────────────────────────────
 
 function onHud(s: GameHudUpdate) {
+  const prev = phase.value
   phase.value = s.phase
+  if (s.phase === 'defender' && prev !== 'defender') soundManager.playMusic('defender')
+  if (s.phase === 'attacker'  && prev !== 'attacker')  soundManager.playMusic('attacker', 18)
   if (s.phase === 'transition') {
     weaponState.value = null
     timerSeconds.value = null
@@ -353,10 +419,73 @@ function onWeaponSelect(kind: WeaponKind) {
   engine?.selectWeapon(kind)
 }
 
-onUnmounted(() => engine?.destroy())
+onUnmounted(() => {
+  engine?.destroy()
+  window.removeEventListener('keydown', onEscKey)
+  soundManager.stopMusic()
+})
 </script>
 
 <style scoped>
+/* ── Pause Menu ─────────────────────────────────────────────────────────── */
+.pause-overlay {
+  position: fixed; inset: 0; z-index: 80;
+  background: rgba(26, 26, 24, 0.85);
+  display: flex; align-items: center; justify-content: center;
+}
+.pause-card {
+  background: #2C2C2A; border: 3px solid #F0EDE6;
+  padding: 40px 48px; min-width: 320px; position: relative;
+}
+.pause-card::after {
+  content: ''; position: absolute; bottom: -7px; right: -7px;
+  width: 100%; height: 100%; border: 3px solid #1D9E75; z-index: -1;
+}
+.pause-title {
+  font-size: 28px; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: #F0EDE6; margin-bottom: 28px;
+}
+.pause-section { margin-bottom: 28px; }
+.pause-row {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 16px; gap: 12px;
+}
+.pause-row--col { flex-direction: column; align-items: flex-start; gap: 8px; }
+.pause-label {
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  color: #9B9891; letter-spacing: 0.18em; text-transform: uppercase;
+}
+.pause-slider {
+  width: 100%; accent-color: #1D9E75; cursor: pointer;
+}
+.tweak-toggle {
+  width: 36px; height: 20px; border: 2px solid #9B9891;
+  background: transparent; cursor: pointer; position: relative;
+  flex-shrink: 0; transition: border-color 0.15s;
+}
+.tweak-toggle.on { border-color: #1D9E75; }
+.tweak-toggle::after {
+  content: ''; position: absolute; top: 2px; left: 2px;
+  width: 12px; height: 12px; background: #9B9891;
+  transition: left 0.15s, background 0.15s;
+}
+.tweak-toggle.on::after { left: 18px; background: #1D9E75; }
+.pause-btn {
+  display: block; width: 100%; margin-top: 10px;
+  font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase; padding: 13px;
+  border: 3px solid; cursor: pointer; transition: background 0.12s, color 0.12s;
+}
+.pause-btn--resume {
+  border-color: #1D9E75; background: #1D9E75; color: #2C2C2A;
+}
+.pause-btn--resume:hover { background: transparent; color: #1D9E75; }
+.pause-btn--exit {
+  border-color: #9B9891; background: transparent; color: #9B9891;
+}
+.pause-btn--exit:hover { background: #9B9891; color: #2C2C2A; }
+
+/* ── Game container ─────────────────────────────────────────────────────── */
 .game-container {
   position: fixed; inset: 0;
   background: #1A1A18;

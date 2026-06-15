@@ -322,6 +322,20 @@ cd sys-src/deadlock-frontend && npm run dev
 cd sys-src/deadlock-backend  && npm run dev
 ```
 
+> **Docker dev caveat — only `src/` is live-mounted.** The compose dev setup
+> volume-mounts `sys-src/deadlock-frontend/src` (and the backend `src`) into the
+> container, so edits there hot-reload via Vite. Everything **outside `src/`** —
+> notably `public/` (sound files, fonts, static assets), `package.json`,
+> `index.html`, `vite.config.ts`, `eslint.config.js` — is baked into the image at
+> build time and is **not** picked up by a reload or HMR. After changing any of
+> those, rebuild the image:
+> ```bash
+> docker compose up -d --build frontend   # (or `backend`)
+> ```
+> Symptom of a stale image: a missing `public/` asset (e.g. `/sounds/*.wav`) is
+> served as the SPA fallback `index.html` with HTTP 200, so it silently fails to
+> load (audio decode fails → no sound) instead of 404-ing.
+
 <!-- TBD: add concrete ports, env-var template path, seed-data instructions once Sprint 0 settles them -->
 
 ---
