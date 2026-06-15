@@ -28,7 +28,11 @@ import type { MovementState } from '../physics/Movement'
 import { PlayerSprite } from '../player/PlayerSprite'
 import type { LivesState } from '../defender/lives'
 import { intersectsTrap } from '../defender/trap'
-import { obstacleContactSide, obstacleHitbox, obstacleSlammedBetween } from '../defender/obstacle'
+import {
+  obstacleContactSide,
+  obstacleHitbox,
+  obstacleSlammedBetween,
+} from '../defender/obstacle'
 import { drawTrapGraphic, drawObstacleGraphic } from '../defender/sprites'
 import { EffectsLayer } from '../effects/EffectsLayer'
 import { computeCameraPosition } from './camera'
@@ -410,9 +414,13 @@ export class AttackerScene {
   }
 
   /**
-   * Obstacle ist nur von unten gefährlich (Crush). Von oben dient es als
-   * mitfahrende Plattform — der Spieler wird auf die Oberkante gesnappt und
-   * fährt mit Auf/Ab. Seiten- und Kein-Kontakt bleiben folgenlos.
+   * Obstacle-Kollision:
+   * - 'top'  (Spieler oben drauf): Block als Plattform — snap auf Oberkante.
+   *          Wird der Spieler dabei gegen eine Decken-Kachel gedrückt → Crush.
+   * - 'bottom' (Block über Spieler): Block drückt Spieler nach unten.
+   *          Steht der Spieler bereits auf dem Boden → Crush.
+   * - 'horizontal': Block wirkt wie eine Wand — Spieler wird seitlich herausgeschoben,
+   *          kein Schaden.
    */
   private resolveObstacleContacts() {
     for (const ob of this.spawnedObstacles) {
@@ -420,18 +428,35 @@ export class AttackerScene {
         ob.placement, this.movState.x, this.movState.y, this.elapsed,
       )
       if (side === 'top') {
-        const box = obstacleHitbox(ob.placement, this.elapsed)
-        if (box) {
-          this.movState = {
-            ...this.movState,
-            y: box.y - PLAYER_H,
-            vy: 0,
-            onGround: true,
+        const box = obstacleHitbox(ob.placement, this.elapsed)!
+        const snappedY = box.y - PLAYER_H
+        this.movState = { ...this.movState, y: snappedY, vy: 0, onGround: true }
+        if (this.invulnTimer === 0) {
+          const headRow = Math.floor(snappedY / TILE_SIZE)
+          const colL = Math.floor(this.movState.x / TILE_SIZE)
+          const colR = Math.floor((this.movState.x + PLAYER_W - 1) / TILE_SIZE)
+          if (this.tileMap.isSolid(colL, headRow) || this.tileMap.isSolid(colR, headRow)) {
+            this.triggerHit()
+            return
           }
         }
-      } else if (side === 'bottom' && this.invulnTimer === 0) {
-        this.triggerHit()
-        return
+      } else if (side === 'bottom') {
+        const box = obstacleHitbox(ob.placement, this.elapsed)!
+        // Spieler-Kopf unter die Block-Unterkante drücken
+        this.movState = { ...this.movState, y: box.y + box.h, vy: Math.max(0, this.movState.vy) }
+        // Crush nur wenn Spieler vorher auf dem Boden stand (kann nicht ausweichen)
+        if (this.invulnTimer === 0 && this.movState.onGround) {
+          this.triggerHit()
+          return
+        }
+      } else if (side === 'horizontal') {
+        const box = obstacleHitbox(ob.placement, this.elapsed)!
+        const pcx = this.movState.x + PLAYER_W / 2
+        if (pcx <= box.x + box.w / 2) {
+          this.movState = { ...this.movState, x: box.x - PLAYER_W, vx: Math.min(0, this.movState.vx) }
+        } else {
+          this.movState = { ...this.movState, x: box.x + box.w, vx: Math.max(0, this.movState.vx) }
+        }
       }
     }
   }

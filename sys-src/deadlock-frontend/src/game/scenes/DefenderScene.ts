@@ -37,7 +37,7 @@ import {
   defenderTrapSpawnTile,
   defenderObstacleAnchorTile,
 } from '../defender/placement'
-import { obstacleHitbox, obstacleSlammedBetween, ghostHitByObstacles } from '../defender/obstacle'
+import { obstacleHitbox, obstacleSlammedBetween, ghostCrushedByObstacles } from '../defender/obstacle'
 import { intersectsTrap } from '../defender/trap'
 import { intersectsArrowPlayer } from '../defender/arrow'
 import { drawTrapGraphic, drawObstacleGraphic } from '../defender/sprites'
@@ -351,8 +351,9 @@ export class DefenderScene {
       this.updatePreview()
 
       if (this.ghostHitByTrap()) this.finish()
-      if (!this.finished && ghostHitByObstacles(
+      if (!this.finished && ghostCrushedByObstacles(
         this.obstaclePlacements, this.ghostFrame.x, this.ghostFrame.y, this.defElapsed,
+        (tx, ty) => this.tileMap.isSolid(tx, ty),
       )) this.finish()
 
       // Phase endet, wenn das Angreifer-Replay komplett abgespielt ist

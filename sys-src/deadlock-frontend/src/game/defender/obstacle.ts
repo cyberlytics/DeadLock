@@ -79,6 +79,44 @@ export function ghostHitByObstacles(
   return placements.some((p) => intersectsObstacle(p, ghostX, ghostY, elapsedMs))
 }
 
+/**
+ * Crush-Erkennung: Spieler/Geist wird nur dann getötet, wenn er zwischen dem
+ * Block und einer soliden Kachel eingequetscht wird.
+ * - 'bottom'-Kontakt (Block über Spieler): solider Boden unter den Füßen → crush
+ * - 'top'-Kontakt (Block unter Spieler): solide Decke über dem Kopf → crush
+ * - 'horizontal' oder kein Kontakt: kein Crush
+ */
+export function isObstacleCrush(
+  placement: ObstaclePlacement,
+  playerX: number,
+  playerY: number,
+  elapsedMs: number,
+  isSolid: (tx: number, ty: number) => boolean,
+): boolean {
+  const side = obstacleContactSide(placement, playerX, playerY, elapsedMs)
+  const colL = Math.floor(playerX / TILE_SIZE)
+  const colR = Math.floor((playerX + PLAYER_W - 1) / TILE_SIZE)
+  if (side === 'bottom') {
+    const footRow = Math.floor((playerY + PLAYER_H) / TILE_SIZE)
+    return isSolid(colL, footRow) || isSolid(colR, footRow)
+  }
+  if (side === 'top') {
+    const headRow = Math.floor(playerY / TILE_SIZE)
+    return isSolid(colL, headRow) || isSolid(colR, headRow)
+  }
+  return false
+}
+
+export function ghostCrushedByObstacles(
+  placements: ObstaclePlacement[],
+  ghostX: number,
+  ghostY: number,
+  elapsedMs: number,
+  isSolid: (tx: number, ty: number) => boolean,
+): boolean {
+  return placements.some((p) => isObstacleCrush(p, ghostX, ghostY, elapsedMs, isSolid))
+}
+
 export type ObstacleContactSide = 'none' | 'top' | 'bottom' | 'horizontal'
 
 /**
