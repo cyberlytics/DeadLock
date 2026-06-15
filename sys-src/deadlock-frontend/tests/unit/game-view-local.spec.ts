@@ -128,3 +128,27 @@ describe('GameView local mode — match submission', () => {
     expect(mockPush).toHaveBeenCalledWith('/')
   })
 })
+
+describe('GameView local mode — phase indicator', () => {
+  it('shows the current phase and switches to the defender label', async () => {
+    let onHud: ((s: { phase: string }) => void) | undefined
+    mockStart.mockImplementation((
+      _onProgress: unknown,
+      _onMainMenu: unknown,
+      hud: (s: { phase: string }) => void,
+    ) => {
+      onHud = hud
+    })
+
+    const wrapper = mount(GameView, { global: { plugins: [createPinia(), router] } })
+    await flushPromises()
+
+    onHud!({ phase: 'attacker' })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Angreifer')
+
+    onHud!({ phase: 'defender' })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Verteidiger')
+  })
+})

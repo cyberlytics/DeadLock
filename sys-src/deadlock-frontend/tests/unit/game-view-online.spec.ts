@@ -312,6 +312,41 @@ describe('GameView online mode – attacker round transitions', () => {
   })
 })
 
+// ── Phase indicator (fixed role per client) ────────────────────────────────
+
+describe('GameView online mode – phase indicator', () => {
+  it('keeps the attacker role label visible while spectating the defender turn', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    mockWaitForDefenderReply.mockImplementation(() => {/* hold: stay spectating */})
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    // Attacker reaches the goal → enters the transition/spectating state.
+    const [, onGoal] = mockRunAttackerRound.mock.calls[0] ?? []
+    onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Angreifer')
+    wrapper.unmount()
+  })
+
+  it('keeps the defender role label visible while spectating the attacker turn', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    mockWaitForAttackerReplay.mockImplementation(() => {/* hold: stay spectating */})
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Verteidiger')
+    wrapper.unmount()
+  })
+})
+
 // ── Live-shot streaming ────────────────────────────────────────────────────
 
 describe('GameView online mode – live-shot streaming', () => {
