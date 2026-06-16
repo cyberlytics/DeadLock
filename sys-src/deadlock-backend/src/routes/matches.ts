@@ -78,16 +78,24 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
     flagged,
   })
 
+  let attackerEloDelta = 0
+  let defenderEloDelta = 0
+
   if (!flagged) {
     const user = await UserModel.findById(req.userId)
     if (user) {
       const attackerWon = (p.rounds_won_attacker ?? 0) > (p.rounds_won_defender ?? 0)
       const defenderWon = (p.rounds_won_defender ?? 0) > (p.rounds_won_attacker ?? 0)
 
+      const newAttackerElo = updatedElo(user.attackerElo, user.attackerMatchesPlayed, attackerWon)
+      const newDefenderElo = updatedElo(user.defenderElo, user.defenderMatchesPlayed, defenderWon)
+      attackerEloDelta = newAttackerElo - user.attackerElo
+      defenderEloDelta = newDefenderElo - user.defenderElo
+
       await UserModel.findByIdAndUpdate(req.userId, {
         $set: {
-          attackerElo: updatedElo(user.attackerElo, user.attackerMatchesPlayed, attackerWon),
-          defenderElo: updatedElo(user.defenderElo, user.defenderMatchesPlayed, defenderWon),
+          attackerElo: newAttackerElo,
+          defenderElo: newDefenderElo,
         },
         $inc: {
           attackerMatchesPlayed: 1,
@@ -97,7 +105,7 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
     }
   }
 
-  res.status(201).json({ message: 'Created' })
+  res.status(201).json({ message: 'Created', attackerEloDelta, defenderEloDelta })
 })
 
 export default router
