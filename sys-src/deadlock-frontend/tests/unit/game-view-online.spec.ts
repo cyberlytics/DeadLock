@@ -37,10 +37,12 @@ const mockWaitForDefenderReply = vi.fn()
 const mockWaitForGameOver = vi.fn()
 const mockDisconnect = vi.fn()
 let mockMyRole: 'attacker' | 'defender' | null = null
+let mockIsRanked = false
 
 vi.mock('@/stores/lobby', () => ({
   useLobbyStore: () => ({
     get myRole() { return mockMyRole },
+    get isRanked() { return mockIsRanked },
     waitForGameStart: mockWaitForGameStart,
     emitMapSelected: mockEmitMapSelected,
     waitForAttackerReplay: mockWaitForAttackerReplay,
@@ -117,11 +119,17 @@ beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
   mockMyRole = null
+  mockIsRanked = false
   mockQuery.mode = 'online'
   mockQuery.lobby = 'ABC123'
   mockQuery.map = undefined
   mockStartSpectator.mockReturnValue(mockSpectatorHandle)
   mockShowYourTurn.mockImplementation((onDone: () => void) => onDone())
+  // Default: fetch returns ok:false so ELO block stays hidden unless explicitly mocked
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+    ok: false,
+    json: () => Promise.resolve({}),
+  }))
 })
 
 // ── Attacker role ──────────────────────────────────────────────────────────
@@ -525,7 +533,7 @@ describe('GameView online mode – game-over screen', () => {
     wrapper.unmount()
   })
 
-  it('shows the winner label in the game-over overlay', async () => {
+  it('shows "DU VERLIERST" in the game-over overlay when the opponent won', async () => {
     mockMyRole = 'defender'
     mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
     let gameOverCb!: (winner: string) => void
@@ -537,7 +545,7 @@ describe('GameView online mode – game-over screen', () => {
     gameOverCb?.('attacker')
     await flushPromises()
 
-    expect(wrapper.find('.game-over-overlay').text()).toMatch(/angreifer/i)
+    expect(wrapper.find('.game-over-overlay').text()).toMatch(/du verlierst/i)
     wrapper.unmount()
   })
 
@@ -932,6 +940,226 @@ describe('GameView online mode – round progress sync', () => {
 
     const hud = wrapper.findComponent({ name: 'RoundProgressHUD' })
     expect(hud.props('roundsCompleted')).toBe(2)
+    wrapper.unmount()
+  })
+})
+
+// ── Personal win/loss label ────────────────────────────────────────────────
+
+describe('GameView online mode – personal win/loss label', () => {
+  it('shows "DU GEWINNST" when attacker wins and player role is attacker', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let gameOverCb!: (winner: string) => void
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+    gameOverCb?.('attacker')
+    await flushPromises()
+
+    expect(wrapper.find('.game-over-overlay').text()).toMatch(/du gewinnst/i)
+    wrapper.unmount()
+  })
+
+  it('shows "DU VERLIERST" when attacker wins and player role is defender', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let gameOverCb!: (winner: string) => void
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    gameOverCb?.('attacker')
+    await flushPromises()
+
+    expect(wrapper.find('.game-over-overlay').text()).toMatch(/du verlierst/i)
+    wrapper.unmount()
+  })
+
+  it('shows "DU GEWINNST" when defender wins and player role is defender', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let gameOverCb!: (winner: string) => void
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    gameOverCb?.('defender')
+    await flushPromises()
+
+    expect(wrapper.find('.game-over-overlay').text()).toMatch(/du gewinnst/i)
+    wrapper.unmount()
+  })
+})
+
+// ── ELO delta display ──────────────────────────────────────────────────────
+
+describe('GameView online mode – ELO delta display', () => {
+  function mockRankedFetch(attackerEloDelta: number, attackerRank: number) {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ message: 'Created', attackerEloDelta, defenderEloDelta: -5 }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ attackerRank, defenderRank: 7, attackerElo: 1115, defenderElo: 992 }),
+      }),
+    )
+  }
+
+  it('shows ELO delta block after game-over in ranked mode (attacker role)', async () => {
+    mockIsRanked = true
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let gameOverCb!: (winner: string) => void
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+    mockRankedFetch(15, 12)
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+    gameOverCb?.('attacker')
+    await flushPromises()
+
+    expect(wrapper.find('.elo-delta').exists()).toBe(true)
+    expect(wrapper.find('.elo-delta').text()).toMatch(/\+15/i)
+    wrapper.unmount()
+  })
+
+  it('shows rank label after game-over in ranked mode', async () => {
+    mockIsRanked = true
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let gameOverCb!: (winner: string) => void
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+    mockRankedFetch(15, 12)
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+    gameOverCb?.('attacker')
+    await flushPromises()
+
+    expect(wrapper.find('.rank-label').exists()).toBe(true)
+    expect(wrapper.find('.rank-label').text()).toMatch(/rang 12/i)
+    wrapper.unmount()
+  })
+
+  it('does NOT show ELO delta block in non-ranked online mode', async () => {
+    mockIsRanked = false
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let gameOverCb!: (winner: string) => void
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    gameOverCb?.('attacker')
+    await flushPromises()
+
+    expect(wrapper.find('.elo-delta').exists()).toBe(false)
+    wrapper.unmount()
+  })
+})
+
+// ── Online match submission ────────────────────────────────────────────────
+
+describe('GameView online mode – online match submission', () => {
+  it('POSTs to /api/matches with mode: online when game:over arrives', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let gameOverCb!: (winner: string) => void
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, json: () => Promise.resolve({}) })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+    gameOverCb?.('attacker')
+    await flushPromises()
+
+    const postCall = fetchMock.mock.calls.find((c: unknown[]) => c[0] === '/api/matches')
+    expect(postCall).toBeDefined()
+    const body = JSON.parse((postCall![1] as { body: string }).body)
+    expect(body.mode).toBe('online')
+    wrapper.unmount()
+  })
+
+  it('does not POST if game starts but mapId is never set (edge case)', async () => {
+    mockMyRole = 'attacker'
+    // Deliberately do NOT call startOnlineGame (no waitForGameStart mock)
+    let gameOverCb!: (winner: string) => void
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    gameOverCb?.('attacker')
+    await flushPromises()
+
+    const postCall = fetchMock.mock.calls.find((c: unknown[]) => c[0] === '/api/matches')
+    expect(postCall).toBeUndefined()
+    wrapper.unmount()
+  })
+})
+
+// ── Ranked mode: no restart button ────────────────────────────────────────
+
+describe('GameView online mode – ranked: no restart button', () => {
+  function mountRankedGameOver(role: 'attacker' | 'defender') {
+    mockIsRanked = true
+    mockMyRole = role
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let gameOverCb!: (winner: string) => void
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+    const wrapper = mount(GameView, { attachTo: document.body })
+    return { wrapper, fireGameOver: (winner: string) => { gameOverCb?.(winner) } }
+  }
+
+  it('does NOT show restart button in ranked mode (attacker wins)', async () => {
+    const { wrapper, fireGameOver } = mountRankedGameOver('defender')
+    await flushPromises()
+    fireGameOver('attacker')
+    await flushPromises()
+
+    expect(wrapper.find('.restart-btn').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('does NOT show restart button in ranked mode (defender wins)', async () => {
+    const { wrapper, fireGameOver } = mountRankedGameOver('attacker')
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+    fireGameOver('defender')
+    await flushPromises()
+
+    expect(wrapper.find('.restart-btn').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('still shows restart button in non-ranked online mode', async () => {
+    mockIsRanked = false
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let gameOverCb!: (winner: string) => void
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    gameOverCb?.('attacker')
+    await flushPromises()
+
+    expect(wrapper.find('.restart-btn').exists()).toBe(true)
     wrapper.unmount()
   })
 })
