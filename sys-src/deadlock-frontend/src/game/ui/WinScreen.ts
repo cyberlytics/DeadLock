@@ -24,10 +24,7 @@ export class WinScreen {
     const sw = this.app.screen.width
     const sh = this.app.screen.height
 
-    // Verteidiger-Sieg = Angreifer hat alle Match-Leben verloren → aus Spielersicht "Game Over".
-    const accentColor = this.winner === 'attacker' ? 0x7F77DD : 0xE24B4A
-    const accentHex   = this.winner === 'attacker' ? '#7F77DD' : '#E24B4A'
-    const winnerText  = this.winner === 'attacker' ? 'ANGREIFER GEWINNT' : 'GAME OVER'
+    const winnerText = this.winner === 'attacker' ? 'ANGREIFER GEWINNT' : 'GAME OVER'
 
     this.container = new Container()
 
@@ -36,24 +33,29 @@ export class WinScreen {
     bg.rect(0, 0, sw, sh).fill({ color: 0x000000, alpha: 0.80 })
     this.container.addChild(bg)
 
-    // Panel
     const panelW = 420
     const panelH = 280
     const px = (sw - panelW) / 2
     const py = (sh - panelH) / 2
 
+    // Offset shadow hinter dem Panel
+    const shadow = new Graphics()
+    shadow.rect(px + 4, py + 4, panelW, panelH).stroke({ color: 0x1D9E75, width: 3 })
+    this.container.addChild(shadow)
+
+    // Panel
     const panel = new Graphics()
-    panel.rect(px, py, panelW, panelH).fill(0x1A1A18)
-    panel.rect(px, py, panelW, panelH).stroke({ color: accentColor, width: 3 })
+    panel.rect(px, py, panelW, panelH).fill(0x2C2C2A)
+    panel.rect(px, py, panelW, panelH).stroke({ color: 0xF0EDE6, width: 3 })
     this.container.addChild(panel)
 
     // Gewinner-Text
     const winLabel = new Text({
       text: winnerText,
       style: {
-        fill: accentHex,
+        fill: '#F0EDE6',
         fontSize: 22,
-        fontFamily: 'Space Mono, monospace',
+        fontFamily: 'Space Grotesk, sans-serif',
         fontWeight: 'bold',
         letterSpacing: 3,
       },
@@ -65,27 +67,22 @@ export class WinScreen {
 
     // Trennlinie
     const line = new Graphics()
-    line.rect(px + 40, py + 118, panelW - 80, 1).fill({ color: accentColor, alpha: 0.3 })
+    line.rect(px + 40, py + 118, panelW - 80, 1).fill({ color: 0xF0EDE6, alpha: 0.2 })
     this.container.addChild(line)
 
-    const btnH   = 48
-    const btnY   = py + 192
+    const btnH = 48
+    const btnW = 175
+    const btnGap = 16
+    const btnY = py + 192
+    const leftX = sw / 2 - btnGap / 2 - btnW
+    const rightX = sw / 2 + btnGap / 2
 
-    if (this.winner === 'defender') {
-      // GAME OVER: das Match ist endgültig vorbei — kein Neustart, nur zurück ins Menü.
-      const btnW = 220
-      this.addButton(sw / 2 - btnW / 2, btnY, btnW, btnH, 'HAUPTMENÜ', accentColor, accentHex, true, () => {
-        this.destroy(); this.onMainMenu()
-      })
-    } else {
-      // Angreifer-Sieg: Neustart + Hauptmenü.
-      const btnW   = 175
-      const btnGap = 16
-      const leftX  = sw / 2 - btnGap / 2 - btnW
-      const rightX = sw / 2 + btnGap / 2
-      this.addButton(leftX,  btnY, btnW, btnH, 'NEUSTART',   accentColor, accentHex, true,  () => { this.destroy(); this.onRestart() })
-      this.addButton(rightX, btnY, btnW, btnH, 'HAUPTMENÜ',  accentColor, accentHex, false, () => { this.destroy(); this.onMainMenu() })
-    }
+    this.addButton(leftX, btnY, btnW, btnH, 'NEUSTART', true, () => {
+      this.destroy(); this.onRestart()
+    })
+    this.addButton(rightX, btnY, btnW, btnH, 'HAUPTMENÜ', false, () => {
+      this.destroy(); this.onMainMenu()
+    })
 
     this.app.stage.addChild(this.container)
   }
@@ -94,9 +91,7 @@ export class WinScreen {
     x: number, y: number,
     w: number, h: number,
     label: string,
-    accentColor: number,
-    accentHex: string,
-    filled: boolean,
+    primary: boolean,
     onClick: () => void,
   ) {
     const btn = new Container()
@@ -107,20 +102,20 @@ export class WinScreen {
     btn.hitArea = new Rectangle(0, 0, w, h)
 
     const bg = new Graphics()
-    if (filled) {
-      bg.rect(0, 0, w, h).fill(accentColor)
+    if (primary) {
+      bg.rect(0, 0, w, h).fill(0x1D9E75)
     } else {
       bg.rect(0, 0, w, h).fill({ color: 0x000000, alpha: 0.01 })
-      bg.rect(0, 0, w, h).stroke({ color: accentColor, width: 2 })
+      bg.rect(0, 0, w, h).stroke({ color: 0x9B9891, width: 2 })
     }
     btn.addChild(bg)
 
     const text = new Text({
       text: label,
       style: {
-        fill: filled ? '#1A1A18' : accentHex,
+        fill: primary ? '#2C2C2A' : '#9B9891',
         fontSize: 12,
-        fontFamily: 'Space Mono, monospace',
+        fontFamily: 'Space Grotesk, sans-serif',
         fontWeight: 'bold',
         letterSpacing: 2,
       },
@@ -130,9 +125,9 @@ export class WinScreen {
     text.y = h / 2
     btn.addChild(text)
 
-    btn.on('pointerover',  () => { btn.alpha = 0.72 })
-    btn.on('pointerout',   () => { btn.alpha = 1 })
-    btn.on('pointerdown',  onClick)
+    btn.on('pointerover', () => { btn.alpha = 0.72 })
+    btn.on('pointerout', () => { btn.alpha = 1 })
+    btn.on('pointerdown', onClick)
 
     this.container!.addChild(btn)
   }
