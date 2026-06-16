@@ -347,7 +347,7 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
           return
         }
       }
-      lobby.emitAttackerReplay(replay)
+      lobby.emitAttackerReplay(replay, roundsCompleted.value)
       const spectator = engine!.startSpectator(replay)
       lobby.onLiveFrame(({ x, y, facing }) => spectator.updateLiveFrame(x, y, facing))
       lobby.onLiveShot(({ startX, startY, vx, vy }) => spectator.addLiveShotArrow(startX, startY, vx, vy))
@@ -385,7 +385,8 @@ function runDefenderLoop() {
   // Während des Wartens ist der Gegner als Angreifer am Zug — empfange Effekte + Timer.
   lobby.onLiveEffect((e: EffectEvent) => spectator.playEffect(e))
   lobby.onLiveTimer((s: number) => { timerSeconds.value = s })
-  lobby.waitForAttackerReplay((replay: unknown) => {
+  lobby.waitForAttackerReplay(({ replay, roundsCompleted: n }) => {
+    roundsCompleted.value = n
     spectator.stop()
     lobby.offLiveFrame()
     lobby.offLiveEffect()
@@ -396,7 +397,7 @@ function runDefenderLoop() {
       if (!engine) return
       soundManager.playMusic('defender')
       engine.runDefenderRound(
-        replay as ReplayData,
+        replay,
         (defReplay, defenderWon) => {
           onHud({ phase: 'transition' })
           lobby.emitDefenderReplay(defReplay, defenderWon)

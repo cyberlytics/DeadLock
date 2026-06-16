@@ -56,7 +56,7 @@ export const useLobbyStore = defineStore('lobby', () => {
   let restartVoteListener: (() => void) | null = null
 
   const gameStartCh = makeChannel<string>()
-  const attackerReplayCh = makeChannel<ReplayData>()
+  const attackerReplayCh = makeChannel<{ replay: ReplayData; roundsCompleted: number }>()
   const defenderReplyCh = makeChannel<{ defReplay: DefenderReplayData; defenderWon: boolean }>()
   const gameOverCh = makeChannel<string>()
   const restartCh = makeChannel<void>()
@@ -97,8 +97,8 @@ export const useLobbyStore = defineStore('lobby', () => {
       gameStartCh.receive(mapId)
     })
 
-    s.on('game:attacker-replay', ({ replay }: { replay: ReplayData }) => {
-      attackerReplayCh.receive(replay)
+    s.on('game:attacker-replay', ({ replay, roundsCompleted }: { replay: ReplayData; roundsCompleted: number }) => {
+      attackerReplayCh.receive({ replay, roundsCompleted })
     })
 
     s.on('game:defender-replay', ({ defReplay, defenderWon }: { defReplay: DefenderReplayData; defenderWon: boolean }) => {
@@ -216,8 +216,8 @@ export const useLobbyStore = defineStore('lobby', () => {
     socket?.emit('game:map-selected', { lobbyId: lobbyId.value, mapId })
   }
 
-  function emitAttackerReplay(replay: ReplayData) {
-    socket?.emit('game:attacker-replay', { lobbyId: lobbyId.value, replay })
+  function emitAttackerReplay(replay: ReplayData, roundsCompleted: number) {
+    socket?.emit('game:attacker-replay', { lobbyId: lobbyId.value, replay, roundsCompleted })
   }
 
   function emitDefenderReplay(defReplay: DefenderReplayData, defenderWon: boolean) {
@@ -304,7 +304,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     gameStartCh.wait(cb)
   }
 
-  function waitForAttackerReplay(cb: (replay: ReplayData) => void) {
+  function waitForAttackerReplay(cb: (payload: { replay: ReplayData; roundsCompleted: number }) => void) {
     attackerReplayCh.wait(cb)
   }
 
