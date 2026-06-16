@@ -193,3 +193,71 @@ describe('POST /api/matches — ELO updates', () => {
     expect(updated?.defenderMatchesPlayed).toBe(0)
   })
 })
+
+describe('POST /api/matches — ELO delta in response', () => {
+  it('response includes attackerEloDelta > 0 when attacker wins', async () => {
+    const user = await UserModel.create({
+      email: 'delta1@test.com', username: 'deltauser1', passwordHash: 'x',
+    })
+    const res = await request(app)
+      .post('/api/matches')
+      .set('Cookie', authCookie((user._id as mongoose.Types.ObjectId).toString()))
+      .send({ ...validPayload, rounds_won_attacker: 2, rounds_won_defender: 1 })
+
+    expect(res.status).toBe(201)
+    expect(typeof res.body.attackerEloDelta).toBe('number')
+    expect(res.body.attackerEloDelta).toBeGreaterThan(0)
+  })
+
+  it('response includes attackerEloDelta < 0 when defender wins', async () => {
+    const user = await UserModel.create({
+      email: 'delta2@test.com', username: 'deltauser2', passwordHash: 'x',
+    })
+    const res = await request(app)
+      .post('/api/matches')
+      .set('Cookie', authCookie((user._id as mongoose.Types.ObjectId).toString()))
+      .send({ ...validPayload, rounds_won_attacker: 1, rounds_won_defender: 2, result: 'loss' })
+
+    expect(res.body.attackerEloDelta).toBeLessThan(0)
+  })
+
+  it('response includes defenderEloDelta > 0 when defender wins', async () => {
+    const user = await UserModel.create({
+      email: 'delta3@test.com', username: 'deltauser3', passwordHash: 'x',
+    })
+    const res = await request(app)
+      .post('/api/matches')
+      .set('Cookie', authCookie((user._id as mongoose.Types.ObjectId).toString()))
+      .send({ ...validPayload, rounds_won_attacker: 1, rounds_won_defender: 2, result: 'loss' })
+
+    expect(typeof res.body.defenderEloDelta).toBe('number')
+    expect(res.body.defenderEloDelta).toBeGreaterThan(0)
+  })
+
+  it('attackerEloDelta and defenderEloDelta are both 0 for flagged match', async () => {
+    const user = await UserModel.create({
+      email: 'delta4@test.com', username: 'deltauser4', passwordHash: 'x',
+    })
+    const res = await request(app)
+      .post('/api/matches')
+      .set('Cookie', authCookie((user._id as mongoose.Types.ObjectId).toString()))
+      .send({ ...validPayload, duration_seconds: 2 })
+
+    expect(res.body.attackerEloDelta).toBe(0)
+    expect(res.body.defenderEloDelta).toBe(0)
+  })
+
+  it('response still contains message: Created alongside eloDelta fields', async () => {
+    const user = await UserModel.create({
+      email: 'delta5@test.com', username: 'deltauser5', passwordHash: 'x',
+    })
+    const res = await request(app)
+      .post('/api/matches')
+      .set('Cookie', authCookie((user._id as mongoose.Types.ObjectId).toString()))
+      .send(validPayload)
+
+    expect(res.body.message).toBe('Created')
+    expect(typeof res.body.attackerEloDelta).toBe('number')
+    expect(typeof res.body.defenderEloDelta).toBe('number')
+  })
+})
