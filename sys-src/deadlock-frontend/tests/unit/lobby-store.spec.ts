@@ -250,16 +250,17 @@ describe('useLobbyStore – game channel methods', () => {
     })
   })
 
-  it('emitAttackerReplay emits game:attacker-replay', () => {
+  it('emitAttackerReplay emits game:attacker-replay with roundsCompleted', () => {
     const store = useLobbyStore()
     store.connect('ABC123', 'Alice')
     vi.clearAllMocks()
     const fakeReplay = { frames: [], mapId: 'flatland', duration: 5000 }
-    store.emitAttackerReplay(fakeReplay as never)
+    store.emitAttackerReplay(fakeReplay as never, 2)
 
     expect(mockSocket.emit).toHaveBeenCalledWith('game:attacker-replay', {
       lobbyId: 'ABC123',
       replay: fakeReplay,
+      roundsCompleted: 2,
     })
   })
 
@@ -317,18 +318,18 @@ describe('useLobbyStore – game channel methods', () => {
     expect(received).toEqual(['flatland'])
   })
 
-  it('waitForAttackerReplay calls callback with replay', () => {
+  it('waitForAttackerReplay calls callback with { replay, roundsCompleted }', () => {
     const store = useLobbyStore()
     store.connect('ABC123', 'Alice')
 
     const fakeReplay = { frames: [], mapId: 'flatland', duration: 5000 }
     const received: unknown[] = []
-    store.waitForAttackerReplay((r) => received.push(r))
+    store.waitForAttackerReplay((payload) => received.push(payload))
 
     const onReplay = getHandler('game:attacker-replay')
-    onReplay?.({ replay: fakeReplay })
+    onReplay?.({ replay: fakeReplay, roundsCompleted: 3 })
 
-    expect(received).toEqual([fakeReplay])
+    expect(received).toEqual([{ replay: fakeReplay, roundsCompleted: 3 }])
   })
 
   it('waitForDefenderReply calls callback with defReplay and defenderWon', () => {

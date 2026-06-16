@@ -214,7 +214,7 @@ describe('GameView online mode – defender role', () => {
 
     const wrapper = mount(GameView, { attachTo: document.body })
     await flushPromises()
-    replayCb?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    replayCb?.({ replay: { frames: [], mapId: 'flatland', duration: 1000 }, roundsCompleted: 0 })
     await flushPromises()
 
     expect(mockSpectatorHandle.stop).toHaveBeenCalled()
@@ -234,7 +234,7 @@ describe('GameView online mode – defender role', () => {
     await flushPromises()
     expect(wrapper.find('canvas').exists()).toBe(true)
 
-    replayCb?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    replayCb?.({ replay: { frames: [], mapId: 'flatland', duration: 1000 }, roundsCompleted: 0 })
     await flushPromises()
 
     expect(wrapper.find('canvas').exists()).toBe(true)
@@ -421,7 +421,7 @@ describe('GameView online mode – live-shot streaming', () => {
 
     // Invoke the replay callback captured by the component to trigger runDefenderRound
     const replayCb = mockWaitForAttackerReplay.mock.calls[0]?.[0] as ((r: unknown) => void) | undefined
-    replayCb?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    replayCb?.({ replay: { frames: [], mapId: 'flatland', duration: 1000 }, roundsCompleted: 0 })
     await flushPromises()
 
     // 4th arg to runDefenderRound is the onLiveShot callback
@@ -461,7 +461,7 @@ describe('GameView online mode – attacker timeout', () => {
     const [, onGoal] = mockRunAttackerRound.mock.calls[0] ?? []
     onGoal?.(partial, 'timeout')
     await flushPromises()
-    expect(mockEmitAttackerReplay).toHaveBeenCalledWith(partial)
+    expect(mockEmitAttackerReplay).toHaveBeenCalledWith(partial, 0)
     wrapper.unmount()
   })
 
@@ -784,7 +784,7 @@ describe('GameView online mode – live effect streaming', () => {
     await flushPromises()
 
     const replayCb = mockWaitForAttackerReplay.mock.calls[0]?.[0] as ((r: unknown) => void) | undefined
-    replayCb?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    replayCb?.({ replay: { frames: [], mapId: 'flatland', duration: 1000 }, roundsCompleted: 0 })
     await flushPromises()
 
     // runDefenderRound signature: (replay, onComplete, onLiveFrame, onLiveShot, onHudUpdate, onEffect)
@@ -862,11 +862,76 @@ describe('GameView online mode – live effect streaming', () => {
     await flushPromises()
 
     const replayCb = mockWaitForAttackerReplay.mock.calls[0]?.[0] as ((r: unknown) => void) | undefined
-    replayCb?.({ frames: [], mapId: 'flatland', duration: 1000 })
+    replayCb?.({ replay: { frames: [], mapId: 'flatland', duration: 1000 }, roundsCompleted: 0 })
     await flushPromises()
 
     expect(mockOffLiveEffect).toHaveBeenCalled()
     expect(mockOffLiveTimer).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})
+
+// ── Round progress synchronization ────────────────────────────────────────────
+
+describe('GameView online mode – round progress sync', () => {
+  it('attacker side: emits roundsCompleted alongside the replay after scoring a goal', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    mockWaitForDefenderReply.mockImplementation(() => {/* hold */})
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    const [, onGoal] = mockRunAttackerRound.mock.calls[0] ?? []
+    onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 }, 'goal')
+    await flushPromises()
+
+    // After one goal roundsCompleted becomes 1; the second arg must carry it.
+    expect(mockEmitAttackerReplay).toHaveBeenCalledWith(
+      expect.objectContaining({ frames: [] }),
+      1,
+    )
+    wrapper.unmount()
+  })
+
+  it('attacker side: emits roundsCompleted = 0 on timeout (counter never increments)', async () => {
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    mockWaitForDefenderReply.mockImplementation(() => {/* hold */})
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    const [, onGoal] = mockRunAttackerRound.mock.calls[0] ?? []
+    onGoal?.({ frames: [], mapId: 'flatland', duration: 60_000 }, 'timeout')
+    await flushPromises()
+
+    expect(mockEmitAttackerReplay).toHaveBeenCalledWith(
+      expect.objectContaining({ frames: [] }),
+      0,
+    )
+    wrapper.unmount()
+  })
+
+  it('defender side: RoundProgressHUD shows the roundsCompleted value from the attacker payload', async () => {
+    mockMyRole = 'defender'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    // Keep the defender in its round so the HUD stays mounted.
+    mockRunDefenderRound.mockImplementation(() => {/* hold */})
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+
+    const replayCb = mockWaitForAttackerReplay.mock.calls[0]?.[0] as ((r: unknown) => void) | undefined
+    replayCb?.({ replay: { frames: [], mapId: 'flatland', duration: 1000 }, roundsCompleted: 2 })
+    await flushPromises()
+
+    const hud = wrapper.findComponent({ name: 'RoundProgressHUD' })
+    expect(hud.props('roundsCompleted')).toBe(2)
     wrapper.unmount()
   })
 })

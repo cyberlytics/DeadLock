@@ -319,11 +319,20 @@ describe('game:attacker-replay', () => {
   it('relays game:attacker-replay to the room (excluding sender)', () => {
     const { trigger, relays } = makeTestDoubles('s-1')
     const fakeReplay = { frames: [], mapId: 'flatland', duration: 5000 }
-    trigger('game:attacker-replay', { lobbyId: LOBBY_ID, replay: fakeReplay })
+    trigger('game:attacker-replay', { lobbyId: LOBBY_ID, replay: fakeReplay, roundsCompleted: 2 })
 
     const relayed = relays.find(r => r.event === 'game:attacker-replay')
     expect(relayed).toBeDefined()
     expect((relayed?.data as { replay: unknown })?.replay).toEqual(fakeReplay)
+  })
+
+  it('relays roundsCompleted alongside the replay so the defender can sync its HUD', () => {
+    const { trigger, relays } = makeTestDoubles('s-1')
+    const fakeReplay = { frames: [], mapId: 'flatland', duration: 5000 }
+    trigger('game:attacker-replay', { lobbyId: LOBBY_ID, replay: fakeReplay, roundsCompleted: 3 })
+
+    const relayed = relays.find(r => r.event === 'game:attacker-replay')
+    expect((relayed?.data as { roundsCompleted: number })?.roundsCompleted).toBe(3)
   })
 })
 

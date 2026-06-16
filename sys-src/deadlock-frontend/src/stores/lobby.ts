@@ -117,6 +117,14 @@ export const useLobbyStore = defineStore('lobby', () => {
       liveShotListener?.(shot)
     })
 
+    s.on('game:live-effect', ({ effect }: { effect: EffectEvent }) => {
+      liveEffectListener?.(effect)
+    })
+
+    s.on('game:live-timer', ({ seconds }: { seconds: number }) => {
+      liveTimerListener?.(seconds)
+    })
+
     s.on('game:restart-vote', () => {
       restartVoteListener?.()
     })
