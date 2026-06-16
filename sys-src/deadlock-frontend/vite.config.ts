@@ -23,6 +23,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    setupFiles: ['tests/unit/setup.ts'],
     include: ['tests/unit/**/*.spec.ts'],
     exclude: ['**/node_modules/**', '**/tests/e2e/**'],
     coverage: {

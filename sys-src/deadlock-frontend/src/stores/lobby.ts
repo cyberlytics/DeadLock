@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { io, Socket } from 'socket.io-client'
 import { router } from '@/router'
-import type { DefenderReplayData, ReplayData } from '@/game/types'
+import type { DefenderReplayData, ReplayData, EffectEvent } from '@/game/types'
 
 export type PlayerStatus = 'connected' | 'ready'
 
@@ -51,6 +51,8 @@ export const useLobbyStore = defineStore('lobby', () => {
   let socket: Socket | null = null
   let liveFrameListener: ((frame: { x: number; y: number; facing: 1 | -1 }) => void) | null = null
   let liveShotListener: ((shot: { startX: number; startY: number; vx: number; vy: number }) => void) | null = null
+  let liveEffectListener: ((effect: EffectEvent) => void) | null = null
+  let liveTimerListener: ((seconds: number) => void) | null = null
   let restartVoteListener: (() => void) | null = null
 
   const gameStartCh = makeChannel<string>()
@@ -192,6 +194,8 @@ export const useLobbyStore = defineStore('lobby', () => {
     queueError.value = null
     liveFrameListener = null
     liveShotListener = null
+    liveEffectListener = null
+    liveTimerListener = null
     restartVoteListener = null
     gameStartCh.reset()
     attackerReplayCh.reset()
@@ -238,6 +242,30 @@ export const useLobbyStore = defineStore('lobby', () => {
 
   function offLiveShot() {
     liveShotListener = null
+  }
+
+  function emitLiveEffect(effect: EffectEvent) {
+    socket?.emit('game:live-effect', { lobbyId: lobbyId.value, effect })
+  }
+
+  function onLiveEffect(cb: (effect: EffectEvent) => void) {
+    liveEffectListener = cb
+  }
+
+  function offLiveEffect() {
+    liveEffectListener = null
+  }
+
+  function emitLiveTimer(seconds: number) {
+    socket?.emit('game:live-timer', { lobbyId: lobbyId.value, seconds })
+  }
+
+  function onLiveTimer(cb: (seconds: number) => void) {
+    liveTimerListener = cb
+  }
+
+  function offLiveTimer() {
+    liveTimerListener = null
   }
 
   function emitRestartVote() {
@@ -304,6 +332,12 @@ export const useLobbyStore = defineStore('lobby', () => {
     emitLiveShot,
     onLiveShot,
     offLiveShot,
+    emitLiveEffect,
+    onLiveEffect,
+    offLiveEffect,
+    emitLiveTimer,
+    onLiveTimer,
+    offLiveTimer,
     emitRestartVote,
     onRestartVote,
     offRestartVote,

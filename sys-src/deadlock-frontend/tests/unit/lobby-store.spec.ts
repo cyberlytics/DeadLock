@@ -439,6 +439,100 @@ describe('useLobbyStore – live frame methods', () => {
   })
 })
 
+describe('useLobbyStore – live effect methods', () => {
+  it('emitLiveEffect emits game:live-effect with lobbyId and effect payload', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+    vi.clearAllMocks()
+    store.emitLiveEffect({ kind: 'hit-burst', x: 100, y: 200 })
+
+    expect(mockSocket.emit).toHaveBeenCalledWith('game:live-effect', {
+      lobbyId: 'ABC123',
+      effect: { kind: 'hit-burst', x: 100, y: 200 },
+    })
+  })
+
+  it('emitLiveEffect carries optional direction for muzzle-flash', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+    vi.clearAllMocks()
+    store.emitLiveEffect({ kind: 'muzzle-flash', x: 50, y: 60, direction: -1 })
+
+    expect(mockSocket.emit).toHaveBeenCalledWith('game:live-effect', {
+      lobbyId: 'ABC123',
+      effect: { kind: 'muzzle-flash', x: 50, y: 60, direction: -1 },
+    })
+  })
+
+  it('onLiveEffect callback is called when game:live-effect fires', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    const received: unknown[] = []
+    store.onLiveEffect((e) => received.push(e))
+
+    const handler = getHandler('game:live-effect')
+    handler?.({ effect: { kind: 'goal-sparkle', x: 300, y: 150 } })
+
+    expect(received).toEqual([{ kind: 'goal-sparkle', x: 300, y: 150 }])
+  })
+
+  it('offLiveEffect stops the callback from being invoked', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    const received: unknown[] = []
+    store.onLiveEffect((e) => received.push(e))
+    store.offLiveEffect()
+
+    const handler = getHandler('game:live-effect')
+    handler?.({ effect: { kind: 'placement-dust', x: 1, y: 2 } })
+
+    expect(received).toHaveLength(0)
+  })
+})
+
+describe('useLobbyStore – live timer methods', () => {
+  it('emitLiveTimer emits game:live-timer with lobbyId and seconds', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+    vi.clearAllMocks()
+    store.emitLiveTimer(42)
+
+    expect(mockSocket.emit).toHaveBeenCalledWith('game:live-timer', {
+      lobbyId: 'ABC123',
+      seconds: 42,
+    })
+  })
+
+  it('onLiveTimer callback is called when game:live-timer fires', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    const received: number[] = []
+    store.onLiveTimer((s) => received.push(s))
+
+    const handler = getHandler('game:live-timer')
+    handler?.({ seconds: 17 })
+
+    expect(received).toEqual([17])
+  })
+
+  it('offLiveTimer stops the callback from being invoked', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+
+    const received: number[] = []
+    store.onLiveTimer((s) => received.push(s))
+    store.offLiveTimer()
+
+    const handler = getHandler('game:live-timer')
+    handler?.({ seconds: 5 })
+
+    expect(received).toHaveLength(0)
+  })
+})
+
 describe('useLobbyStore – restart voting', () => {
   it('emitRestartVote emits game:restart-vote with lobbyId', () => {
     const store = useLobbyStore()

@@ -1,0 +1,39 @@
+services:
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo-data:/data/db
+
+  backend:
+    build:
+      context: ./sys-src/deadlock-backend
+      target: dev
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    environment:
+      - MONGODB_URI=mongodb://mongo:27017/deadlock
+    volumes:
+      - ./sys-src/deadlock-backend:/app
+      - /app/node_modules
+    depends_on:
+      - mongo
+
+  frontend:
+    build:
+      context: ./sys-src/deadlock-frontend
+      target: dev
+    restart: unless-stopped
+    ports:
+      - '5173:5173'
+    volumes:
+      - ./sys-src/deadlock-frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+
+volumes:
+  mongo-data:

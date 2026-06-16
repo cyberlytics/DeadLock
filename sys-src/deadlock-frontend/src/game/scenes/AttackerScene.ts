@@ -1,4 +1,5 @@
 import { Application, Container, Graphics } from 'pixi.js'
+import { soundManager } from '@/utils/sound-manager'
 import type {
   TileMapData,
   ReplayData,
@@ -8,7 +9,11 @@ import type {
   ArrowPlacement,
   TrapPlacement,
   ObstaclePlacement,
+  AttackerRoundOutcome,
+  EffectEvent,
 } from '../types'
+import { createPhaseTimer, tickPhaseTimer, displaySeconds } from '../attacker/phase-timer'
+import type { PhaseTimerState } from '../attacker/phase-timer'
 import {
   TILE_SIZE,
   PLAYER_W,
@@ -24,8 +29,15 @@ import type { MovementState } from '../physics/Movement'
 import { PlayerSprite } from '../player/PlayerSprite'
 import type { LivesState } from '../defender/lives'
 import { intersectsTrap } from '../defender/trap'
-import { obstacleContactSide, obstacleHitbox } from '../defender/obstacle'
+import {
+  obstacleContactSide,
+  obstacleHitbox,
+  obstacleSlammedBetween,
+} from '../defender/obstacle'
 import { drawTrapGraphic, drawObstacleGraphic } from '../defender/sprites'
+import { EffectsLayer } from '../effects/EffectsLayer'
+import { computeCameraPosition } from './camera'
+import { doubleJumpEffect, arrowSparkEffect, obstacleSlamEffect } from './scene-effects'
 
 function getAction(s: MovementState): CharacterAction {
   if (s.dashing)               return 'dash'
@@ -66,6 +78,7 @@ const HIT_INVULN_SECONDS = 0.5
 
 export interface AttackerHudUpdate {
   lives: LivesState
+  timerSeconds: number | null
 }
 
 export interface HitResult {
@@ -77,7 +90,7 @@ export class AttackerScene {
   private app: Application
   private mapData: TileMapData
   private defenderReplays: DefenderReplayData[]
-  private onComplete: (replay: ReplayData) => void
+  private onComplete: (replay: ReplayData, outcome: AttackerRoundOutcome) => void
   private onFail: () => void
   private onHudUpdate?: (s: AttackerHudUpdate) => void
   private recordHit: () => HitResult
@@ -91,11 +104,20 @@ export class AttackerScene {
   private ticker: ((ticker: { deltaMS: number }) => void) | null = null
 
   private elapsed = 0
+  private prevElapsed = 0
   private frames: ReplayFrame[] = []
   private replayData: ReplayData | null = null
 
+  private effects!: EffectsLayer
+  private cameraX = 0
+  private cameraY = 0
+  private goalCompleteTimeout: number | null = null
+
   private goalReached = false
   private finishedByFailure = false
+  private timedOut = false
+  private timer: PhaseTimerState | null = null
+  private lastHudTimerSeconds: number | null = null
 
   private defenderGhosts: DefenderGhost[] = []
   private activeArrows: DefArrow[] = []
@@ -106,6 +128,8 @@ export class AttackerScene {
   private invulnTimer = 0
 
   private onLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | undefined
+  private onEffect: ((e: EffectEvent) => void) | undefined
+  private onTimerTick: ((seconds: number) => void) | undefined
   private liveTimer = 0
   private readonly LIVE_INTERVAL = 50  // ms — ~20 fps stream rate
 
@@ -115,10 +139,13 @@ export class AttackerScene {
     defenderReplays: DefenderReplayData[],
     initialLives: LivesState,
     recordHit: () => HitResult,
-    onComplete: (replay: ReplayData) => void,
+    onComplete: (replay: ReplayData, outcome: AttackerRoundOutcome) => void,
     onFail: () => void,
     onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
     onHudUpdate?: (s: AttackerHudUpdate) => void,
+    timeLimitMs?: number,
+    onEffect?: (e: EffectEvent) => void,
+    onTimerTick?: (seconds: number) => void,
   ) {
     this.app = app
     this.mapData = mapData
@@ -129,6 +156,9 @@ export class AttackerScene {
     this.onFail = onFail
     this.onLiveFrame = onLiveFrame
     this.onHudUpdate = onHudUpdate
+    this.onEffect = onEffect
+    this.onTimerTick = onTimerTick
+    this.timer = timeLimitMs !== undefined ? createPhaseTimer(timeLimitMs) : null
   }
 
   mount() {
@@ -157,11 +187,18 @@ export class AttackerScene {
       })
     }
 
+    // Zuletzt hinzugefügt, damit Partikel über allen anderen World-Objekten liegen
+    this.effects = new EffectsLayer(this.worldContainer, this.onEffect)
+
     window.addEventListener('keydown', this.onKey)
     window.addEventListener('keyup', this.onKey)
 
     this.ticker = (ticker) => this.update(ticker.deltaMS / 1000, ticker.deltaMS)
     this.app.ticker.add(this.ticker)
+
+    // Kamera-Position vor dem ersten Frame setzen — verhindert Aufblitzen am Ursprung.
+    this.updateCameraTarget()
+    this.applyCamera()
 
     this.emitHud()
   }
@@ -175,46 +212,81 @@ export class AttackerScene {
   }
 
   private update(dt: number, deltaMS: number) {
-    if (this.goalReached || this.finishedByFailure) return
+    // Effekte laufen auch nach Phasenende weiter (sonst frieren Partikel/Shake
+    // während End-Overlays ein).
+    this.effects.update(deltaMS)
 
-    this.elapsed += deltaMS
-    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt)
+    if (!(this.goalReached || this.finishedByFailure || this.timedOut)) {
+      this.prevElapsed = this.elapsed
+      this.elapsed += deltaMS
+      if (this.timer) {
+        this.timer = tickPhaseTimer(this.timer, deltaMS)
+        if (this.timer.expired) {
+          this.handleTimeout()
+          // Kamera noch anwenden bevor wir zurückkehren
+          this.updateCameraTarget()
+          this.applyCamera()
+          return
+        }
+        // HUD nur bei Sekundenwechsel aktualisieren (1×/s statt 60×/s)
+        if (displaySeconds(this.timer.remainingMs) !== this.lastHudTimerSeconds) this.emitHud()
+      }
+      if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt)
 
-    this.movState = applyMovement(
-      this.movState, this.input, dt,
-      (tx, ty) => this.tileMap.isSolid(tx, ty),
-      (tx, ty) => this.tileMap.isPlatform(tx, ty),
-    )
+      const prevMov = this.movState
+      this.movState = applyMovement(
+        this.movState, this.input, dt,
+        (tx, ty) => this.tileMap.isSolid(tx, ty),
+        (tx, ty) => this.tileMap.isPlatform(tx, ty),
+      )
+      const djEffect = doubleJumpEffect(prevMov, this.movState)
+      if (djEffect) this.effects.playEffect(djEffect)
 
-    this.frames.push({
-      timestamp: this.elapsed,
-      x: this.movState.x,
-      y: this.movState.y,
-      facing: this.movState.facing,
-      action: getAction(this.movState),
-    })
+      // Bewegungs-Sounds (aus prevMov abgeleitet, deckt Landung + Sprung + Double-Jump)
+      if (!prevMov.onGround && this.movState.onGround) {
+        if (prevMov.vy > 600) soundManager.play('landHard')
+        else soundManager.play('land')
+      }
+      if (prevMov.onGround && !this.movState.onGround && this.movState.vy < 0) {
+        soundManager.play('jump')
+      }
+      if (prevMov.boostAvailable && !this.movState.boostAvailable) {
+        soundManager.play('jump')
+      }
 
-    this.liveTimer += deltaMS
-    if (this.liveTimer >= this.LIVE_INTERVAL && this.onLiveFrame) {
-      this.onLiveFrame(this.movState.x, this.movState.y, this.movState.facing)
-      this.liveTimer = 0
+      this.frames.push({
+        timestamp: this.elapsed,
+        x: this.movState.x,
+        y: this.movState.y,
+        facing: this.movState.facing,
+        action: getAction(this.movState),
+      })
+
+      this.liveTimer += deltaMS
+      if (this.liveTimer >= this.LIVE_INTERVAL && this.onLiveFrame) {
+        this.onLiveFrame(this.movState.x, this.movState.y, this.movState.facing)
+        this.liveTimer = 0
+      }
+
+      this.player.container.x = this.movState.x + PLAYER_W / 2
+      this.player.container.y = this.movState.y
+      this.player.update(this.movState.facing)
+
+      this.debugBox.clear()
+        .rect(this.movState.x, this.movState.y, PLAYER_W, PLAYER_H)
+        .stroke({ color: 0x00ff00, width: 2 })
+
+      this.updateDefenderGhosts(dt)
+      this.updateObstacleGraphics()
+      this.checkPersistentCollisions()
+
+      if (this.isOnGoal()) this.startCountdown()
     }
 
-    this.player.container.x = this.movState.x + PLAYER_W / 2
-    this.player.container.y = this.movState.y
-    this.player.update(this.movState.facing)
-
-    this.debugBox.clear()
-      .rect(this.movState.x, this.movState.y, PLAYER_W, PLAYER_H)
-      .stroke({ color: 0x00ff00, width: 2 })
-
-    this.updateDefenderGhosts(dt)
-    this.updateObstacleGraphics()
-    this.checkPersistentCollisions()
-
-    this.updateCamera()
-
-    if (this.isOnGoal()) this.startCountdown()
+    // Kamera + Shake-Versatz jeden Frame anwenden — auch nach Phasenende,
+    // damit Partikel-Overlays nicht einfrieren.
+    this.updateCameraTarget()
+    this.applyCamera()
   }
 
   private updateDefenderGhosts(dt: number) {
@@ -300,6 +372,7 @@ export class AttackerScene {
       const tileX = Math.floor(arrow.x / TILE_SIZE)
       const tileY = Math.floor(arrow.y / TILE_SIZE)
       if (this.tileMap.isSolid(tileX, tileY)) {
+        this.effects.playEffect(arrowSparkEffect(arrow.x, arrow.y, arrow.vx))
         this.worldContainer.removeChild(arrow.graphic)
         arrow.graphic.destroy()
         return false
@@ -335,6 +408,9 @@ export class AttackerScene {
       if (!box) continue
       ob.graphic.x = box.x
       ob.graphic.y = box.y
+      if (obstacleSlammedBetween(ob.placement, this.prevElapsed, this.elapsed)) {
+        this.effects.playEffect(obstacleSlamEffect(box))
+      }
     }
   }
 
@@ -351,9 +427,13 @@ export class AttackerScene {
   }
 
   /**
-   * Obstacle ist nur von unten gefährlich (Crush). Von oben dient es als
-   * mitfahrende Plattform — der Spieler wird auf die Oberkante gesnappt und
-   * fährt mit Auf/Ab. Seiten- und Kein-Kontakt bleiben folgenlos.
+   * Obstacle-Kollision:
+   * - 'top'  (Spieler oben drauf): Block als Plattform — snap auf Oberkante.
+   *          Wird der Spieler dabei gegen eine Decken-Kachel gedrückt → Crush.
+   * - 'bottom' (Block über Spieler): Block drückt Spieler nach unten.
+   *          Steht der Spieler bereits auf dem Boden → Crush.
+   * - 'horizontal': Block wirkt wie eine Wand — Spieler wird seitlich herausgeschoben,
+   *          kein Schaden.
    */
   private resolveObstacleContacts() {
     for (const ob of this.spawnedObstacles) {
@@ -361,28 +441,52 @@ export class AttackerScene {
         ob.placement, this.movState.x, this.movState.y, this.elapsed,
       )
       if (side === 'top') {
-        const box = obstacleHitbox(ob.placement, this.elapsed)
-        if (box) {
-          this.movState = {
-            ...this.movState,
-            y: box.y - PLAYER_H,
-            vy: 0,
-            onGround: true,
+        const box = obstacleHitbox(ob.placement, this.elapsed)!
+        const snappedY = box.y - PLAYER_H
+        this.movState = { ...this.movState, y: snappedY, vy: 0, onGround: true }
+        if (this.invulnTimer === 0) {
+          const headRow = Math.floor(snappedY / TILE_SIZE)
+          const colL = Math.floor(this.movState.x / TILE_SIZE)
+          const colR = Math.floor((this.movState.x + PLAYER_W - 1) / TILE_SIZE)
+          if (this.tileMap.isSolid(colL, headRow) || this.tileMap.isSolid(colR, headRow)) {
+            this.triggerHit()
+            return
           }
         }
-      } else if (side === 'bottom' && this.invulnTimer === 0) {
-        this.triggerHit()
-        return
+      } else if (side === 'bottom') {
+        const box = obstacleHitbox(ob.placement, this.elapsed)!
+        // Spieler-Kopf unter die Block-Unterkante drücken
+        this.movState = { ...this.movState, y: box.y + box.h, vy: Math.max(0, this.movState.vy) }
+        // Crush nur wenn Spieler vorher auf dem Boden stand (kann nicht ausweichen)
+        if (this.invulnTimer === 0 && this.movState.onGround) {
+          this.triggerHit()
+          return
+        }
+      } else if (side === 'horizontal') {
+        const box = obstacleHitbox(ob.placement, this.elapsed)!
+        const pcx = this.movState.x + PLAYER_W / 2
+        if (pcx <= box.x + box.w / 2) {
+          this.movState = { ...this.movState, x: box.x - PLAYER_W, vx: Math.min(0, this.movState.vx) }
+        } else {
+          this.movState = { ...this.movState, x: box.x + box.w, vx: Math.max(0, this.movState.vx) }
+        }
       }
     }
   }
 
   private triggerHit() {
     if (this.finishedByFailure || this.goalReached) return
+    this.effects.playEffect({
+      kind: 'hit-burst',
+      x: this.movState.x + PLAYER_W / 2,
+      y: this.movState.y + PLAYER_H / 2,
+    })
+    this.effects.shake(6, 200)
     const result = this.recordHit()
     this.lives = result.lives
     this.invulnTimer = HIT_INVULN_SECONDS
     this.emitHud()
+    soundManager.play('die')
     if (result.eliminated) {
       this.finishedByFailure = true
       const cd = new CountdownOverlay(this.app, 'TREFFER!', 2, () => this.onFail())
@@ -402,12 +506,48 @@ export class AttackerScene {
 
   private startCountdown() {
     this.goalReached = true
+    soundManager.play('goalReached')
+    soundManager.fadeOutMusic(1800)
+    const goal = this.tileMap.goalPosition
+    this.effects.playEffect({
+      kind: 'goal-sparkle',
+      x: goal.x + TILE_SIZE / 2,
+      y: goal.y + TILE_SIZE / 2,
+    })
     this.replayData = {
       frames: this.frames,
       mapId: this.mapData.id,
       duration: this.elapsed + 100,
     }
-    this.onComplete(this.replayData)
+    // 500 ms Delay, damit das Sparkle sichtbar ist, bevor die Engine die Scene zerstört
+    this.goalCompleteTimeout = window.setTimeout(() => {
+      this.goalCompleteTimeout = null
+      this.onComplete(this.replayData!, 'goal')
+    }, 500)
+  }
+
+  private handleTimeout() {
+    this.timedOut = true
+    // Regelstrafe: Zeitüberschreitung kostet ein Leben — bewusst ohne invulnTimer,
+    // da es kein Kollisionstreffer ist.
+    const result = this.recordHit()
+    this.lives = result.lives
+    this.emitHud()
+    if (result.eliminated) {
+      const cd = new CountdownOverlay(this.app, 'ZEIT ABGELAUFEN!', 2, () => this.onFail())
+      cd.mount()
+      return
+    }
+    const partial: ReplayData = {
+      frames: this.frames,
+      mapId: this.mapData.id,
+      duration: this.elapsed + 100,
+    }
+    this.replayData = partial
+    const cd = new CountdownOverlay(this.app, 'ZEIT ABGELAUFEN', 2, () =>
+      this.onComplete(partial, 'timeout'),
+    )
+    cd.mount()
   }
 
   private interpolateDefender(
@@ -434,26 +574,39 @@ export class AttackerScene {
   }
 
   private emitHud() {
-    this.onHudUpdate?.({ lives: this.lives })
+    const timerSeconds = this.timer ? displaySeconds(this.timer.remainingMs) : null
+    this.lastHudTimerSeconds = timerSeconds
+    this.onHudUpdate?.({ lives: this.lives, timerSeconds })
+    if (timerSeconds !== null) this.onTimerTick?.(timerSeconds)
   }
 
-  private updateCamera() {
-    const worldW = this.mapData.width  * TILE_SIZE
-    const worldH = this.mapData.height * TILE_SIZE
-    const sw = this.app.screen.width
-    const sh = this.app.screen.height
-    const px = this.movState.x + TILE_SIZE * 0.5
-    const py = this.movState.y + TILE_SIZE * 0.5
-    this.worldContainer.x = worldW <= sw
-      ? (sw - worldW) / 2
-      : Math.min(0, Math.max(sw - worldW, sw / 2 - px))
-    this.worldContainer.y = worldH <= sh
-      ? (sh - worldH) / 2
-      : Math.min(0, Math.max(sh - worldH, sh / 2 - py))
+  /** Berechnet die Ziel-Kameraposition (ohne Shake) — wird vor allen Renders einmal pro Frame aktualisiert. */
+  private updateCameraTarget() {
+    const pos = computeCameraPosition(
+      this.mapData.width  * TILE_SIZE,
+      this.mapData.height * TILE_SIZE,
+      this.app.screen.width,
+      this.app.screen.height,
+      this.movState.x + TILE_SIZE * 0.5,
+      this.movState.y + TILE_SIZE * 0.5,
+    )
+    this.cameraX = pos.x
+    this.cameraY = pos.y
+  }
+
+  /** Schreibt Kamera + Shake-Versatz in den worldContainer — läuft auch nach Phasenende. */
+  private applyCamera() {
+    const off = this.effects.offset()
+    this.worldContainer.x = this.cameraX + off.x
+    this.worldContainer.y = this.cameraY + off.y
   }
 
   destroy() {
     if (this.ticker) this.app.ticker.remove(this.ticker)
+    if (this.goalCompleteTimeout !== null) {
+      clearTimeout(this.goalCompleteTimeout)
+      this.goalCompleteTimeout = null
+    }
     window.removeEventListener('keydown', this.onKey)
     window.removeEventListener('keyup', this.onKey)
     for (const arrow of this.activeArrows) arrow.graphic.destroy()

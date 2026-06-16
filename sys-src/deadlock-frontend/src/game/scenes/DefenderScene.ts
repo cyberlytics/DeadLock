@@ -1,4 +1,5 @@
 import { Application, Container, Graphics } from 'pixi.js'
+import { soundManager } from '@/utils/sound-manager'
 import type {
   TileMapData,
   ReplayData,
@@ -8,6 +9,7 @@ import type {
   ArrowPlacement,
   TrapPlacement,
   ObstaclePlacement,
+  EffectEvent,
 } from '../types'
 import {
   TILE_SIZE,
@@ -36,10 +38,15 @@ import {
   defenderTrapSpawnTile,
   defenderObstacleAnchorTile,
 } from '../defender/placement'
-import { obstacleHitbox, obstacleContactSide } from '../defender/obstacle'
+import { obstacleHitbox, obstacleSlammedBetween, ghostCrushedByObstacles } from '../defender/obstacle'
 import { intersectsTrap } from '../defender/trap'
 import { intersectsArrowPlayer } from '../defender/arrow'
 import { drawTrapGraphic, drawObstacleGraphic } from '../defender/sprites'
+import { computePlacementPreview, previewPulseAlpha } from '../defender/placement-preview'
+import type { TileCoord } from '../defender/placement'
+import { EffectsLayer } from '../effects/EffectsLayer'
+import { computeCameraPosition } from './camera'
+import { doubleJumpEffect, arrowSparkEffect, obstacleSlamEffect } from './scene-effects'
 
 function getAction(s: MovementState): CharacterAction {
   if (s.dashing)               return 'dash'
@@ -113,6 +120,9 @@ export class DefenderScene {
   private obstacles: ObstacleEntity[] = []
 
   private weapons: WeaponState = createWeaponState()
+  private previewContainer = new Container()
+  private previewKey: string | null = null
+  private previewOutline = new Graphics()
   // Match-Pool aus GameEngine — wird hier nur für die HUD-Anzeige gespiegelt,
   // nie verändert (Verteidiger-Phase nimmt keine Treffer entgegen).
   private lives: LivesState
@@ -120,8 +130,14 @@ export class DefenderScene {
   private finished = false
   private ticker: ((t: { deltaMS: number }) => void) | null = null
 
+  private effects!: EffectsLayer
+  private cameraX = 0
+  private cameraY = 0
+  private prevDefElapsed = 0
+
   private onLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | undefined
   private onLiveShot: ((startX: number, startY: number, vx: number, vy: number) => void) | undefined
+  private onEffect: ((e: EffectEvent) => void) | undefined
   private liveTimer = 0
   private readonly LIVE_INTERVAL = 50  // ms — ~20 fps stream rate
 
@@ -134,6 +150,7 @@ export class DefenderScene {
     onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
     onLiveShot?: (startX: number, startY: number, vx: number, vy: number) => void,
     onHudUpdate?: (s: DefenderHudUpdate) => void,
+    onEffect?: (e: EffectEvent) => void,
   ) {
     this.app = app
     this.mapData = mapData
@@ -143,6 +160,7 @@ export class DefenderScene {
     this.onLiveFrame = onLiveFrame
     this.onLiveShot = onLiveShot
     this.onHudUpdate = onHudUpdate
+    this.onEffect = onEffect
   }
 
   mount() {
@@ -164,12 +182,23 @@ export class DefenderScene {
     this.worldContainer.addChild(this.defenderSprite.container)
     this.worldContainer.addChild(this.defenderDebug)
 
+    this.previewContainer.addChild(this.previewOutline)
+    this.worldContainer.addChild(this.previewContainer)
+
+    // Zuletzt hinzugefügt, damit Partikel über allen anderen World-Objekten liegen
+    this.effects = new EffectsLayer(this.worldContainer, this.onEffect)
+
     window.addEventListener('keydown', this.onKey)
     window.addEventListener('keyup', this.onKey)
     this.app.canvas.addEventListener('click', this.onCanvasClick)
 
     this.ticker = (t) => this.update(t.deltaMS / 1000, t.deltaMS)
     this.app.ticker.add(this.ticker)
+
+    // Kamera-Position vor dem ersten Frame setzen — verhindert Aufblitzen am Ursprung.
+    const ghostStart = this.tileMap.startPosition
+    this.updateCameraTarget(ghostStart.x, ghostStart.y)
+    this.applyCamera()
 
     this.emitHud()
   }
@@ -207,19 +236,11 @@ export class DefenderScene {
       this.placeArrow(tileX, tileY)
     } else if (this.weapons.selected === 'trap') {
       const { tileX, tileY } = defenderTrapSpawnTile(this.defMovState.x, this.defMovState.y)
-      const occupied = collectOccupied([
-        ...this.trapPlacements.map((p) => ({ kind: 'trap' as const, ...p })),
-        ...this.obstaclePlacements.map((p) => ({ kind: 'obstacle' as const, ...p })),
-      ])
-      if (!isValidPlacement(this.mapData, tileX, tileY, occupied)) return
+      if (!isValidPlacement(this.mapData, tileX, tileY, this.collectOccupiedNow(), 'trap')) return
       this.placeTrap(tileX, tileY)
     } else {
       const { tileX, tileY } = defenderObstacleAnchorTile(this.defMovState.x, this.defMovState.y)
-      const occupied = collectOccupied([
-        ...this.trapPlacements.map((p) => ({ kind: 'trap' as const, ...p })),
-        ...this.obstaclePlacements.map((p) => ({ kind: 'obstacle' as const, ...p })),
-      ])
-      if (!isValidPlacement(this.mapData, tileX, tileY, occupied)) return
+      if (!isValidPlacement(this.mapData, tileX, tileY, this.collectOccupiedNow(), 'obstacle')) return
       this.placeObstacle(tileX, tileY)
     }
 
@@ -228,6 +249,7 @@ export class DefenderScene {
   }
 
   private placeArrow(tileX: number, tileY: number) {
+    soundManager.play('arrow')
     const direction = this.defMovState.facing
     const placement: ArrowPlacement = {
       timestamp: this.defElapsed,
@@ -248,17 +270,25 @@ export class DefenderScene {
     graphic.y = startY
     this.worldContainer.addChild(graphic)
     this.activeArrows.push({ x: startX, y: startY, vx: direction * ARROW_SPEED, vy: 0, graphic })
+    this.effects.playEffect({ kind: 'muzzle-flash', x: startX, y: startY, direction })
   }
 
   private placeTrap(tileX: number, tileY: number) {
+    soundManager.play('trap')
     const placement: TrapPlacement = { timestamp: this.defElapsed, tileX, tileY }
     this.trapPlacements.push(placement)
     const graphic = drawTrapGraphic(tileX, tileY)
     this.worldContainer.addChild(graphic)
     this.traps.push({ placement, graphic })
+    this.effects.playEffect({
+      kind: 'placement-dust',
+      x: tileX * TILE_SIZE + TILE_SIZE / 2,
+      y: tileY * TILE_SIZE + TILE_SIZE,
+    })
   }
 
   private placeObstacle(tileX: number, tileY: number) {
+    soundManager.play('block')
     const placement: ObstaclePlacement = { timestamp: this.defElapsed, tileX, tileY }
     this.obstaclePlacements.push(placement)
     const graphic = drawObstacleGraphic()
@@ -266,61 +296,140 @@ export class DefenderScene {
     graphic.y = tileY * TILE_SIZE
     this.worldContainer.addChild(graphic)
     this.obstacles.push({ placement, graphic })
+    this.effects.playEffect({
+      kind: 'placement-dust',
+      x: tileX * TILE_SIZE + TILE_SIZE / 2,
+      y: tileY * TILE_SIZE + TILE_SIZE,
+    })
   }
 
   private update(dt: number, deltaMS: number) {
-    this.replayElapsed += deltaMS
-    this.defElapsed += deltaMS
+    // Effekte laufen auch nach Phasenende weiter (sonst frieren Partikel/Shake
+    // während End-Overlays ein).
+    this.effects.update(deltaMS)
 
-    this.ghostFrame = this.interpolate(this.replayElapsed)
-    this.attackerSprite.container.x = this.ghostFrame.x + PLAYER_W / 2
-    this.attackerSprite.container.y = this.ghostFrame.y
-    this.attackerSprite.update(this.ghostFrame.facing)
-    this.attackerDebug.clear()
-      .rect(this.ghostFrame.x, this.ghostFrame.y, PLAYER_W, PLAYER_H)
-      .stroke({ color: 0x7F77DD, width: 2, alpha: 0.5 })
+    if (!this.finished) {
+      this.replayElapsed += deltaMS
+      this.prevDefElapsed = this.defElapsed
+      this.defElapsed += deltaMS
 
-    this.defMovState = applyMovement(
-      this.defMovState, this.input, dt,
-      (tx, ty) => this.tileMap.isSolid(tx, ty),
-      (tx, ty) => this.tileMap.isPlatform(tx, ty),
-    )
-    this.rideObstacleIfOnTop()
-    this.defenderSprite.container.x = this.defMovState.x + PLAYER_W / 2
-    this.defenderSprite.container.y = this.defMovState.y
-    this.defenderSprite.update(this.defMovState.facing)
-    this.defenderDebug.clear()
-      .rect(this.defMovState.x, this.defMovState.y, PLAYER_W, PLAYER_H)
-      .stroke({ color: 0x00ff00, width: 2 })
+      this.ghostFrame = this.interpolate(this.replayElapsed)
+      this.attackerSprite.container.x = this.ghostFrame.x + PLAYER_W / 2
+      this.attackerSprite.container.y = this.ghostFrame.y
+      this.attackerSprite.update(this.ghostFrame.facing)
+      this.attackerDebug.clear()
+        .rect(this.ghostFrame.x, this.ghostFrame.y, PLAYER_W, PLAYER_H)
+        .stroke({ color: 0x7F77DD, width: 2, alpha: 0.5 })
 
-    this.defFrames.push({
-      timestamp: this.defElapsed,
-      x: this.defMovState.x,
-      y: this.defMovState.y,
-      facing: this.defMovState.facing,
-      action: getAction(this.defMovState),
-    })
+      const prevMov = this.defMovState
+      this.defMovState = applyMovement(
+        this.defMovState, this.input, dt,
+        (tx, ty) => this.tileMap.isSolid(tx, ty),
+        (tx, ty) => this.tileMap.isPlatform(tx, ty),
+      )
+      const djEffect = doubleJumpEffect(prevMov, this.defMovState)
+      if (djEffect) this.effects.playEffect(djEffect)
+      this.defenderSprite.container.x = this.defMovState.x + PLAYER_W / 2
+      this.defenderSprite.container.y = this.defMovState.y
+      this.defenderSprite.update(this.defMovState.facing)
+      this.defenderDebug.clear()
+        .rect(this.defMovState.x, this.defMovState.y, PLAYER_W, PLAYER_H)
+        .stroke({ color: 0x00ff00, width: 2 })
 
-    this.liveTimer += deltaMS
-    if (this.liveTimer >= this.LIVE_INTERVAL && this.onLiveFrame) {
-      this.onLiveFrame(this.defMovState.x, this.defMovState.y, this.defMovState.facing)
-      this.liveTimer = 0
+      this.defFrames.push({
+        timestamp: this.defElapsed,
+        x: this.defMovState.x,
+        y: this.defMovState.y,
+        facing: this.defMovState.facing,
+        action: getAction(this.defMovState),
+      })
+
+      this.liveTimer += deltaMS
+      if (this.liveTimer >= this.LIVE_INTERVAL && this.onLiveFrame) {
+        this.onLiveFrame(this.defMovState.x, this.defMovState.y, this.defMovState.facing)
+        this.liveTimer = 0
+      }
+
+      this.updateArrows(dt)
+      this.updateObstacleGraphics()
+      this.updatePreview()
+
+      if (this.ghostHitByTrap()) {
+        soundManager.play('ghostHit')
+        soundManager.play('ghostDie')
+        this.finish()
+      }
+      if (!this.finished && ghostCrushedByObstacles(
+        this.obstaclePlacements, this.ghostFrame.x, this.ghostFrame.y, this.defElapsed,
+        (tx, ty) => this.tileMap.isSolid(tx, ty),
+      )) this.finish()
+
+      // Phase endet, wenn das Angreifer-Replay komplett abgespielt ist
+      // oder der Geist vorher von Pfeil/Falle getroffen wurde (siehe updateArrows / ghostHitByTrap).
+      if (!this.finished && this.replayElapsed >= this.replay.duration) {
+        soundManager.play('defenderLoses')
+        this.finish()
+      }
     }
 
-    this.updateArrows(dt)
-    this.updateObstacleGraphics()
+    // Kamera + Shake-Versatz jeden Frame anwenden — auch nach Phasenende,
+    // damit Partikel-Overlays nicht einfrieren.
+    this.updateCameraTarget(this.ghostFrame.x, this.ghostFrame.y)
+    this.applyCamera()
+  }
 
-    if (!this.finished && this.ghostHitByTrap()) {
-      this.finish()
+  private collectOccupiedNow(): TileCoord[] {
+    return collectOccupied([
+      ...this.trapPlacements.map((p) => ({ kind: 'trap' as const, ...p })),
+      ...this.obstaclePlacements.map((p) => ({ kind: 'obstacle' as const, ...p })),
+    ])
+  }
+
+  /**
+   * Halbtransparente Vorschau der gewählten Falle/des Hindernisses am echten
+   * Spawn-Tile (folgt dem Verteidiger). Rot getintet, wenn die Platzierung dort
+   * ungültig wäre. Graphics werden nur bei Tile-/Waffenwechsel neu gebaut.
+   */
+  private updatePreview() {
+    const p = this.finished
+      ? null
+      : computePlacementPreview(
+          this.weapons,
+          this.defMovState.x,
+          this.defMovState.y,
+          this.mapData,
+          this.collectOccupiedNow(),
+        )
+
+    if (p === null) {
+      this.previewContainer.visible = false
+      this.previewKey = null
+      return
     }
 
-    this.updateCamera(this.ghostFrame.x, this.ghostFrame.y)
+    const key = `${p.kind}:${p.tileX}:${p.tileY}:${p.valid}`
+    if (key !== this.previewKey) {
+      this.previewKey = key
+      for (const child of this.previewContainer.removeChildren()) {
+        if (child !== this.previewOutline) child.destroy()
+      }
 
-    // Phase endet, wenn das Angreifer-Replay komplett abgespielt ist
-    // oder der Geist vorher von Pfeil/Falle getroffen wurde (siehe updateArrows / ghostHitByTrap).
-    if (!this.finished && this.replayElapsed >= this.replay.duration) {
-      this.finish()
+      const graphic = p.kind === 'trap' ? drawTrapGraphic(p.tileX, p.tileY) : drawObstacleGraphic()
+      if (p.kind === 'obstacle') {
+        graphic.x = p.tileX * TILE_SIZE
+        graphic.y = p.tileY * TILE_SIZE
+      }
+      graphic.tint = p.valid ? 0xFFFFFF : 0xE24B4A
+      this.previewContainer.addChild(graphic)
+
+      this.previewOutline.clear()
+        .rect(p.tileX * TILE_SIZE, p.tileY * TILE_SIZE, TILE_SIZE, TILE_SIZE)
+        .stroke({ color: p.valid ? 0x7F77DD : 0xE24B4A, width: 2 })
+      this.previewContainer.addChild(this.previewOutline)
     }
+
+    this.previewContainer.visible = true
+    this.previewContainer.alpha = previewPulseAlpha(this.defElapsed)
   }
 
   private ghostHitByTrap(): boolean {
@@ -328,30 +437,6 @@ export class DefenderScene {
       if (intersectsTrap(t.placement, this.ghostFrame.x, this.ghostFrame.y)) return true
     }
     return false
-  }
-
-  /**
-   * Spiegelt das Attacker-Verhalten: Steht der Verteidiger auf einem
-   * eigenen Block, wird er auf die Oberkante gesnappt und fährt mit dem
-   * Block hoch/runter. Crush von unten bleibt folgenlos — die Verteidiger-
-   * Phase kennt keinen Schaden am Verteidiger.
-   */
-  private rideObstacleIfOnTop() {
-    for (const ob of this.obstacles) {
-      const side = obstacleContactSide(
-        ob.placement, this.defMovState.x, this.defMovState.y, this.defElapsed,
-      )
-      if (side !== 'top') continue
-      const box = obstacleHitbox(ob.placement, this.defElapsed)
-      if (!box) continue
-      this.defMovState = {
-        ...this.defMovState,
-        y: box.y - PLAYER_H,
-        vy: 0,
-        onGround: true,
-      }
-      return
-    }
   }
 
   private updateArrows(dt: number) {
@@ -368,6 +453,7 @@ export class DefenderScene {
       const tileX = Math.floor(arrow.x / TILE_SIZE)
       const tileY = Math.floor(arrow.y / TILE_SIZE)
       if (this.tileMap.isSolid(tileX, tileY)) {
+        this.effects.playEffect(arrowSparkEffect(arrow.x, arrow.y, arrow.vx))
         this.removeArrowGraphic(arrow); return false
       }
       if (arrow.x < 0 || arrow.x > worldW || arrow.y < 0 || arrow.y > worldH) {
@@ -383,7 +469,11 @@ export class DefenderScene {
       return true
     })
 
-    if (ghostHit && !this.finished) this.finish()
+    if (ghostHit && !this.finished) {
+      soundManager.play('ghostHit')
+      soundManager.play('ghostDie')
+      this.finish()
+    }
   }
 
   private updateObstacleGraphics() {
@@ -392,6 +482,9 @@ export class DefenderScene {
       if (!box) continue
       ob.graphic.x = box.x
       ob.graphic.y = box.y
+      if (obstacleSlammedBetween(ob.placement, this.prevDefElapsed, this.defElapsed)) {
+        this.effects.playEffect(obstacleSlamEffect(box))
+      }
     }
   }
 
@@ -438,19 +531,25 @@ export class DefenderScene {
     return frames[0]
   }
 
-  private updateCamera(x: number, y: number) {
-    const worldW = this.mapData.width  * TILE_SIZE
-    const worldH = this.mapData.height * TILE_SIZE
-    const sw = this.app.screen.width
-    const sh = this.app.screen.height
-    const px = x + TILE_SIZE * 0.5
-    const py = y + TILE_SIZE * 0.5
-    this.worldContainer.x = worldW <= sw
-      ? (sw - worldW) / 2
-      : Math.min(0, Math.max(sw - worldW, sw / 2 - px))
-    this.worldContainer.y = worldH <= sh
-      ? (sh - worldH) / 2
-      : Math.min(0, Math.max(sh - worldH, sh / 2 - py))
+  /** Berechnet die Ziel-Kameraposition (ohne Shake), folgt dem Geist. */
+  private updateCameraTarget(x: number, y: number) {
+    const pos = computeCameraPosition(
+      this.mapData.width  * TILE_SIZE,
+      this.mapData.height * TILE_SIZE,
+      this.app.screen.width,
+      this.app.screen.height,
+      x + TILE_SIZE * 0.5,
+      y + TILE_SIZE * 0.5,
+    )
+    this.cameraX = pos.x
+    this.cameraY = pos.y
+  }
+
+  /** Schreibt Kamera + Shake-Versatz in den worldContainer — läuft auch nach Phasenende. */
+  private applyCamera() {
+    const off = this.effects.offset()
+    this.worldContainer.x = this.cameraX + off.x
+    this.worldContainer.y = this.cameraY + off.y
   }
 
   destroy() {

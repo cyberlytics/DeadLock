@@ -89,21 +89,21 @@
       <div class="btn-group animate-in-delay-3">
         <button
           class="btn btn-local"
-          @click="showLocalModal = true"
+          @click="soundManager.play('buttonClick'); showLocalModal = true"
         >
           Local
         </button>
         <div class="btn-divider" />
         <button
           class="btn btn-multi"
-          @click="openMultiModal"
+          @click="soundManager.play('buttonClick'); openMultiModal()"
         >
           Multiplayer
         </button>
         <div class="btn-divider" />
         <button
           class="btn btn-extras"
-          @click="showExtrasModal = true"
+          @click="soundManager.play('buttonClick'); showExtrasModal = true"
         >
           Extras
         </button>
@@ -614,6 +614,37 @@
           @click="tweaks.blobFx = !tweaks.blobFx"
         />
       </div>
+      <div class="tweaks-divider"></div>
+      <div class="tweak-row">
+        <span class="tweak-label">Musik</span>
+        <div
+          class="tweak-toggle"
+          :class="{ on: sound.musicOn }"
+          @click="onMusicToggle"
+        ></div>
+      </div>
+      <div class="tweak-row tweak-row--col">
+        <span class="tweak-label">SFX</span>
+        <input
+          class="tweak-slider"
+          type="range"
+          min="0"
+          max="100"
+          :value="sound.sfxVolume"
+          @input="onSfxVolume"
+        />
+      </div>
+      <div class="tweak-row tweak-row--col">
+        <span class="tweak-label">Musik-Lautstärke</span>
+        <input
+          class="tweak-slider"
+          type="range"
+          min="0"
+          max="100"
+          :value="sound.musicVolume"
+          @input="onMusicVolume"
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -623,6 +654,8 @@ import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useLobbyStore } from '@/stores/lobby'
+import { soundManager } from '@/utils/sound-manager'
+import { useSoundSettings } from '@/composables/useSoundSettings'
 
 interface RoomEntry {
   id: string
@@ -731,6 +764,11 @@ watch(() => lobbyStore.error, (err) => {
   lobbyStore.disconnect()
 })
 
+// Play join sound when a second player enters the lobby
+watch(() => lobbyStore.players.length, (n, prev) => {
+  if (n > prev && n > 1) soundManager.play('lobbyJoin')
+})
+
 const tweaks = reactive({
   scanlines: true,
   glitch: true,
@@ -738,12 +776,25 @@ const tweaks = reactive({
   blobFx: true,
 })
 
+const { settings: sound, load: soundLoad, apply: soundApply, toggleMusic, onSfxVolume, onMusicVolume } = useSoundSettings()
+
 onMounted(() => {
   try {
     const saved = JSON.parse(localStorage.getItem('dl-tweaks') || '{}')
     Object.assign(tweaks, saved)
     applyColorMode(tweaks.colorMode)
   } catch { /* ignore */ }
+  soundLoad()
+  soundApply()
+  if (sound.musicOn) soundManager.playMusic('menu')
+})
+
+function onMusicToggle() {
+  toggleMusic(() => soundManager.playMusic('menu'))
+}
+
+onUnmounted(() => {
+  soundManager.stopMusic()
 })
 
 watch(tweaks, () => {
@@ -1354,6 +1405,18 @@ onUnmounted(() => {
   font-size: 10px; padding: 3px 6px; cursor: pointer; outline: none;
 }
 .tweak-select option { background: var(--bg); }
+
+.tweaks-divider {
+  height: 1px; background: rgba(240,237,230,0.15); margin: 8px 0;
+}
+
+.tweak-row--col {
+  flex-direction: column; align-items: flex-start; gap: 6px;
+}
+
+.tweak-slider {
+  width: 100%; height: 4px; cursor: pointer; accent-color: var(--teal);
+}
 
 /* — LOBBY IN MODAL — */
 .lobby-invite-wrap { margin-bottom: 20px; }
