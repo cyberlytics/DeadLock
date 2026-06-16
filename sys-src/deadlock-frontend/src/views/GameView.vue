@@ -83,10 +83,16 @@
       v-if="gameOverWinner"
       class="waiting-overlay game-over-overlay"
     >
-      <p class="waiting-text">
-        {{ gameOverWinner === 'attacker' ? 'ANGREIFER GEWINNT' : 'VERTEIDIGER GEWINNT' }}
+      <p class="game-over-title">
+        {{ isOnline ? gameOverPersonalLabel : (gameOverWinner === 'attacker' ? 'ANGREIFER GEWINNT' : 'VERTEIDIGER GEWINNT') }}
       </p>
-      <div class="vote-status">
+      <div v-if="isOnline && lobby.isRanked && eloDelta !== null" class="elo-delta">
+        <span class="elo-delta-value" :class="eloDelta >= 0 ? 'elo-positive' : 'elo-negative'">
+          {{ eloDelta >= 0 ? '+' : '' }}{{ eloDelta }} ELO
+        </span>
+        <span v-if="myRank !== null" class="rank-label">Rang {{ myRank }}</span>
+      </div>
+      <div v-if="!lobby.isRanked" class="vote-status">
         <span
           v-if="myVoted"
           class="vote-label"
@@ -98,6 +104,7 @@
       </div>
       <div class="game-over-actions">
         <button
+          v-if="!lobby.isRanked"
           class="game-over-btn restart-btn"
           :disabled="myVoted"
           @click="onRestartVoteClick"
@@ -134,6 +141,7 @@ import type { WeaponState } from '@/game/defender/weapon-selection'
 
 const route = useRoute()
 const router = useRouter()
+const lobby = useLobbyStore()
 const canvasRef = shallowRef<HTMLCanvasElement | null>(null)
 const gameKey = ref(0)
 const roundsCompleted = ref(0)
@@ -141,8 +149,17 @@ const waitingMessage = ref<string | null>(null)
 const gameOverWinner = ref<'attacker' | 'defender' | null>(null)
 const myVoted = ref(false)
 const opponentVoted = ref(false)
+const onlineMatchMapId = ref<string | null>(null)
+const onlineMatchStartedAt = ref<number | null>(null)
+const eloDelta = ref<number | null>(null)
+const myRank = ref<number | null>(null)
 
 const isOnline = route.query.mode === 'online'
+
+const gameOverPersonalLabel = computed(() => {
+  if (!gameOverWinner.value) return ''
+  return lobby.myRole === gameOverWinner.value ? 'DU GEWINNST' : 'DU VERLIERST'
+})
 const showMapSelect = ref(!route.query.map && (!isOnline || false))
 
 const phase = ref<'attacker' | 'defender' | 'transition'>('attacker')
@@ -256,10 +273,9 @@ async function onMapConfirm(mapId: string) {
 // ── Online mode ─────────────────────────────────────────────────────────────
 
 function registerOnlineListeners() {
-  const lobby = useLobbyStore()
-
-  lobby.waitForGameOver((winner) => {
+  lobby.waitForGameOver(async (winner) => {
     gameOverWinner.value = winner as 'attacker' | 'defender'
+    await recordOnlineMatch(winner as 'attacker' | 'defender')
   })
 
   lobby.onRestartVote(() => { opponentVoted.value = true })
@@ -267,8 +283,39 @@ function registerOnlineListeners() {
   lobby.waitForRestart(() => handleRestart())
 }
 
+async function recordOnlineMatch(winner: 'attacker' | 'defender') {
+  if (!onlineMatchMapId.value) return
+  const durationSeconds = onlineMatchStartedAt.value
+    ? Math.round((Date.now() - onlineMatchStartedAt.value) / 1000) : 0
+  const iWon = lobby.myRole === winner
+  try {
+    const res = await fetch('/api/matches', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        map_id: onlineMatchMapId.value,
+        mode: 'online',
+        rounds_played: roundsCompleted.value,
+        rounds_won_attacker: winner === 'attacker' ? roundsCompleted.value : 0,
+        rounds_won_defender: winner === 'defender' ? 1 : 0,
+        result: iWon ? 'win' : 'loss',
+        duration_seconds: durationSeconds,
+      }),
+    })
+    if (res.ok && lobby.isRanked) {
+      const data = await res.json()
+      eloDelta.value = lobby.myRole === 'attacker' ? data.attackerEloDelta : data.defenderEloDelta
+      const rankRes = await fetch('/api/stats/rank', { credentials: 'include' })
+      if (rankRes.ok) {
+        const rankData = await rankRes.json()
+        myRank.value = lobby.myRole === 'attacker' ? rankData.attackerRank : rankData.defenderRank
+      }
+    }
+  } catch { /* recording must not block game-over UI */ }
+}
+
 function startOnlineRoleFlow() {
-  const lobby = useLobbyStore()
   if (lobby.myRole === 'defender') {
     showMapSelect.value = false
     waitingMessage.value = 'Warte auf Kartenauswahl…'
@@ -307,9 +354,12 @@ function handleRestart() {
   livesTotal.value = 0
   timerSeconds.value = null
   hitFlashing.value = false
+  eloDelta.value = null
+  myRank.value = null
+  onlineMatchMapId.value = null
+  onlineMatchStartedAt.value = null
   gameKey.value++  // forces Vue to unmount/remount game-container, giving PixiJS a fresh canvas
 
-  const lobby = useLobbyStore()
   lobby.resetGameChannels()
   registerOnlineListeners()
   startOnlineRoleFlow()
@@ -321,6 +371,8 @@ async function startOnlineGame(mapId: string) {
   engine = new GameEngine(canvasRef.value)
   await engine.init()
   await engine.loadMap(mapId)
+  onlineMatchMapId.value = mapId
+  onlineMatchStartedAt.value = Date.now()
   waitingMessage.value = null
   soundManager.play('gameStart')
   soundManager.playMusic('attacker', 18)
@@ -330,7 +382,6 @@ async function startOnlineGame(mapId: string) {
 
 function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
   if (!engine) return
-  const lobby = useLobbyStore()
   engine.runAttackerRound(
     defenderReplays,
     (replay: ReplayData, outcome: AttackerRoundOutcome) => {
@@ -378,7 +429,6 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
 
 function runDefenderLoop() {
   if (!engine) return
-  const lobby = useLobbyStore()
   onHud({ phase: 'transition' })
   const spectator = engine.startSpectator(null)
   lobby.onLiveFrame(({ x, y, facing }) => spectator.updateLiveFrame(x, y, facing))
@@ -413,14 +463,12 @@ function runDefenderLoop() {
 }
 
 function onRestartVoteClick() {
-  const lobby = useLobbyStore()
   lobby.emitRestartVote()
   myVoted.value = true
 }
 
 function onGameOverExit() {
   soundManager.stopMusic()
-  const lobby = useLobbyStore()
   lobby.disconnect()
   router.push('/')
 }
@@ -645,5 +693,36 @@ canvas {
 .game-over-btn:hover {
   background: #7F77DD;
   color: #1A1A18;
+}
+
+.game-over-title {
+  color: #e0d6b8;
+  font-size: 1.5rem;
+  font-family: 'Press Start 2P', monospace;
+}
+
+.elo-delta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.elo-delta-value {
+  font-family: 'Space Mono', monospace;
+  font-size: 1.4rem;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.elo-positive { color: #1D9E75; }
+.elo-negative { color: #E24B4A; }
+
+.rank-label {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.85rem;
+  color: #9B9891;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 </style>
