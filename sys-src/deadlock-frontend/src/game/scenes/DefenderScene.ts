@@ -374,7 +374,7 @@ export class DefenderScene {
 
     // Kamera + Shake-Versatz jeden Frame anwenden — auch nach Phasenende,
     // damit Partikel-Overlays nicht einfrieren.
-    this.updateCameraTarget(this.ghostFrame.x, this.ghostFrame.y)
+    this.updateCameraTarget(this.defMovState.x, this.defMovState.y)
     this.applyCamera()
   }
 
@@ -531,7 +531,7 @@ export class DefenderScene {
     return frames[0]
   }
 
-  /** Berechnet die Ziel-Kameraposition (ohne Shake), folgt dem Geist. */
+  /** Berechnet die Ziel-Kameraposition (ohne Shake), folgt dem Verteidiger. */
   private updateCameraTarget(x: number, y: number) {
     const pos = computeCameraPosition(
       this.mapData.width  * TILE_SIZE,
