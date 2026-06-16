@@ -615,3 +615,39 @@ describe('useLobbyStore – restart voting', () => {
     expect(received).toHaveLength(0)
   })
 })
+
+describe('useLobbyStore – isRanked flag', () => {
+  it('isRanked is false by default', () => {
+    const store = useLobbyStore()
+    expect(store.isRanked).toBe(false)
+  })
+
+  it('isRanked is false after connect() even when match-start fires', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+    getHandler('match-start')?.({ lobbyId: 'ABC123', players: [] })
+    expect(store.isRanked).toBe(false)
+  })
+
+  it('isRanked is false after connectRanked() before match-start fires', () => {
+    const store = useLobbyStore()
+    store.connectRanked('Alice')
+    expect(store.isRanked).toBe(false)
+  })
+
+  it('isRanked is true after connectRanked() and match-start fires', () => {
+    const store = useLobbyStore()
+    store.connectRanked('Alice')
+    getHandler('match-start')?.({ lobbyId: 'RANK01', players: [] })
+    expect(store.isRanked).toBe(true)
+  })
+
+  it('isRanked resets to false after disconnect()', () => {
+    const store = useLobbyStore()
+    store.connectRanked('Alice')
+    getHandler('match-start')?.({ lobbyId: 'RANK01', players: [] })
+    expect(store.isRanked).toBe(true)
+    store.disconnect()
+    expect(store.isRanked).toBe(false)
+  })
+})
