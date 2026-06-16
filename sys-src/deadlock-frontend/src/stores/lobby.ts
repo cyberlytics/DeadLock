@@ -47,6 +47,8 @@ export const useLobbyStore = defineStore('lobby', () => {
   const myRole = ref<'attacker' | 'defender' | null>(null)
   const inQueue = ref(false)
   const queueError = ref<string | null>(null)
+  const isRanked = ref(false)
+  let _pendingRanked = false
 
   let socket: Socket | null = null
   let liveFrameListener: ((frame: { x: number; y: number; facing: 1 | -1 }) => void) | null = null
@@ -83,6 +85,7 @@ export const useLobbyStore = defineStore('lobby', () => {
 
     s.on('match-start', ({ lobbyId: matchLobbyId, players: matchPlayers, mapId }: { lobbyId: string; players: LobbyPlayer[]; mapId?: string }) => {
       matchStarted.value = true
+      isRanked.value = _pendingRanked
       // Adopt the server-assigned lobby id: ranked matches generate it only at
       // match time, and all subsequent game:* relays target lobbyId.value.
       lobbyId.value = matchLobbyId
@@ -139,6 +142,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     error.value = null
     matchStarted.value = false
     myRole.value = null
+    _pendingRanked = false
 
     socket = io({ path: '/socket.io' })
     registerListeners(socket)
@@ -159,6 +163,8 @@ export const useLobbyStore = defineStore('lobby', () => {
     matchStarted.value = false
     myRole.value = null
     inQueue.value = false
+    _pendingRanked = true
+    isRanked.value = false
 
     socket = io({ path: '/socket.io' })
     registerListeners(socket)
@@ -200,6 +206,8 @@ export const useLobbyStore = defineStore('lobby', () => {
     myRole.value = null
     inQueue.value = false
     queueError.value = null
+    isRanked.value = false
+    _pendingRanked = false
     liveFrameListener = null
     liveShotListener = null
     liveEffectListener = null
@@ -324,6 +332,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     myRole,
     inQueue,
     queueError,
+    isRanked,
     connect,
     connectRanked,
     leaveRankedQueue,
