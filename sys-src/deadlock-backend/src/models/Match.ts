@@ -10,6 +10,7 @@ export interface IMatch extends Document {
   result: 'win' | 'loss' | 'draw';
   durationSeconds: number;
   flagged: boolean;
+  isRanked: boolean;
   createdAt: Date;
 }
 
@@ -24,6 +25,7 @@ const matchSchema = new Schema<IMatch>(
     result: { type: String, enum: ['win', 'loss', 'draw'], required: true },
     durationSeconds: { type: Number, required: true },
     flagged: { type: Boolean, required: true, default: false },
+    isRanked: { type: Boolean, required: true, default: false },
   },
   { timestamps: { createdAt: 'createdAt', updatedAt: false } },
 )

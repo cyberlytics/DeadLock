@@ -15,6 +15,7 @@ interface MatchPayload {
   rounds_won_defender: number;
   result: 'win' | 'loss' | 'draw';
   duration_seconds: number;
+  is_ranked?: boolean;
 }
 
 router.get('/me', requireAuth, async (req: AuthRequest, res) => {
@@ -65,6 +66,7 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
   if (!valid) { res.status(400).json({ error: 'Invalid payload' }); return }
 
   const flagged = p.duration_seconds < 5 || p.rounds_played > 5
+  const isRanked = p.is_ranked === true
 
   await MatchModel.create({
     userId: new mongoose.Types.ObjectId(req.userId),
@@ -76,12 +78,15 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
     result: p.result,
     durationSeconds: p.duration_seconds,
     flagged,
+    isRanked,
   })
 
   let attackerEloDelta = 0
   let defenderEloDelta = 0
 
-  if (!flagged) {
+  // ELO and ranking are only affected by ranked matches; casual/local play is
+  // recorded for history but never changes a player's rating.
+  if (!flagged && isRanked) {
     const user = await UserModel.findById(req.userId)
     if (user) {
       const attackerWon = (p.rounds_won_attacker ?? 0) > (p.rounds_won_defender ?? 0)
