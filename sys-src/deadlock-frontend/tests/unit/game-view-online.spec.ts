@@ -1066,6 +1066,66 @@ describe('GameView online mode – ELO delta display', () => {
     expect(wrapper.find('.elo-delta').exists()).toBe(false)
     wrapper.unmount()
   })
+
+  it('records the match and shows ELO delta when the attacker wins locally (emit path)', async () => {
+    mockIsRanked = true
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let defenderCb!: (r: { defReplay: unknown; defenderWon: boolean }) => void
+    mockWaitForDefenderReply.mockImplementation((cb: (r: { defReplay: unknown; defenderWon: boolean }) => void) => {
+      defenderCb = cb
+    })
+    mockRankedFetch(15, 12)
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+
+    // Drive the attacker to ROUNDS_TO_WIN goals so the win is triggered locally
+    // (emitGameOver), not received via waitForGameOver.
+    const fakeDefReplay = { frames: [], arrows: [], mapId: 'flatland', duration: 1000 }
+    for (let i = 0; i < 3; i++) {
+      const onGoal = mockRunAttackerRound.mock.calls[i]?.[1] as ((r: unknown, o: string) => void) | undefined
+      onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 }, 'goal')
+      await flushPromises()
+      defenderCb?.({ defReplay: fakeDefReplay, defenderWon: false })
+      await flushPromises()
+    }
+    const onGoal4 = mockRunAttackerRound.mock.calls[3]?.[1] as ((r: unknown, o: string) => void) | undefined
+    onGoal4?.({ frames: [], mapId: 'flatland', duration: 1000 }, 'goal')
+    await flushPromises()
+
+    const fetchMock = globalThis.fetch as unknown as { mock: { calls: unknown[][] } }
+    const postCall = fetchMock.mock.calls.find((c) => c[0] === '/api/matches')
+    expect(postCall).toBeDefined()
+    expect(wrapper.find('.elo-delta').exists()).toBe(true)
+    expect(wrapper.find('.elo-delta').text()).toMatch(/\+15/i)
+    wrapper.unmount()
+  })
+
+  it('sends is_ranked: true in the match POST for a ranked game', async () => {
+    mockIsRanked = true
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let gameOverCb!: (winner: string) => void
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+    mockRankedFetch(15, 12)
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+    gameOverCb?.('attacker')
+    await flushPromises()
+
+    const fetchMock = globalThis.fetch as unknown as { mock: { calls: unknown[][] } }
+    const postCall = fetchMock.mock.calls.find((c) => c[0] === '/api/matches')
+    expect(postCall).toBeDefined()
+    const body = JSON.parse((postCall![1] as { body: string }).body)
+    expect(body.is_ranked).toBe(true)
+    wrapper.unmount()
+  })
 })
 
 // ── Online match submission ────────────────────────────────────────────────
