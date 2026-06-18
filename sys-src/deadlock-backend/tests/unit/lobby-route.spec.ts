@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from '@jest/globals'
+import jwt from 'jsonwebtoken'
 import request from 'supertest'
 import { createApp } from '../../src/app'
 import { lobbies } from '../../src/services/lobby-state'
@@ -6,37 +7,44 @@ import { lobbies } from '../../src/services/lobby-state'
 const { app } = createApp()
 const CODE_RE = /^[A-Z0-9]{6}$/
 
+// requireAuth only verifies the JWT signature — no DB lookup — so a test-signed
+// token is sufficient to authenticate POST /api/lobby without a real database.
+const authCookie = `token=${jwt.sign({ userId: 'test-user-id' }, process.env.JWT_SECRET ?? 'test', { expiresIn: '1h' })}`
+function authedPost(url: string) {
+  return request(app).post(url).set('Cookie', authCookie)
+}
+
 beforeEach(() => lobbies.clear())
 afterEach(() => lobbies.clear())
 
 describe('POST /api/lobby', () => {
   it('returns 200 with a lobbyId', async () => {
-    const res = await request(app).post('/api/lobby')
+    const res = await authedPost('/api/lobby')
     expect(res.status).toBe(200)
     expect(res.body).toHaveProperty('lobbyId')
   })
 
   it('lobbyId is exactly 6 uppercase alphanumeric characters', async () => {
-    const res = await request(app).post('/api/lobby')
+    const res = await authedPost('/api/lobby')
     expect(res.body.lobbyId).toMatch(CODE_RE)
   })
 
   it('creates different codes on successive requests', async () => {
     const [r1, r2] = await Promise.all([
-      request(app).post('/api/lobby'),
-      request(app).post('/api/lobby'),
+      authedPost('/api/lobby'),
+      authedPost('/api/lobby'),
     ])
     expect(r1.body.lobbyId).not.toBe(r2.body.lobbyId)
   })
 
   it('registers the lobby in the shared lobby map', async () => {
-    const res = await request(app).post('/api/lobby')
+    const res = await authedPost('/api/lobby')
     const { lobbyId } = res.body as { lobbyId: string }
     expect(lobbies.has(lobbyId)).toBe(true)
   })
 
   it('new lobby starts empty and not matchStarted', async () => {
-    const res = await request(app).post('/api/lobby')
+    const res = await authedPost('/api/lobby')
     const { lobbyId } = res.body as { lobbyId: string }
     const lobby = lobbies.get(lobbyId)!
     expect(lobby.players).toEqual([])
@@ -44,31 +52,27 @@ describe('POST /api/lobby', () => {
   })
 
   it('stores a custom name when provided', async () => {
-    const res = await request(app)
-      .post('/api/lobby')
+    const res = await authedPost('/api/lobby')
       .send({ name: 'My Custom Room' })
-      .set('Content-Type', 'application/json')
     const { lobbyId } = res.body as { lobbyId: string }
     expect(lobbies.get(lobbyId)!.name).toBe('My Custom Room')
   })
 
   it('generates a default name when none is provided', async () => {
-    const res = await request(app).post('/api/lobby')
+    const res = await authedPost('/api/lobby')
     const { lobbyId } = res.body as { lobbyId: string }
     expect(lobbies.get(lobbyId)!.name).toMatch(/^Room#\d+$/)
   })
 
   it('creates a private lobby when a password is provided', async () => {
-    const res = await request(app)
-      .post('/api/lobby')
+    const res = await authedPost('/api/lobby')
       .send({ password: 'secret' })
-      .set('Content-Type', 'application/json')
     const { lobbyId } = res.body as { lobbyId: string }
     expect(lobbies.get(lobbyId)!.isPrivate).toBe(true)
   })
 
   it('creates a public lobby when no password is provided', async () => {
-    const res = await request(app).post('/api/lobby')
+    const res = await authedPost('/api/lobby')
     const { lobbyId } = res.body as { lobbyId: string }
     expect(lobbies.get(lobbyId)!.isPrivate).toBe(false)
   })
@@ -87,10 +91,7 @@ describe('GET /api/lobby', () => {
   })
 
   it('includes id, name, playerCount, isFull, isPrivate for each lobby', async () => {
-    await request(app)
-      .post('/api/lobby')
-      .send({ name: 'Test Room' })
-      .set('Content-Type', 'application/json')
+    await authedPost('/api/lobby').send({ name: 'Test Room' })
 
     const res = await request(app).get('/api/lobby')
     const entry = res.body.lobbies[0] as Record<string, unknown>
@@ -102,10 +103,7 @@ describe('GET /api/lobby', () => {
   })
 
   it('does not expose the room password in the list', async () => {
-    await request(app)
-      .post('/api/lobby')
-      .send({ password: 'secret' })
-      .set('Content-Type', 'application/json')
+    await authedPost('/api/lobby').send({ password: 'secret' })
 
     const res = await request(app).get('/api/lobby')
     const entry = res.body.lobbies[0] as Record<string, unknown>
@@ -113,7 +111,7 @@ describe('GET /api/lobby', () => {
   })
 
   it('marks a lobby with 2 players as isFull: true', async () => {
-    const createRes = await request(app).post('/api/lobby')
+    const createRes = await authedPost('/api/lobby')
     const { lobbyId } = createRes.body as { lobbyId: string }
     lobbies.get(lobbyId)!.players.push(
       { id: 's-1', name: 'Alice', status: 'connected' },
@@ -127,7 +125,7 @@ describe('GET /api/lobby', () => {
   })
 
   it('shows correct playerCount for a lobby with one player', async () => {
-    const createRes = await request(app).post('/api/lobby')
+    const createRes = await authedPost('/api/lobby')
     const { lobbyId } = createRes.body as { lobbyId: string }
     lobbies.get(lobbyId)!.players.push({ id: 's-1', name: 'Alice', status: 'connected' })
 
@@ -138,10 +136,7 @@ describe('GET /api/lobby', () => {
   })
 
   it('marks a private lobby as isPrivate: true', async () => {
-    await request(app)
-      .post('/api/lobby')
-      .send({ password: 'hunter2' })
-      .set('Content-Type', 'application/json')
+    await authedPost('/api/lobby').send({ password: 'hunter2' })
 
     const res = await request(app).get('/api/lobby')
     const entry = res.body.lobbies[0] as { isPrivate: boolean }
@@ -149,14 +144,14 @@ describe('GET /api/lobby', () => {
   })
 
   it('exposes an inProgress flag for each lobby', async () => {
-    await request(app).post('/api/lobby')
+    await authedPost('/api/lobby')
     const res = await request(app).get('/api/lobby')
     const entry = res.body.lobbies[0] as Record<string, unknown>
     expect(entry).toHaveProperty('inProgress')
   })
 
   it('marks a lobby with matchStarted: true as inProgress: true', async () => {
-    const createRes = await request(app).post('/api/lobby')
+    const createRes = await authedPost('/api/lobby')
     const { lobbyId } = createRes.body as { lobbyId: string }
     lobbies.get(lobbyId)!.matchStarted = true
 
@@ -167,7 +162,7 @@ describe('GET /api/lobby', () => {
   })
 
   it('marks a lobby with matchStarted: false as inProgress: false', async () => {
-    const createRes = await request(app).post('/api/lobby')
+    const createRes = await authedPost('/api/lobby')
     const { lobbyId } = createRes.body as { lobbyId: string }
 
     const res = await request(app).get('/api/lobby')
@@ -179,10 +174,7 @@ describe('GET /api/lobby', () => {
 
 describe('GET /api/lobby/:id', () => {
   it('returns 200 with lobby metadata when the lobby exists', async () => {
-    const createRes = await request(app)
-      .post('/api/lobby')
-      .send({ name: 'Lookup Room' })
-      .set('Content-Type', 'application/json')
+    const createRes = await authedPost('/api/lobby').send({ name: 'Lookup Room' })
     const { lobbyId } = createRes.body as { lobbyId: string }
 
     const res = await request(app).get(`/api/lobby/${lobbyId}`)
@@ -197,10 +189,7 @@ describe('GET /api/lobby/:id', () => {
   })
 
   it('returns isPrivate: true for a password-protected lobby', async () => {
-    const createRes = await request(app)
-      .post('/api/lobby')
-      .send({ password: 'hunter2' })
-      .set('Content-Type', 'application/json')
+    const createRes = await authedPost('/api/lobby').send({ password: 'hunter2' })
     const { lobbyId } = createRes.body as { lobbyId: string }
 
     const res = await request(app).get(`/api/lobby/${lobbyId}`)
@@ -208,10 +197,7 @@ describe('GET /api/lobby/:id', () => {
   })
 
   it('does not expose the password field even for a private lobby', async () => {
-    const createRes = await request(app)
-      .post('/api/lobby')
-      .send({ password: 'hunter2' })
-      .set('Content-Type', 'application/json')
+    const createRes = await authedPost('/api/lobby').send({ password: 'hunter2' })
     const { lobbyId } = createRes.body as { lobbyId: string }
 
     const res = await request(app).get(`/api/lobby/${lobbyId}`)
@@ -232,63 +218,42 @@ describe('GET /api/lobby/:id', () => {
 describe('POST /api/lobby — input length validation', () => {
   it('rejects a room name longer than 40 characters with HTTP 400', async () => {
     const tooLong = 'A'.repeat(41)
-    const res = await request(app)
-      .post('/api/lobby')
-      .send({ name: tooLong })
-      .set('Content-Type', 'application/json')
+    const res = await authedPost('/api/lobby').send({ name: tooLong })
     expect(res.status).toBe(400)
   })
 
   it('accepts a room name of exactly 40 characters', async () => {
     const exact = 'A'.repeat(40)
-    const res = await request(app)
-      .post('/api/lobby')
-      .send({ name: exact })
-      .set('Content-Type', 'application/json')
+    const res = await authedPost('/api/lobby').send({ name: exact })
     expect(res.status).toBe(200)
   })
 
   it('rejects a password longer than 72 characters with HTTP 400', async () => {
     const tooLong = 'p'.repeat(73)
-    const res = await request(app)
-      .post('/api/lobby')
-      .send({ password: tooLong })
-      .set('Content-Type', 'application/json')
+    const res = await authedPost('/api/lobby').send({ password: tooLong })
     expect(res.status).toBe(400)
   })
 
   it('accepts a password of exactly 72 characters', async () => {
     const exact = 'p'.repeat(72)
-    const res = await request(app)
-      .post('/api/lobby')
-      .send({ password: exact })
-      .set('Content-Type', 'application/json')
+    const res = await authedPost('/api/lobby').send({ password: exact })
     expect(res.status).toBe(200)
   })
 
   it('does not create a lobby when validation fails', async () => {
     const tooLong = 'A'.repeat(41)
-    await request(app)
-      .post('/api/lobby')
-      .send({ name: tooLong })
-      .set('Content-Type', 'application/json')
+    await authedPost('/api/lobby').send({ name: tooLong })
     expect(lobbies.size).toBe(0)
   })
 
   it('rejects a non-string name with HTTP 400', async () => {
-    const res = await request(app)
-      .post('/api/lobby')
-      .send({ name: { evil: true } })
-      .set('Content-Type', 'application/json')
+    const res = await authedPost('/api/lobby').send({ name: { evil: true } })
     expect(res.status).toBe(400)
     expect(lobbies.size).toBe(0)
   })
 
   it('rejects a non-string password with HTTP 400', async () => {
-    const res = await request(app)
-      .post('/api/lobby')
-      .send({ password: 12345 })
-      .set('Content-Type', 'application/json')
+    const res = await authedPost('/api/lobby').send({ password: 12345 })
     expect(res.status).toBe(400)
     expect(lobbies.size).toBe(0)
   })
