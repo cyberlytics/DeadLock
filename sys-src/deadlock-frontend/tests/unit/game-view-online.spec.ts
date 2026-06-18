@@ -1000,7 +1000,7 @@ describe('GameView online mode – personal win/loss label', () => {
 describe('GameView online mode – ELO delta display', () => {
   // Stubs the three ranked-flow fetches in order: pre-match rank, match POST,
   // post-match rank. attackerRankBefore defaults to the after-rank (no change).
-  function mockRankedFetch(attackerEloDelta: number, attackerRank: number, attackerRankBefore: number = attackerRank) {
+  function mockRankedFetch(eloDelta: number, attackerRank: number, attackerRankBefore: number = attackerRank) {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce({
         ok: true,
@@ -1008,7 +1008,7 @@ describe('GameView online mode – ELO delta display', () => {
       })
       .mockResolvedValueOnce({
         ok: true,
-        json: () => Promise.resolve({ message: 'Created', attackerEloDelta, defenderEloDelta: -5 }),
+        json: () => Promise.resolve({ message: 'Created', eloDelta }),
       })
       .mockResolvedValueOnce({
         ok: true,
