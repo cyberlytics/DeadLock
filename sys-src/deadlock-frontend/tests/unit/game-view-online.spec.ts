@@ -998,8 +998,14 @@ describe('GameView online mode – personal win/loss label', () => {
 // ── ELO delta display ──────────────────────────────────────────────────────
 
 describe('GameView online mode – ELO delta display', () => {
-  function mockRankedFetch(attackerEloDelta: number, attackerRank: number) {
+  // Stubs the three ranked-flow fetches in order: pre-match rank, match POST,
+  // post-match rank. attackerRankBefore defaults to the after-rank (no change).
+  function mockRankedFetch(attackerEloDelta: number, attackerRank: number, attackerRankBefore: number = attackerRank) {
     vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ attackerRank: attackerRankBefore, defenderRank: 7, attackerElo: 1095, defenderElo: 992 }),
+      })
       .mockResolvedValueOnce({
         ok: true,
         json: () => Promise.resolve({ message: 'Created', attackerEloDelta, defenderEloDelta: -5 }),
@@ -1048,6 +1054,41 @@ describe('GameView online mode – ELO delta display', () => {
 
     expect(wrapper.find('.rank-label').exists()).toBe(true)
     expect(wrapper.find('.rank-label').text()).toMatch(/rang 12/i)
+    wrapper.unmount()
+  })
+
+  async function mountRankedAndFinish(deltaAndRanks: [number, number, number]) {
+    mockIsRanked = true
+    mockMyRole = 'attacker'
+    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
+    let gameOverCb!: (winner: string) => void
+    mockWaitForGameOver.mockImplementation((cb: (w: string) => void) => { gameOverCb = cb })
+    mockRankedFetch(...deltaAndRanks)
+
+    const wrapper = mount(GameView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('.map-selection button').trigger('click')
+    await flushPromises()
+    gameOverCb?.('attacker')
+    await flushPromises()
+    return wrapper
+  }
+
+  it('shows an up trend when the rank improves (rankBefore > rankAfter)', async () => {
+    const wrapper = await mountRankedAndFinish([20, 2, 5]) // before 5 → after 2
+    expect(wrapper.find('.rank-trend.rank-up').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('shows a down trend when the rank worsens (rankBefore < rankAfter)', async () => {
+    const wrapper = await mountRankedAndFinish([-18, 41, 38]) // before 38 → after 41
+    expect(wrapper.find('.rank-trend.rank-down').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('shows a neutral trend when the rank is unchanged', async () => {
+    const wrapper = await mountRankedAndFinish([2, 7, 7]) // before 7 → after 7
+    expect(wrapper.find('.rank-trend.rank-same').exists()).toBe(true)
     wrapper.unmount()
   })
 
