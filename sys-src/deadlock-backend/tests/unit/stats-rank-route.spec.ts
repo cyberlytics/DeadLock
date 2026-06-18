@@ -58,18 +58,39 @@ describe('GET /api/stats/rank', () => {
     expect(res.body.attackerRank).toBe(1)
   })
 
-  it('returns attackerRank: 2 when exactly one user has a higher attackerElo', async () => {
+  it('returns attackerRank: 2 when exactly one played user has a higher attackerElo', async () => {
     await UserModel.create({
-      email: 'rank3@test.com', username: 'rankuser3', passwordHash: 'x', attackerElo: 1300,
+      email: 'rank3@test.com', username: 'rankuser3', passwordHash: 'x',
+      attackerElo: 1300, attackerMatchesPlayed: 2,
     })
     const user = await UserModel.create({
-      email: 'rank4@test.com', username: 'rankuser4', passwordHash: 'x', attackerElo: 1100,
+      email: 'rank4@test.com', username: 'rankuser4', passwordHash: 'x',
+      attackerElo: 1100, attackerMatchesPlayed: 2,
     })
     const res = await request(app)
       .get('/api/stats/rank')
       .set('Cookie', authCookie((user._id as mongoose.Types.ObjectId).toString()))
     expect(res.status).toBe(200)
     expect(res.body.attackerRank).toBe(2)
+  })
+
+  it('does not count never-played users (default ELO) toward the rank', async () => {
+    // Idle accounts that never played a ranked match stay at the default ELO.
+    for (let i = 0; i < 3; i++) {
+      await UserModel.create({ email: `idle${i}@test.com`, username: `idle${i}`, passwordHash: 'x' })
+    }
+    // A player who actually played ranked and dropped below the default ELO.
+    const user = await UserModel.create({
+      email: 'played@test.com', username: 'playeduser', passwordHash: 'x',
+      attackerElo: 900, attackerMatchesPlayed: 3,
+      defenderElo: 900, defenderMatchesPlayed: 3,
+    })
+    const res = await request(app)
+      .get('/api/stats/rank')
+      .set('Cookie', authCookie((user._id as mongoose.Types.ObjectId).toString()))
+    expect(res.status).toBe(200)
+    expect(res.body.attackerRank).toBe(1)
+    expect(res.body.defenderRank).toBe(1)
   })
 
   it('returns defenderRank: 1 when the user has the highest defenderElo', async () => {
