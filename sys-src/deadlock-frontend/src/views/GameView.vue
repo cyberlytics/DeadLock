@@ -138,7 +138,11 @@
             v-if="myRank !== null"
             class="rank-label"
           >
-            <template v-if="myNewElo !== null">{{ myNewElo }} · </template>Rang {{ myRank }}
+            <template v-if="myNewElo !== null">{{ myNewElo }} · </template>Rang {{ myRank }}<span
+              v-if="rankTrend"
+              class="rank-trend"
+              :class="`rank-${rankTrend}`"
+            >{{ rankTrend === 'up' ? ' ▲' : rankTrend === 'down' ? ' ▼' : ' –' }}</span>
           </span>
         </div>
         <div
@@ -207,6 +211,7 @@ const onlineMatchStartedAt = ref<number | null>(null)
 const eloDelta = ref<number | null>(null)
 const myRank = ref<number | null>(null)
 const myNewElo = ref<number | null>(null)
+const rankTrend = ref<'up' | 'down' | 'same' | null>(null)
 
 const isOnline = route.query.mode === 'online'
 
@@ -344,6 +349,15 @@ async function recordOnlineMatch(winner: 'attacker' | 'defender') {
     ? Math.round((Date.now() - onlineMatchStartedAt.value) / 1000) : 0
   const iWon = lobby.myRole === winner
   try {
+    // Capture the pre-match rank so we can show whether it improved/worsened.
+    let oldRank: number | null = null
+    if (lobby.isRanked) {
+      const beforeRes = await fetch('/api/stats/rank', { credentials: 'include' })
+      if (beforeRes.ok) {
+        const before = await beforeRes.json()
+        oldRank = lobby.myRole === 'attacker' ? before.attackerRank : before.defenderRank
+      }
+    }
     const res = await fetch('/api/matches', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -367,6 +381,10 @@ async function recordOnlineMatch(winner: 'attacker' | 'defender') {
         const rankData = await rankRes.json()
         myRank.value = lobby.myRole === 'attacker' ? rankData.attackerRank : rankData.defenderRank
         myNewElo.value = lobby.myRole === 'attacker' ? rankData.attackerElo : rankData.defenderElo
+        if (oldRank !== null && myRank.value !== null) {
+          // Lower rank number = better placement.
+          rankTrend.value = myRank.value < oldRank ? 'up' : myRank.value > oldRank ? 'down' : 'same'
+        }
       }
     }
   } catch { /* recording must not block game-over UI */ }
@@ -424,6 +442,7 @@ function handleRestart() {
   eloDelta.value = null
   myRank.value = null
   myNewElo.value = null
+  rankTrend.value = null
   onlineMatchMapId.value = null
   onlineMatchStartedAt.value = null
   gameKey.value++  // forces Vue to unmount/remount game-container, giving PixiJS a fresh canvas
@@ -846,4 +865,10 @@ canvas {
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
+
+/* Rank movement: up = improved (green), down = worse (red), same = neutral. */
+.rank-trend { font-weight: 700; }
+.rank-up   { color: #1D9E75; }
+.rank-down { color: #E24B4A; }
+.rank-same { color: #9B9891; }
 </style>
