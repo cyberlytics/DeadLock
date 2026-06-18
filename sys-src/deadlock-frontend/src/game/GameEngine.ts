@@ -46,7 +46,7 @@ export class GameEngine {
   private matchLives: LivesState = createLives()
 
   private onProgress:  ((completed: number) => void) | null = null
-  private onMainMenu:  (() => void) | null = null
+  private onMainMenu:  ((winner: 'attacker' | 'defender', roundsCompleted: number) => void) | null = null
   private onHud:       ((s: GameHudUpdate) => void) | null = null
 
   constructor(canvas: HTMLCanvasElement) {
@@ -78,7 +78,7 @@ export class GameEngine {
 
   start(
     onProgress?: (completed: number) => void,
-    onMainMenu?: () => void,
+    onMainMenu?: (winner: 'attacker' | 'defender', roundsCompleted: number) => void,
     onHud?: (s: GameHudUpdate) => void,
   ) {
     if (!this.mapData) return
@@ -168,6 +168,7 @@ export class GameEngine {
   }
 
   private showWinScreen(winner: 'attacker' | 'defender') {
+    const finishedRounds = this.roundsCompleted
     const screen = new WinScreen(
       this.app,
       winner,
@@ -183,7 +184,7 @@ export class GameEngine {
       },
       () => {
         screen.destroy()
-        this.onMainMenu?.()
+        this.onMainMenu?.(winner, finishedRounds)
       },
     )
     screen.mount()

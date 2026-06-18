@@ -15,6 +15,7 @@ vi.mock('socket.io-client', () => ({ io: vi.fn(() => mockSocket) }))
 
 import MainMenuView from '@/views/MainMenuView.vue'
 import { useLobbyStore } from '@/stores/lobby'
+import { useAuthStore } from '@/stores/auth'
 
 function makeRouter() {
   return createRouter({
@@ -92,6 +93,62 @@ describe('MainMenuView — multiplayer modal step transitions', () => {
     await createBtn!.trigger('click')
     const backBtn = wrapper.findAll('.lobby-leave-btn').find(b => b.text().includes('Zurück'))
     await backBtn!.trigger('click')
+    expect(wrapper.text()).toContain('Online 1v1')
+  })
+})
+
+describe('MainMenuView — Ranglistenspiel (ranked queue)', () => {
+  function findRankedButton(wrapper: ReturnType<typeof mount>) {
+    return wrapper.findAll('.modal-action').find(b => b.text().includes('Ranglistenspiel'))
+  }
+
+  it('shows the Ranglistenspiel button in the multiplayer main step', async () => {
+    const wrapper = await mountMenu()
+    await openMultiplayer(wrapper)
+    expect(findRankedButton(wrapper)).toBeTruthy()
+  })
+
+  it('redirects a logged-out player to /login and does not join the queue', async () => {
+    const router = makeRouter()
+    await router.push('/')
+    await router.isReady()
+    const wrapper = mount(MainMenuView, { global: { plugins: [router] } })
+    await openMultiplayer(wrapper)
+
+    await findRankedButton(wrapper)!.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/login')
+    expect(mockSocket.emit).not.toHaveBeenCalled()
+  })
+
+  it('enters the ranked step and joins the queue when logged in', async () => {
+    const wrapper = await mountMenu()
+    const auth = useAuthStore()
+    auth.setUser({ id: 'u1', username: 'Alice', email: 'a@b.c' })
+
+    await openMultiplayer(wrapper)
+    await findRankedButton(wrapper)!.trigger('click')
+    await nextTick()
+
+    expect(mockSocket.emit).toHaveBeenCalledWith('join-ranked-queue', { playerName: 'Alice' })
+    expect(wrapper.text()).toContain('Suche Gegner')
+  })
+
+  it('leaves the queue when cancelling the ranked search', async () => {
+    const wrapper = await mountMenu()
+    const auth = useAuthStore()
+    auth.setUser({ id: 'u1', username: 'Alice', email: 'a@b.c' })
+
+    await openMultiplayer(wrapper)
+    await findRankedButton(wrapper)!.trigger('click')
+    await nextTick()
+
+    const cancelBtn = wrapper.findAll('button').find(b => b.text().includes('Abbrechen'))
+    await cancelBtn!.trigger('click')
+    await nextTick()
+
+    expect(mockSocket.emit).toHaveBeenCalledWith('leave-ranked-queue')
     expect(wrapper.text()).toContain('Online 1v1')
   })
 })

@@ -45,6 +45,10 @@ export const useLobbyStore = defineStore('lobby', () => {
   const error = ref<string | null>(null)
   const matchStarted = ref(false)
   const myRole = ref<'attacker' | 'defender' | null>(null)
+  const inQueue = ref(false)
+  const queueError = ref<string | null>(null)
+  const isRanked = ref(false)
+  let _pendingRanked = false
 
   let socket: Socket | null = null
   let liveFrameListener: ((frame: { x: number; y: number; facing: 1 | -1 }) => void) | null = null
@@ -54,85 +58,134 @@ export const useLobbyStore = defineStore('lobby', () => {
   let restartVoteListener: (() => void) | null = null
 
   const gameStartCh = makeChannel<string>()
-  const attackerReplayCh = makeChannel<ReplayData>()
+  const attackerReplayCh = makeChannel<{ replay: ReplayData; roundsCompleted: number }>()
   const defenderReplyCh = makeChannel<{ defReplay: DefenderReplayData; defenderWon: boolean }>()
   const gameOverCh = makeChannel<string>()
   const restartCh = makeChannel<void>()
+
+  // Registers every server-event listener shared by the manual-lobby and
+  // ranked flows. Both connect() and connectRanked() reuse this so the game
+  // relays behave identically once a match starts.
+  function registerListeners(s: Socket) {
+    s.on('lobby-update', (updated: LobbyPlayer[]) => {
+      players.value = updated
+    })
+
+    s.on('lobby-full', () => {
+      error.value = 'Diese Lobby ist voll.'
+    })
+
+    s.on('lobby-error', ({ message }: { message: string }) => {
+      error.value = message
+    })
+
+    s.on('opponent-disconnected', () => {
+      error.value = 'Gegner hat die Verbindung getrennt.'
+    })
+
+    s.on('match-start', ({ lobbyId: matchLobbyId, players: matchPlayers, mapId }: { lobbyId: string; players: LobbyPlayer[]; mapId?: string }) => {
+      matchStarted.value = true
+      isRanked.value = _pendingRanked
+      // Adopt the server-assigned lobby id: ranked matches generate it only at
+      // match time, and all subsequent game:* relays target lobbyId.value.
+      lobbyId.value = matchLobbyId
+      myRole.value = s.id === matchPlayers[0]?.id ? 'attacker' : 'defender'
+      // Ranked matches carry a preselected map; pass it through so the attacker
+      // skips map selection. Manual lobbies omit it and pick a map as before.
+      const mapParam = mapId ? `&map=${encodeURIComponent(mapId)}` : ''
+      router.push(`/game?mode=online&lobby=${matchLobbyId}${mapParam}`)
+    })
+
+    s.on('game:start', ({ mapId }: { mapId: string }) => {
+      gameStartCh.receive(mapId)
+    })
+
+    s.on('game:attacker-replay', ({ replay, roundsCompleted }: { replay: ReplayData; roundsCompleted: number }) => {
+      attackerReplayCh.receive({ replay, roundsCompleted })
+    })
+
+    s.on('game:defender-replay', ({ defReplay, defenderWon }: { defReplay: DefenderReplayData; defenderWon: boolean }) => {
+      defenderReplyCh.receive({ defReplay, defenderWon })
+    })
+
+    s.on('game:over', ({ winner }: { winner: string }) => {
+      gameOverCh.receive(winner)
+    })
+
+    s.on('game:live-frame', ({ frame }: { frame: { x: number; y: number; facing: 1 | -1 } }) => {
+      liveFrameListener?.(frame)
+    })
+
+    s.on('game:live-shot', ({ shot }: { shot: { startX: number; startY: number; vx: number; vy: number } }) => {
+      liveShotListener?.(shot)
+    })
+
+    s.on('game:live-effect', ({ effect }: { effect: EffectEvent }) => {
+      liveEffectListener?.(effect)
+    })
+
+    s.on('game:live-timer', ({ seconds }: { seconds: number }) => {
+      liveTimerListener?.(seconds)
+    })
+
+    s.on('game:restart-vote', () => {
+      restartVoteListener?.()
+    })
+
+    s.on('game:restart', () => {
+      restartCh.receive()
+    })
+  }
 
   function connect(id: string, playerName: string, password?: string) {
     lobbyId.value = id
     error.value = null
     matchStarted.value = false
     myRole.value = null
+    _pendingRanked = false
 
     socket = io({ path: '/socket.io' })
+    registerListeners(socket)
     socket.emit('join-lobby', {
       lobbyId: id,
       playerName,
       ...(password !== undefined ? { password } : {}),
     })
+  }
 
-    socket.on('lobby-update', (updated: LobbyPlayer[]) => {
-      players.value = updated
+  // Joins the ranked matchmaking queue. Authentication is enforced server-side
+  // via the httpOnly JWT cookie (sent automatically on same-origin sockets);
+  // the server matches us into a regular lobby and emits the shared match-start.
+  function connectRanked(playerName: string) {
+    lobbyId.value = null
+    error.value = null
+    queueError.value = null
+    matchStarted.value = false
+    myRole.value = null
+    inQueue.value = false
+    _pendingRanked = true
+    isRanked.value = false
+
+    socket = io({ path: '/socket.io' })
+    registerListeners(socket)
+
+    socket.on('ranked-queued', () => {
+      inQueue.value = true
     })
 
-    socket.on('lobby-full', () => {
-      error.value = 'Diese Lobby ist voll.'
+    socket.on('ranked-error', ({ message }: { message: string }) => {
+      queueError.value = message
+      inQueue.value = false
     })
 
-    socket.on('lobby-error', ({ message }: { message: string }) => {
-      error.value = message
-    })
+    socket.emit('join-ranked-queue', { playerName })
+  }
 
-    socket.on('opponent-disconnected', () => {
-      error.value = 'Gegner hat die Verbindung getrennt.'
-    })
-
-    socket.on('match-start', ({ lobbyId: matchLobbyId, players: matchPlayers }: { lobbyId: string; players: LobbyPlayer[] }) => {
-      matchStarted.value = true
-      myRole.value = socket?.id === matchPlayers[0]?.id ? 'attacker' : 'defender'
-      router.push(`/game?mode=online&lobby=${matchLobbyId}`)
-    })
-
-    socket.on('game:start', ({ mapId }: { mapId: string }) => {
-      gameStartCh.receive(mapId)
-    })
-
-    socket.on('game:attacker-replay', ({ replay }: { replay: ReplayData }) => {
-      attackerReplayCh.receive(replay)
-    })
-
-    socket.on('game:defender-replay', ({ defReplay, defenderWon }: { defReplay: DefenderReplayData; defenderWon: boolean }) => {
-      defenderReplyCh.receive({ defReplay, defenderWon })
-    })
-
-    socket.on('game:over', ({ winner }: { winner: string }) => {
-      gameOverCh.receive(winner)
-    })
-
-    socket.on('game:live-frame', ({ frame }: { frame: { x: number; y: number; facing: 1 | -1 } }) => {
-      liveFrameListener?.(frame)
-    })
-
-    socket.on('game:live-shot', ({ shot }: { shot: { startX: number; startY: number; vx: number; vy: number } }) => {
-      liveShotListener?.(shot)
-    })
-
-    socket.on('game:live-effect', ({ effect }: { effect: EffectEvent }) => {
-      liveEffectListener?.(effect)
-    })
-
-    socket.on('game:live-timer', ({ seconds }: { seconds: number }) => {
-      liveTimerListener?.(seconds)
-    })
-
-    socket.on('game:restart-vote', () => {
-      restartVoteListener?.()
-    })
-
-    socket.on('game:restart', () => {
-      restartCh.receive()
-    })
+  function leaveRankedQueue() {
+    socket?.emit('leave-ranked-queue')
+    inQueue.value = false
+    queueError.value = null
+    disconnect()
   }
 
   function setReady() {
@@ -151,6 +204,10 @@ export const useLobbyStore = defineStore('lobby', () => {
     error.value = null
     matchStarted.value = false
     myRole.value = null
+    inQueue.value = false
+    queueError.value = null
+    isRanked.value = false
+    _pendingRanked = false
     liveFrameListener = null
     liveShotListener = null
     liveEffectListener = null
@@ -167,8 +224,8 @@ export const useLobbyStore = defineStore('lobby', () => {
     socket?.emit('game:map-selected', { lobbyId: lobbyId.value, mapId })
   }
 
-  function emitAttackerReplay(replay: ReplayData) {
-    socket?.emit('game:attacker-replay', { lobbyId: lobbyId.value, replay })
+  function emitAttackerReplay(replay: ReplayData, roundsCompleted: number) {
+    socket?.emit('game:attacker-replay', { lobbyId: lobbyId.value, replay, roundsCompleted })
   }
 
   function emitDefenderReplay(defReplay: DefenderReplayData, defenderWon: boolean) {
@@ -255,7 +312,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     gameStartCh.wait(cb)
   }
 
-  function waitForAttackerReplay(cb: (replay: ReplayData) => void) {
+  function waitForAttackerReplay(cb: (payload: { replay: ReplayData; roundsCompleted: number }) => void) {
     attackerReplayCh.wait(cb)
   }
 
@@ -273,7 +330,12 @@ export const useLobbyStore = defineStore('lobby', () => {
     error,
     matchStarted,
     myRole,
+    inQueue,
+    queueError,
+    isRanked,
     connect,
+    connectRanked,
+    leaveRankedQueue,
     setReady,
     clearError,
     disconnect,

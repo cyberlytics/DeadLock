@@ -84,9 +84,20 @@ C4Container
 **Anmerkung zur Echtzeit:** REST deckt zustandslose CRUD-Operationen ab
 (Auth, Maps, Matches, Stats, Leaderboard). Der Socket.IO-Kanal trägt den flüchtigen
 Lobby- und Match-Zustand (Beitritt, Rollenverteilung, Replay-Übertragung, Live-Frames,
-Restart-Votes) und hält ihn **in-memory** im Backend
+Restart-Votes) sowie die **Ranked-Matchmaking-Warteschlange** (`join-ranked-queue`,
+nur für angemeldete Spieler — per JWT-Cookie aus dem Handshake authentifiziert) und hält
+ihn **in-memory** im Backend
 ([services/lobby-state.ts](../sys-src/deadlock-backend/src/services/lobby-state.ts)), nicht
-in MongoDB.
+in MongoDB. Das Matchmaking selbst (frische Gegner bevorzugt, 2-Min-Rematch-Sperre gegen
+die letzten 3 Gegner) ist eine reine Funktion in
+[services/matchmaking.ts](../sys-src/deadlock-backend/src/services/matchmaking.ts); ein
+gefundenes Paar wird in eine reguläre Lobby gesetzt und durchläuft den bestehenden
+`match-start`-Fluss. Der In-Memory-Queue-Zustand ist hinter `lobby-state` gekapselt, sodass
+ein späterer Wechsel auf einen geteilten Store (z.B. Redis bei horizontaler Skalierung)
+lokal begrenzt bleibt. **Hinweis:** Solange dieser geteilte Store fehlt, setzt der
+Lobby- und Queue-Zustand genau **eine Backend-Instanz** voraus — bei mehreren Instanzen
+(Load-Balancer) hätte jede ihre eigene Queue und Matchmaking über Instanzgrenzen hinweg
+würde nicht funktionieren.
 
 ---
 
@@ -125,7 +136,10 @@ C4Component
 
         Component(mwAuth, "middleware/auth", "Express Middleware", "requireAuth: verifiziert JWT-Cookie")
         Component(socket, "socket/lobbyHandler", "Socket.IO Handler", "join-lobby, match-start, Replays, Live-Frames, Restart-Votes")
-        Component(svcLobby, "services/lobby-state", "In-Memory Map", "lobbies, restartVotes — flüchtiger Lobby-Zustand")
+        Component(rankedSock, "socket/rankedHandler", "Socket.IO Handler", "join/leave-ranked-queue, Matchmaking-Tick, erzeugt Lobby + match-start")
+        Component(sockAuth, "socket/socket-auth", "TS-Modul", "authenticateSocket: JWT-Cookie aus Handshake verifizieren")
+        Component(svcMatch, "services/matchmaking", "TS-Modul (pure)", "findMatch: frische Gegner bevorzugt, 2-Min-Rematch-Sperre")
+        Component(svcLobby, "services/lobby-state", "In-Memory Map", "lobbies, restartVotes, rankedQueue, recentOpponents — flüchtiger Zustand")
         Component(utilCode, "utils/lobby-code", "TS-Modul", "Erzeugt eindeutige Lobby-Codes")
 
         Component(mUser, "models/User", "Mongoose", "Account, Passwort-Hash, 2FA")
@@ -139,6 +153,7 @@ C4Component
 
     Rel(idx, app, "erstellt")
     Rel(idx, socket, "registriert pro Connection")
+    Rel(idx, rankedSock, "registriert + startet Matchmaking-Tick")
     Rel(idx, dbConn, "ruft connectDB()")
 
     Rel(app, rAuth, "/api/auth")
@@ -168,6 +183,11 @@ C4Component
     Rel(rLobby, svcLobby, "liest/schreibt")
     Rel(rLobby, utilCode, "nutzt")
     Rel(socket, svcLobby, "liest/schreibt")
+    Rel(rankedSock, sockAuth, "authentifiziert mit")
+    Rel(rankedSock, svcMatch, "nutzt findMatch")
+    Rel(rankedSock, svcLobby, "liest/schreibt (Queue, Lobby)")
+    Rel(rankedSock, utilCode, "nutzt")
+    Rel(svcLobby, svcMatch, "QueueEntry-Typ")
 
     Rel(mUser, dbConn, "über")
     Rel(mMatch, dbConn, "über")
@@ -205,7 +225,7 @@ C4Component
         Component(comps, "components/*", "Vue", "HUD, LivesHUD, WeaponHUD, RoundProgressHUD, PhaseTimerHUD, MapSelection, EditorToolbar")
 
         Component(sAuth, "stores/auth", "Pinia", "Login/Logout, eigener Account")
-        Component(sLobby, "stores/lobby", "Pinia + socket.io-client", "Lobby-Beitritt, Rollen, Replay-Transfer, Live-Frames")
+        Component(sLobby, "stores/lobby", "Pinia + socket.io-client", "Lobby-Beitritt, Ranked-Queue, Rollen, Replay-Transfer, Live-Frames")
         Component(apiMaps, "api/maps-api", "fetch", "Maps laden/speichern/löschen")
     }
 

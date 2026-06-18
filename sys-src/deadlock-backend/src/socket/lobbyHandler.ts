@@ -75,8 +75,8 @@ export function registerLobbyHandlers(io: Server, socket: Socket) {
   })
 
   // Relay attacker replay to opponent (exclude sender via socket.to)
-  socket.on('game:attacker-replay', ({ lobbyId, replay }: { lobbyId: string; replay: unknown }) => {
-    socket.to(lobbyId).emit('game:attacker-replay', { replay })
+  socket.on('game:attacker-replay', ({ lobbyId, replay, roundsCompleted }: { lobbyId: string; replay: unknown; roundsCompleted: number }) => {
+    socket.to(lobbyId).emit('game:attacker-replay', { replay, roundsCompleted })
   })
 
   // Relay defender result to opponent

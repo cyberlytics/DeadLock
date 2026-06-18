@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose'
+import { INITIAL_ELO } from '../services/elo'
 
 export interface IUser extends Document {
   email: string;
@@ -8,6 +9,10 @@ export interface IUser extends Document {
   totpSecret?: string;
   totpEnabled: boolean;
   currentChallenge?: string;
+  attackerElo: number;
+  defenderElo: number;
+  attackerMatchesPlayed: number;
+  defenderMatchesPlayed: number;
 }
 
 const userSchema = new Schema<IUser>(
@@ -26,6 +31,10 @@ const userSchema = new Schema<IUser>(
     totpSecret: { type: String },
     totpEnabled: { type: Boolean, default: false },
     currentChallenge: { type: String },
+    attackerElo: { type: Number, default: INITIAL_ELO },
+    defenderElo: { type: Number, default: INITIAL_ELO },
+    attackerMatchesPlayed: { type: Number, default: 0 },
+    defenderMatchesPlayed: { type: Number, default: 0 },
   },
   { timestamps: { createdAt: 'createdAt', updatedAt: false } },
 )

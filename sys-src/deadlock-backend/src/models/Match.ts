@@ -10,6 +10,8 @@ export interface IMatch extends Document {
   result: 'win' | 'loss' | 'draw';
   durationSeconds: number;
   flagged: boolean;
+  isRanked: boolean;
+  lobbyId?: string;
   createdAt: Date;
 }
 
@@ -24,8 +26,19 @@ const matchSchema = new Schema<IMatch>(
     result: { type: String, enum: ['win', 'loss', 'draw'], required: true },
     durationSeconds: { type: Number, required: true },
     flagged: { type: Boolean, required: true, default: false },
+    isRanked: { type: Boolean, required: true, default: false },
+    lobbyId: { type: String },
   },
   { timestamps: { createdAt: 'createdAt', updatedAt: false } },
+)
+
+// Prevents a player from submitting the same online match result twice.
+// partialFilterExpression restricts the index to documents where lobbyId is
+// actually a string — Mongoose stores missing optional String fields as null,
+// so `sparse: true` alone would still collide on {userId, lobbyId: null}.
+matchSchema.index(
+  { userId: 1, lobbyId: 1 },
+  { unique: true, partialFilterExpression: { lobbyId: { $type: 'string' } } },
 )
 
 export const MatchModel = mongoose.model<IMatch>('Match', matchSchema)

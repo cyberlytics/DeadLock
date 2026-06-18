@@ -165,6 +165,78 @@ describe('useLobbyStore – match-start event', () => {
   })
 })
 
+describe('useLobbyStore – connectRanked()', () => {
+  it('emits join-ranked-queue with the player name', () => {
+    const store = useLobbyStore()
+    store.connectRanked('Alice')
+
+    expect(mockSocket.emit).toHaveBeenCalledWith('join-ranked-queue', { playerName: 'Alice' })
+  })
+
+  it('sets inQueue to true when the server confirms with ranked-queued', () => {
+    const store = useLobbyStore()
+    store.connectRanked('Alice')
+    expect(store.inQueue).toBe(false)
+
+    getHandler('ranked-queued')?.()
+    expect(store.inQueue).toBe(true)
+  })
+
+  it('surfaces ranked-error and leaves the queue', () => {
+    const store = useLobbyStore()
+    store.connectRanked('Alice')
+
+    getHandler('ranked-error')?.({ message: 'Anmeldung erforderlich.' })
+    expect(store.queueError).toBe('Anmeldung erforderlich.')
+    expect(store.inQueue).toBe(false)
+  })
+
+  it('still navigates to the game on match-start (reuses the online flow)', () => {
+    const store = useLobbyStore()
+    store.connectRanked('Alice')
+
+    getHandler('match-start')?.({ lobbyId: 'RANK01', players: [] })
+    expect(store.matchStarted).toBe(true)
+    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('/game'))
+  })
+
+  it('appends the preselected map to the game route when match-start carries a mapId', () => {
+    const store = useLobbyStore()
+    store.connectRanked('Alice')
+
+    getHandler('match-start')?.({ lobbyId: 'RANK01', players: [], mapId: 'cavern' })
+    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('map=cavern'))
+  })
+
+  it('adopts the server-assigned lobbyId from match-start so game events target the room', () => {
+    const store = useLobbyStore()
+    store.connectRanked('Alice')
+    expect(store.lobbyId).toBeNull()
+
+    getHandler('match-start')?.({ lobbyId: 'RANK01', players: [], mapId: 'cavern' })
+    expect(store.lobbyId).toBe('RANK01')
+
+    // emitMapSelected must now relay to the assigned room, not null
+    store.emitMapSelected('cavern')
+    expect(mockSocket.emit).toHaveBeenCalledWith('game:map-selected', {
+      lobbyId: 'RANK01',
+      mapId: 'cavern',
+    })
+  })
+
+  it('leaveRankedQueue emits leave-ranked-queue and resets queue state', () => {
+    const store = useLobbyStore()
+    store.connectRanked('Alice')
+    getHandler('ranked-queued')?.()
+
+    store.leaveRankedQueue()
+
+    expect(mockSocket.emit).toHaveBeenCalledWith('leave-ranked-queue')
+    expect(mockSocket.disconnect).toHaveBeenCalled()
+    expect(store.inQueue).toBe(false)
+  })
+})
+
 describe('useLobbyStore – game channel methods', () => {
   it('emitMapSelected emits game:map-selected with lobbyId and mapId', () => {
     const store = useLobbyStore()
@@ -178,16 +250,17 @@ describe('useLobbyStore – game channel methods', () => {
     })
   })
 
-  it('emitAttackerReplay emits game:attacker-replay', () => {
+  it('emitAttackerReplay emits game:attacker-replay with roundsCompleted', () => {
     const store = useLobbyStore()
     store.connect('ABC123', 'Alice')
     vi.clearAllMocks()
     const fakeReplay = { frames: [], mapId: 'flatland', duration: 5000 }
-    store.emitAttackerReplay(fakeReplay as never)
+    store.emitAttackerReplay(fakeReplay as never, 2)
 
     expect(mockSocket.emit).toHaveBeenCalledWith('game:attacker-replay', {
       lobbyId: 'ABC123',
       replay: fakeReplay,
+      roundsCompleted: 2,
     })
   })
 
@@ -245,18 +318,18 @@ describe('useLobbyStore – game channel methods', () => {
     expect(received).toEqual(['flatland'])
   })
 
-  it('waitForAttackerReplay calls callback with replay', () => {
+  it('waitForAttackerReplay calls callback with { replay, roundsCompleted }', () => {
     const store = useLobbyStore()
     store.connect('ABC123', 'Alice')
 
     const fakeReplay = { frames: [], mapId: 'flatland', duration: 5000 }
     const received: unknown[] = []
-    store.waitForAttackerReplay((r) => received.push(r))
+    store.waitForAttackerReplay((payload) => received.push(payload))
 
     const onReplay = getHandler('game:attacker-replay')
-    onReplay?.({ replay: fakeReplay })
+    onReplay?.({ replay: fakeReplay, roundsCompleted: 3 })
 
-    expect(received).toEqual([fakeReplay])
+    expect(received).toEqual([{ replay: fakeReplay, roundsCompleted: 3 }])
   })
 
   it('waitForDefenderReply calls callback with defReplay and defenderWon', () => {
@@ -540,5 +613,41 @@ describe('useLobbyStore – restart voting', () => {
 
     // The queued event must NOT be replayed after reset
     expect(received).toHaveLength(0)
+  })
+})
+
+describe('useLobbyStore – isRanked flag', () => {
+  it('isRanked is false by default', () => {
+    const store = useLobbyStore()
+    expect(store.isRanked).toBe(false)
+  })
+
+  it('isRanked is false after connect() even when match-start fires', () => {
+    const store = useLobbyStore()
+    store.connect('ABC123', 'Alice')
+    getHandler('match-start')?.({ lobbyId: 'ABC123', players: [] })
+    expect(store.isRanked).toBe(false)
+  })
+
+  it('isRanked is false after connectRanked() before match-start fires', () => {
+    const store = useLobbyStore()
+    store.connectRanked('Alice')
+    expect(store.isRanked).toBe(false)
+  })
+
+  it('isRanked is true after connectRanked() and match-start fires', () => {
+    const store = useLobbyStore()
+    store.connectRanked('Alice')
+    getHandler('match-start')?.({ lobbyId: 'RANK01', players: [] })
+    expect(store.isRanked).toBe(true)
+  })
+
+  it('isRanked resets to false after disconnect()', () => {
+    const store = useLobbyStore()
+    store.connectRanked('Alice')
+    getHandler('match-start')?.({ lobbyId: 'RANK01', players: [] })
+    expect(store.isRanked).toBe(true)
+    store.disconnect()
+    expect(store.isRanked).toBe(false)
   })
 })
