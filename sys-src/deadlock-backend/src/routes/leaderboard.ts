@@ -1,10 +1,8 @@
 import { Router } from 'express'
 import { MatchModel } from '../models/Match'
+import { BAYESIAN_PRIOR_GAMES, BAYESIAN_PRIOR_WIN_RATE } from '../services/elo'
 
 const router = Router()
-
-const BAYESIAN_PRIOR_GAMES = 20;
-const BAYESIAN_PRIOR_WIN_RATE = 0.5;
 
 router.get('/', async (req, res) => {
   const map = (req.query.map as string) || 'all'

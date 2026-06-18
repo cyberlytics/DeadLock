@@ -3,8 +3,8 @@ export const INITIAL_ELO = 1000;
 // When no opponent rating is known (local / single-player), use the global baseline.
 const BASELINE_OPPONENT_ELO = 1000;
 
-const BAYESIAN_PRIOR_GAMES = 20;
-const BAYESIAN_PRIOR_WIN_RATE = 0.5;
+export const BAYESIAN_PRIOR_GAMES = 20;
+export const BAYESIAN_PRIOR_WIN_RATE = 0.5;
 
 export function kFactor(gamesPlayed: number): number {
   if (gamesPlayed < 20) return 40;
