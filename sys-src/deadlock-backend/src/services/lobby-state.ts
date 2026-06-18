@@ -58,6 +58,20 @@ export function haveRecentlyPlayed(a: string, b: string): boolean {
     || (recentOpponents.get(b)?.includes(a) ?? false)
 }
 
+// ── Ranked lobby registry ─────────────────────────────────────────────────────
+// Tracks lobbyIds of matches that were legitimately started through the ranked
+// queue. POST /api/matches cross-references this set so is_ranked cannot be
+// spoofed by a client that never went through the ranked socket flow.
+// Each entry expires after 2 h — long enough to cover any real match duration.
+const RANKED_LOBBY_TTL = 2 * 60 * 60 * 1000
+
+export const rankedLobbyIds = new Set<string>()
+
+export function registerRankedLobby(lobbyId: string): void {
+  rankedLobbyIds.add(lobbyId)
+  setTimeout(() => rankedLobbyIds.delete(lobbyId), RANKED_LOBBY_TTL).unref()
+}
+
 // Monotonic counter for generating default room names ("Room#1", "Room#2", …)
 let _lobbyCounter = 0
 export function nextLobbyNumber(): number {

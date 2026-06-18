@@ -371,11 +371,13 @@ async function recordOnlineMatch(winner: 'attacker' | 'defender') {
         result: iWon ? 'win' : 'loss',
         duration_seconds: durationSeconds,
         is_ranked: lobby.isRanked,
+        role: lobby.myRole,
+        lobby_id: lobby.lobbyId,
       }),
     })
     if (res.ok && lobby.isRanked) {
       const data = await res.json()
-      eloDelta.value = lobby.myRole === 'attacker' ? data.attackerEloDelta : data.defenderEloDelta
+      eloDelta.value = data.eloDelta
       const rankRes = await fetch('/api/stats/rank', { credentials: 'include' })
       if (rankRes.ok) {
         const rankData = await rankRes.json()

@@ -7,12 +7,18 @@ import { createApp } from '../../src/app'
 import { MatchModel } from '../../src/models/Match'
 import { UserModel } from '../../src/models/User'
 import { INITIAL_ELO } from '../../src/services/elo'
+import { rankedLobbyIds } from '../../src/services/lobby-state'
 
 jest.setTimeout(30000)
 
 let mongod: MongoMemoryServer
 const SECRET = 'test-secret'
 const { app } = createApp()
+
+// Lobby IDs pre-registered as ranked so the route accepts is_ranked: true.
+const LOBBY_A = 'test-lobby-a'
+const LOBBY_B = 'test-lobby-b'
+const LOBBY_C = 'test-lobby-c'
 
 beforeAll(async () => {
   process.env.JWT_SECRET = SECRET
@@ -25,9 +31,16 @@ afterAll(async () => {
   await mongod.stop()
 })
 
+beforeEach(() => {
+  rankedLobbyIds.add(LOBBY_A)
+  rankedLobbyIds.add(LOBBY_B)
+  rankedLobbyIds.add(LOBBY_C)
+})
+
 afterEach(async () => {
   await MatchModel.deleteMany({})
   await UserModel.deleteMany({})
+  rankedLobbyIds.clear()
 })
 
 function authCookie(userId: string): string {
@@ -45,11 +58,13 @@ const validPayload = {
   duration_seconds: 120,
 }
 
-// A ranked online match — only these affect ELO / ranking.
+// A ranked online match where the posting player is the attacker.
 const rankedPayload = {
   ...validPayload,
   mode: 'online' as const,
   is_ranked: true,
+  role: 'attacker' as const,
+  lobby_id: LOBBY_A,
 }
 
 describe('POST /api/matches', () => {
@@ -124,6 +139,32 @@ describe('POST /api/matches', () => {
     const match = await MatchModel.findOne({ userId: new mongoose.Types.ObjectId(userId) })
     expect(match?.flagged).toBe(false)
   })
+
+  it('returns 409 when the same player submits the same lobby match twice', async () => {
+    const user = await UserModel.create({
+      email: 'dup@test.com', username: 'dupuser', passwordHash: 'x',
+    })
+    const cookie = authCookie((user._id as mongoose.Types.ObjectId).toString())
+    await request(app).post('/api/matches').set('Cookie', cookie).send(rankedPayload)
+    const res2 = await request(app).post('/api/matches').set('Cookie', cookie).send(rankedPayload)
+    expect(res2.status).toBe(409)
+  })
+
+  it('does not treat is_ranked as true when lobby_id is absent from rankedLobbyIds', async () => {
+    const user = await UserModel.create({
+      email: 'spoofed@test.com', username: 'spoofuser', passwordHash: 'x',
+    })
+    const res = await request(app)
+      .post('/api/matches')
+      .set('Cookie', authCookie((user._id as mongoose.Types.ObjectId).toString()))
+      .send({ ...rankedPayload, lobby_id: 'unknown-lobby-xyz' })
+
+    expect(res.status).toBe(201)
+    const match = await MatchModel.findOne({ userId: user._id })
+    expect(match?.isRanked).toBe(false)
+    const updated = await UserModel.findById(user._id)
+    expect(updated?.attackerElo).toBe(INITIAL_ELO)
+  })
 })
 
 describe('POST /api/matches — ELO updates (ranked only)', () => {
@@ -134,49 +175,71 @@ describe('POST /api/matches — ELO updates (ranked only)', () => {
     await request(app)
       .post('/api/matches')
       .set('Cookie', authCookie((user._id as mongoose.Types.ObjectId).toString()))
-      .send({ ...rankedPayload, rounds_won_attacker: 2, rounds_won_defender: 1 })
+      .send({ ...rankedPayload, role: 'attacker', rounds_won_attacker: 2, rounds_won_defender: 1 })
 
     const updated = await UserModel.findById(user._id)
     expect(updated?.attackerElo).toBeGreaterThan(INITIAL_ELO)
+    // defenderElo must NOT change — the player played attacker only
+    expect(updated?.defenderElo).toBe(INITIAL_ELO)
   })
 
-  it('decreases attackerElo when defender wins a ranked match', async () => {
+  it('decreases attackerElo when the posting player (attacker) loses a ranked match', async () => {
     const user = await UserModel.create({
       email: 'elo2@test.com', username: 'elouser2', passwordHash: 'x',
     })
     await request(app)
       .post('/api/matches')
       .set('Cookie', authCookie((user._id as mongoose.Types.ObjectId).toString()))
-      .send({ ...rankedPayload, rounds_won_attacker: 1, rounds_won_defender: 2, result: 'loss' })
+      .send({ ...rankedPayload, role: 'attacker', rounds_won_attacker: 1, rounds_won_defender: 2, result: 'loss' })
 
     const updated = await UserModel.findById(user._id)
     expect(updated?.attackerElo).toBeLessThan(INITIAL_ELO)
+    expect(updated?.defenderElo).toBe(INITIAL_ELO)
   })
 
-  it('increases defenderElo when defender wins a ranked match', async () => {
+  it('increases defenderElo when the posting player (defender) wins a ranked match', async () => {
     const user = await UserModel.create({
       email: 'elo3@test.com', username: 'elouser3', passwordHash: 'x',
     })
     await request(app)
       .post('/api/matches')
       .set('Cookie', authCookie((user._id as mongoose.Types.ObjectId).toString()))
-      .send({ ...rankedPayload, rounds_won_attacker: 1, rounds_won_defender: 2, result: 'loss' })
+      .send({ ...rankedPayload, role: 'defender', rounds_won_attacker: 1, rounds_won_defender: 2, result: 'win' })
 
     const updated = await UserModel.findById(user._id)
     expect(updated?.defenderElo).toBeGreaterThan(INITIAL_ELO)
+    // attackerElo must NOT change — the player played defender only
+    expect(updated?.attackerElo).toBe(INITIAL_ELO)
   })
 
-  it('increments attackerMatchesPlayed and defenderMatchesPlayed after each ranked match', async () => {
+  it('increments only attackerMatchesPlayed when role is attacker', async () => {
     const user = await UserModel.create({
-      email: 'elo4@test.com', username: 'elouser4', passwordHash: 'x',
+      email: 'elo4a@test.com', username: 'elouser4a', passwordHash: 'x',
     })
     const cookie = authCookie((user._id as mongoose.Types.ObjectId).toString())
-    await request(app).post('/api/matches').set('Cookie', cookie).send(rankedPayload)
-    await request(app).post('/api/matches').set('Cookie', cookie).send(rankedPayload)
+    await request(app).post('/api/matches').set('Cookie', cookie)
+      .send({ ...rankedPayload, lobby_id: LOBBY_A, role: 'attacker' })
+    await request(app).post('/api/matches').set('Cookie', cookie)
+      .send({ ...rankedPayload, lobby_id: LOBBY_B, role: 'attacker' })
 
     const updated = await UserModel.findById(user._id)
     expect(updated?.attackerMatchesPlayed).toBe(2)
-    expect(updated?.defenderMatchesPlayed).toBe(2)
+    expect(updated?.defenderMatchesPlayed).toBe(0)
+  })
+
+  it('increments both counters when player submits one match per role', async () => {
+    const user = await UserModel.create({
+      email: 'elo4b@test.com', username: 'elouser4b', passwordHash: 'x',
+    })
+    const cookie = authCookie((user._id as mongoose.Types.ObjectId).toString())
+    await request(app).post('/api/matches').set('Cookie', cookie)
+      .send({ ...rankedPayload, lobby_id: LOBBY_A, role: 'attacker' })
+    await request(app).post('/api/matches').set('Cookie', cookie)
+      .send({ ...rankedPayload, lobby_id: LOBBY_B, role: 'defender' })
+
+    const updated = await UserModel.findById(user._id)
+    expect(updated?.attackerMatchesPlayed).toBe(1)
+    expect(updated?.defenderMatchesPlayed).toBe(1)
   })
 
   it('does not update ELO for a flagged (suspicious) ranked match', async () => {
@@ -213,46 +276,46 @@ describe('POST /api/matches — ELO updates (ranked only)', () => {
 })
 
 describe('POST /api/matches — ELO delta in response', () => {
-  it('response includes attackerEloDelta > 0 when attacker wins a ranked match', async () => {
+  it('response includes eloDelta > 0 when attacker wins a ranked match', async () => {
     const user = await UserModel.create({
       email: 'delta1@test.com', username: 'deltauser1', passwordHash: 'x',
     })
     const res = await request(app)
       .post('/api/matches')
       .set('Cookie', authCookie((user._id as mongoose.Types.ObjectId).toString()))
-      .send({ ...rankedPayload, rounds_won_attacker: 2, rounds_won_defender: 1 })
+      .send({ ...rankedPayload, role: 'attacker', rounds_won_attacker: 2, rounds_won_defender: 1 })
 
     expect(res.status).toBe(201)
-    expect(typeof res.body.attackerEloDelta).toBe('number')
-    expect(res.body.attackerEloDelta).toBeGreaterThan(0)
+    expect(typeof res.body.eloDelta).toBe('number')
+    expect(res.body.eloDelta).toBeGreaterThan(0)
   })
 
-  it('response includes attackerEloDelta < 0 when defender wins a ranked match', async () => {
+  it('response includes eloDelta < 0 when the posting attacker loses a ranked match', async () => {
     const user = await UserModel.create({
       email: 'delta2@test.com', username: 'deltauser2', passwordHash: 'x',
     })
     const res = await request(app)
       .post('/api/matches')
       .set('Cookie', authCookie((user._id as mongoose.Types.ObjectId).toString()))
-      .send({ ...rankedPayload, rounds_won_attacker: 1, rounds_won_defender: 2, result: 'loss' })
+      .send({ ...rankedPayload, role: 'attacker', rounds_won_attacker: 1, rounds_won_defender: 2, result: 'loss' })
 
-    expect(res.body.attackerEloDelta).toBeLessThan(0)
+    expect(res.body.eloDelta).toBeLessThan(0)
   })
 
-  it('response includes defenderEloDelta > 0 when defender wins a ranked match', async () => {
+  it('response includes eloDelta > 0 when the posting defender wins a ranked match', async () => {
     const user = await UserModel.create({
       email: 'delta3@test.com', username: 'deltauser3', passwordHash: 'x',
     })
     const res = await request(app)
       .post('/api/matches')
       .set('Cookie', authCookie((user._id as mongoose.Types.ObjectId).toString()))
-      .send({ ...rankedPayload, rounds_won_attacker: 1, rounds_won_defender: 2, result: 'loss' })
+      .send({ ...rankedPayload, role: 'defender', rounds_won_attacker: 1, rounds_won_defender: 2, result: 'win' })
 
-    expect(typeof res.body.defenderEloDelta).toBe('number')
-    expect(res.body.defenderEloDelta).toBeGreaterThan(0)
+    expect(typeof res.body.eloDelta).toBe('number')
+    expect(res.body.eloDelta).toBeGreaterThan(0)
   })
 
-  it('attackerEloDelta and defenderEloDelta are both 0 for a flagged match', async () => {
+  it('eloDelta is 0 for a flagged match', async () => {
     const user = await UserModel.create({
       email: 'delta4@test.com', username: 'deltauser4', passwordHash: 'x',
     })
@@ -261,11 +324,10 @@ describe('POST /api/matches — ELO delta in response', () => {
       .set('Cookie', authCookie((user._id as mongoose.Types.ObjectId).toString()))
       .send({ ...rankedPayload, duration_seconds: 2 })
 
-    expect(res.body.attackerEloDelta).toBe(0)
-    expect(res.body.defenderEloDelta).toBe(0)
+    expect(res.body.eloDelta).toBe(0)
   })
 
-  it('attackerEloDelta and defenderEloDelta are both 0 for a non-ranked match', async () => {
+  it('eloDelta is 0 for a non-ranked match', async () => {
     const user = await UserModel.create({
       email: 'delta6@test.com', username: 'deltauser6', passwordHash: 'x',
     })
@@ -274,11 +336,10 @@ describe('POST /api/matches — ELO delta in response', () => {
       .set('Cookie', authCookie((user._id as mongoose.Types.ObjectId).toString()))
       .send({ ...validPayload, mode: 'online', rounds_won_attacker: 2, rounds_won_defender: 1 })
 
-    expect(res.body.attackerEloDelta).toBe(0)
-    expect(res.body.defenderEloDelta).toBe(0)
+    expect(res.body.eloDelta).toBe(0)
   })
 
-  it('response still contains message: Created alongside eloDelta fields', async () => {
+  it('response still contains message: Created alongside eloDelta', async () => {
     const user = await UserModel.create({
       email: 'delta5@test.com', username: 'deltauser5', passwordHash: 'x',
     })
@@ -288,7 +349,6 @@ describe('POST /api/matches — ELO delta in response', () => {
       .send(rankedPayload)
 
     expect(res.body.message).toBe('Created')
-    expect(typeof res.body.attackerEloDelta).toBe('number')
-    expect(typeof res.body.defenderEloDelta).toBe('number')
+    expect(typeof res.body.eloDelta).toBe('number')
   })
 })

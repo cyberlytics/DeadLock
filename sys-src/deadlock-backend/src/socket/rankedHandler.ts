@@ -5,6 +5,7 @@ import {
   rankedQueue,
   recordOpponents,
   haveRecentlyPlayed,
+  registerRankedLobby,
 } from '../services/lobby-state'
 import { generateLobbyCode } from '../utils/lobby-code'
 import { authenticateSocket } from './socket-auth'
@@ -70,8 +71,26 @@ export function tryMatch(io: Server) {
 
     const socketA = io.sockets.sockets.get(a.socketId)
     const socketB = io.sockets.sockets.get(b.socketId)
-    socketA?.join(lobbyId)
-    socketB?.join(lobbyId)
+
+    // If either socket disconnected between enqueue and match-start, re-queue
+    // the surviving player so they don't wait the full periodic interval.
+    if (!socketA || !socketB) {
+      lobbies.delete(lobbyId)
+      if (socketA) {
+        rankedQueue.unshift(a)
+        socketA.emit('ranked-error', { message: 'Gegner hat die Verbindung verloren. Du wirst neu eingereiht.' })
+      }
+      if (socketB) {
+        rankedQueue.unshift(b)
+        socketB.emit('ranked-error', { message: 'Gegner hat die Verbindung verloren. Du wirst neu eingereiht.' })
+      }
+      pair = findMatch(rankedQueue, Date.now(), haveRecentlyPlayed)
+      continue
+    }
+
+    socketA.join(lobbyId)
+    socketB.join(lobbyId)
+    registerRankedLobby(lobbyId)
 
     // Notify each socket directly rather than via io.to(room): a room broadcast
     // issued in the same tick as join() is not reliably delivered to a freshly
@@ -79,8 +98,8 @@ export function tryMatch(io: Server) {
     // player stuck on "searching". The room is still used for later game relays.
     // Ranked games skip map selection — assign a random standard map up front.
     const payload = { lobbyId, players, mapId: pickRandomStandardMap() }
-    socketA?.emit('match-start', payload)
-    socketB?.emit('match-start', payload)
+    socketA.emit('match-start', payload)
+    socketB.emit('match-start', payload)
     setTimeout(() => lobbies.delete(lobbyId), LOBBY_CLEANUP_DELAY).unref()
 
     pair = findMatch(rankedQueue, Date.now(), haveRecentlyPlayed)
