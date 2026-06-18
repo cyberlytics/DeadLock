@@ -14,9 +14,18 @@ router.get('/rank', requireAuth, async (req: AuthRequest, res) => {
   const user = await UserModel.findById(req.userId)
   if (!user) { res.status(404).json({ error: 'Not found' }); return }
 
+  // Rank only among players who have actually played ranked matches — otherwise
+  // the many never-played accounts sitting at the default ELO would inflate the
+  // rank of anyone below it. This matches how the leaderboard counts players.
   const [attackerRank, defenderRank] = await Promise.all([
-    UserModel.countDocuments({ attackerElo: { $gt: user.attackerElo } }),
-    UserModel.countDocuments({ defenderElo: { $gt: user.defenderElo } }),
+    UserModel.countDocuments({
+      attackerMatchesPlayed: { $gt: 0 },
+      attackerElo: { $gt: user.attackerElo },
+    }),
+    UserModel.countDocuments({
+      defenderMatchesPlayed: { $gt: 0 },
+      defenderElo: { $gt: user.defenderElo },
+    }),
   ])
 
   res.json({
