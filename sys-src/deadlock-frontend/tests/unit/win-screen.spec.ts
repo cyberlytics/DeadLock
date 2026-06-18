@@ -12,17 +12,31 @@ function makeGraphics() {
   return g
 }
 
-const capturedContainers: ReturnType<typeof makeContainer>[] = []
-function makeContainer() {
+interface MockContainer {
+  addChild: ReturnType<typeof vi.fn>
+  removeChild: ReturnType<typeof vi.fn>
+  destroy: ReturnType<typeof vi.fn>
+  x: number
+  y: number
+  alpha: number
+  eventMode: string
+  cursor: string
+  hitArea: unknown
+  on: ReturnType<typeof vi.fn>
+  _children: unknown[]
+}
+
+const capturedContainers: MockContainer[] = []
+function makeContainer(): MockContainer {
   const children: unknown[] = []
-  const c = {
+  const c: MockContainer = {
     addChild: vi.fn((child: unknown) => children.push(child)),
     removeChild: vi.fn(),
     destroy: vi.fn(),
     x: 0, y: 0, alpha: 1,
-    eventMode: '' as string,
-    cursor: '' as string,
-    hitArea: null as unknown,
+    eventMode: '',
+    cursor: '',
+    hitArea: null,
     on: vi.fn(),
     _children: children,
   }
