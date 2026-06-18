@@ -57,25 +57,59 @@
       </p>
     </div>
     <!-- ESC Pause Menu -->
-    <div v-if="paused" class="pause-overlay" @click.self="paused = false">
+    <div
+      v-if="paused"
+      class="pause-overlay"
+      @click.self="paused = false"
+    >
       <div class="pause-card">
-        <div class="pause-title">PAUSE</div>
+        <div class="pause-title">
+          PAUSE
+        </div>
         <div class="pause-section">
           <div class="pause-row">
             <span class="pause-label">Musik</span>
-            <div class="tweak-toggle" :class="{ on: soundSettings.musicOn }" @click="onPauseMusicToggle"></div>
+            <div
+              class="tweak-toggle"
+              :class="{ on: soundSettings.musicOn }"
+              @click="onPauseMusicToggle"
+            />
           </div>
           <div class="pause-row pause-row--col">
             <span class="pause-label">SFX-Lautstärke</span>
-            <input class="pause-slider" type="range" min="0" max="100" :value="soundSettings.sfxVolume" @input="onPauseSfx" />
+            <input
+              class="pause-slider"
+              type="range"
+              min="0"
+              max="100"
+              :value="soundSettings.sfxVolume"
+              @input="onPauseSfx"
+            >
           </div>
           <div class="pause-row pause-row--col">
             <span class="pause-label">Musik-Lautstärke</span>
-            <input class="pause-slider" type="range" min="0" max="100" :value="soundSettings.musicVolume" @input="onPauseMusic" />
+            <input
+              class="pause-slider"
+              type="range"
+              min="0"
+              max="100"
+              :value="soundSettings.musicVolume"
+              @input="onPauseMusic"
+            >
           </div>
         </div>
-        <button class="pause-btn pause-btn--resume" @click="paused = false">Weiter spielen →</button>
-        <button class="pause-btn pause-btn--exit" @click="onGameOverExit">← Zum Hauptmenü</button>
+        <button
+          class="pause-btn pause-btn--resume"
+          @click="paused = false"
+        >
+          Weiter spielen →
+        </button>
+        <button
+          class="pause-btn pause-btn--exit"
+          @click="onGameOverExit"
+        >
+          ← Zum Hauptmenü
+        </button>
       </div>
     </div>
 
@@ -83,40 +117,59 @@
       v-if="gameOverWinner"
       class="waiting-overlay game-over-overlay"
     >
-      <p class="game-over-title">
-        {{ isOnline ? gameOverPersonalLabel : (gameOverWinner === 'attacker' ? 'ANGREIFER GEWINNT' : 'VERTEIDIGER GEWINNT') }}
-      </p>
-      <div v-if="isOnline && lobby.isRanked && eloDelta !== null" class="elo-delta">
-        <span class="elo-delta-value" :class="eloDelta >= 0 ? 'elo-positive' : 'elo-negative'">
-          {{ eloDelta >= 0 ? '+' : '' }}{{ eloDelta }} ELO
-        </span>
-        <span v-if="myRank !== null" class="rank-label">Rang {{ myRank }}</span>
-      </div>
-      <div v-if="!lobby.isRanked" class="vote-status">
-        <span
-          v-if="myVoted"
-          class="vote-label"
-        >Du hast abgestimmt ✓</span>
-        <span
-          v-if="opponentVoted"
-          class="opponent-voted vote-label"
-        >Gegner hat abgestimmt ✓</span>
-      </div>
-      <div class="game-over-actions">
-        <button
+      <div
+        class="game-over-card"
+        :class="{ won: didIWin, lost: isOnline && !didIWin }"
+      >
+        <p class="game-over-title">
+          {{ isOnline ? gameOverPersonalLabel : (gameOverWinner === 'attacker' ? 'ANGREIFER GEWINNT' : 'VERTEIDIGER GEWINNT') }}
+        </p>
+        <div
+          v-if="isOnline && lobby.isRanked && eloDelta !== null"
+          class="elo-delta"
+        >
+          <span
+            class="elo-delta-value"
+            :class="eloDelta >= 0 ? 'elo-positive' : 'elo-negative'"
+          >
+            {{ eloDelta >= 0 ? '+' : '' }}{{ eloDelta }} ELO
+          </span>
+          <span
+            v-if="myRank !== null"
+            class="rank-label"
+          >
+            <template v-if="myNewElo !== null">{{ myNewElo }} · </template>Rang {{ myRank }}
+          </span>
+        </div>
+        <div
           v-if="!lobby.isRanked"
-          class="game-over-btn restart-btn"
-          :disabled="myVoted"
-          @click="onRestartVoteClick"
+          class="vote-status"
         >
-          Neu starten
-        </button>
-        <button
-          class="game-over-btn exit-btn"
-          @click="onGameOverExit"
-        >
-          Zum Hauptmenü
-        </button>
+          <span
+            v-if="myVoted"
+            class="vote-label"
+          >Du hast abgestimmt ✓</span>
+          <span
+            v-if="opponentVoted"
+            class="opponent-voted vote-label"
+          >Gegner hat abgestimmt ✓</span>
+        </div>
+        <div class="game-over-actions">
+          <button
+            v-if="!lobby.isRanked"
+            class="game-over-btn restart-btn"
+            :disabled="myVoted"
+            @click="onRestartVoteClick"
+          >
+            Neu starten
+          </button>
+          <button
+            class="game-over-btn exit-btn"
+            @click="onGameOverExit"
+          >
+            Zum Hauptmenü
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -153,6 +206,7 @@ const onlineMatchMapId = ref<string | null>(null)
 const onlineMatchStartedAt = ref<number | null>(null)
 const eloDelta = ref<number | null>(null)
 const myRank = ref<number | null>(null)
+const myNewElo = ref<number | null>(null)
 
 const isOnline = route.query.mode === 'online'
 
@@ -160,6 +214,8 @@ const gameOverPersonalLabel = computed(() => {
   if (!gameOverWinner.value) return ''
   return lobby.myRole === gameOverWinner.value ? 'DU GEWINNST' : 'DU VERLIERST'
 })
+// Drives the win/lose colour accent on the game-over panel (online only).
+const didIWin = computed(() => isOnline && lobby.myRole === gameOverWinner.value)
 const showMapSelect = ref(!route.query.map && (!isOnline || false))
 
 const phase = ref<'attacker' | 'defender' | 'transition'>('attacker')
@@ -273,9 +329,8 @@ async function onMapConfirm(mapId: string) {
 // ── Online mode ─────────────────────────────────────────────────────────────
 
 function registerOnlineListeners() {
-  lobby.waitForGameOver(async (winner) => {
-    gameOverWinner.value = winner as 'attacker' | 'defender'
-    await recordOnlineMatch(winner as 'attacker' | 'defender')
+  lobby.waitForGameOver((winner) => {
+    void enterGameOver(winner as 'attacker' | 'defender')
   })
 
   lobby.onRestartVote(() => { opponentVoted.value = true })
@@ -301,6 +356,7 @@ async function recordOnlineMatch(winner: 'attacker' | 'defender') {
         rounds_won_defender: winner === 'defender' ? 1 : 0,
         result: iWon ? 'win' : 'loss',
         duration_seconds: durationSeconds,
+        is_ranked: lobby.isRanked,
       }),
     })
     if (res.ok && lobby.isRanked) {
@@ -310,9 +366,20 @@ async function recordOnlineMatch(winner: 'attacker' | 'defender') {
       if (rankRes.ok) {
         const rankData = await rankRes.json()
         myRank.value = lobby.myRole === 'attacker' ? rankData.attackerRank : rankData.defenderRank
+        myNewElo.value = lobby.myRole === 'attacker' ? rankData.attackerElo : rankData.defenderElo
       }
     }
   } catch { /* recording must not block game-over UI */ }
+}
+
+// Single entry point for game-over so every path records the match exactly once.
+// Each client hits exactly one path — it either emits game:over locally or receives
+// it (socket excludes the sender) — so this fires once per client, recording its own
+// result and ELO delta. Previously only the receiving side recorded, so the player
+// who triggered the win/loss (usually the attacker) never got an ELO update.
+async function enterGameOver(winner: 'attacker' | 'defender') {
+  gameOverWinner.value = winner
+  await recordOnlineMatch(winner)
 }
 
 function startOnlineRoleFlow() {
@@ -356,6 +423,7 @@ function handleRestart() {
   hitFlashing.value = false
   eloDelta.value = null
   myRank.value = null
+  myNewElo.value = null
   onlineMatchMapId.value = null
   onlineMatchStartedAt.value = null
   gameKey.value++  // forces Vue to unmount/remount game-container, giving PixiJS a fresh canvas
@@ -392,7 +460,7 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
         roundsCompleted.value++
         if (roundsCompleted.value >= ROUNDS_TO_WIN) {
           lobby.emitGameOver('attacker')
-          gameOverWinner.value = 'attacker'
+          void enterGameOver('attacker')
           soundManager.stopMusic()
           soundManager.play('matchWin')
           return
@@ -414,7 +482,7 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
     },
     () => {
       lobby.emitGameOver('defender')
-      gameOverWinner.value = 'defender'
+      void enterGameOver('defender')
       soundManager.stopMusic()
       soundManager.play('matchLose')
     },
@@ -650,10 +718,35 @@ canvas {
   font-family: 'Press Start 2P', monospace;
 }
 
+/* Game-over: dim the canvas and float a panel card on top (matches the pause menu). */
 .game-over-overlay {
-  flex-direction: column;
-  gap: 1.5rem;
+  background: rgba(26, 26, 24, 0.85);
+  z-index: 60;
 }
+
+.game-over-card {
+  position: relative;
+  background: #2C2C2A;
+  border: 3px solid #F0EDE6;
+  padding: 40px 48px;
+  min-width: 340px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.4rem;
+  text-align: center;
+}
+/* Offset accent border — violet by default, green on win, red on loss. */
+.game-over-card::after {
+  content: '';
+  position: absolute;
+  bottom: -7px; right: -7px;
+  width: 100%; height: 100%;
+  border: 3px solid #7F77DD;
+  z-index: -1;
+}
+.game-over-card.won::after  { border-color: #1D9E75; }
+.game-over-card.lost::after { border-color: #E24B4A; }
 
 .vote-status {
   display: flex;
@@ -673,44 +766,72 @@ canvas {
 .game-over-actions {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 1rem;
+  align-items: stretch;
+  gap: 0.75rem;
+  width: 100%;
+  margin-top: 0.4rem;
 }
 
 .game-over-btn {
-  padding: 0.75rem 2rem;
+  display: block;
+  width: 100%;
+  padding: 13px;
+  border: 3px solid;
   background: transparent;
-  border: 2px solid #7F77DD;
-  color: #7F77DD;
-  font-family: 'Space Mono', monospace;
-  font-size: 0.9rem;
-  font-weight: bold;
-  letter-spacing: 2px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
   cursor: pointer;
   text-transform: uppercase;
+  transition: background 0.12s, color 0.12s;
 }
 
-.game-over-btn:hover {
+/* Primary action: return to menu (filled). */
+.exit-btn {
+  border-color: #7F77DD;
   background: #7F77DD;
-  color: #1A1A18;
+  color: #2C2C2A;
+}
+.exit-btn:hover {
+  background: transparent;
+  color: #7F77DD;
+}
+
+/* Secondary action: restart vote (outline). */
+.restart-btn {
+  border-color: #9B9891;
+  color: #9B9891;
+}
+.restart-btn:hover:not(:disabled) {
+  background: #9B9891;
+  color: #2C2C2A;
+}
+.restart-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .game-over-title {
-  color: #e0d6b8;
+  color: #F0EDE6;
   font-size: 1.5rem;
   font-family: 'Press Start 2P', monospace;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
 }
+.game-over-card.won  .game-over-title { color: #1D9E75; }
+.game-over-card.lost .game-over-title { color: #E24B4A; }
 
 .elo-delta {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.35rem;
 }
 
 .elo-delta-value {
   font-family: 'Space Mono', monospace;
-  font-size: 1.4rem;
+  font-size: 1.9rem;
   font-weight: bold;
   letter-spacing: 2px;
 }
