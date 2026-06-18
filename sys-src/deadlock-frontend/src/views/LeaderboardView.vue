@@ -13,8 +13,12 @@
         >
           ← Zurück
         </button>
-        <div class="lb-eyebrow">WAE · DeadLock · Ranglistensystem</div>
-        <h1 class="lb-title">Rangliste</h1>
+        <div class="lb-eyebrow">
+          WAE · DeadLock · Ranglistensystem
+        </div>
+        <h1 class="lb-title">
+          Rangliste
+        </h1>
         <p class="lb-sub">
           Saison 03 · sortiert nach <span class="lb-sub-accent">ELO</span>
         </p>

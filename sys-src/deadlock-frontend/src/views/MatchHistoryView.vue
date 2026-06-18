@@ -7,17 +7,32 @@
 
     <div class="mh-shell">
       <header class="mh-header">
-        <button class="back-btn" @click="router.back()">← Zurück</button>
-        <div class="mh-eyebrow">WAE · DeadLock · Spielerhistorie</div>
-        <h1 class="mh-title">Matchhistorie</h1>
-        <p class="mh-sub">Deine letzten Matches · sortiert nach <span class="mh-sub-accent">Datum</span></p>
+        <button
+          class="back-btn"
+          @click="router.back()"
+        >
+          ← Zurück
+        </button>
+        <div class="mh-eyebrow">
+          WAE · DeadLock · Spielerhistorie
+        </div>
+        <h1 class="mh-title">
+          Matchhistorie
+        </h1>
+        <p class="mh-sub">
+          Deine letzten Matches · sortiert nach <span class="mh-sub-accent">Datum</span>
+        </p>
       </header>
 
       <div class="filters">
         <label class="filter">
           <span class="filter-label">Modus</span>
           <div class="select-wrap">
-            <select v-model="filterMode" class="filter-select mode-select" @change="reload">
+            <select
+              v-model="filterMode"
+              class="filter-select mode-select"
+              @change="reload"
+            >
               <option value="all">Alle Modi</option>
               <option value="local">Lokal</option>
               <option value="online">Online</option>
@@ -28,7 +43,11 @@
         <label class="filter">
           <span class="filter-label">Ergebnis</span>
           <div class="select-wrap">
-            <select v-model="filterResult" class="filter-select result-select" @change="reload">
+            <select
+              v-model="filterResult"
+              class="filter-select result-select"
+              @change="reload"
+            >
               <option value="all">Alle Ergebnisse</option>
               <option value="win">{{ filterMode === 'local' ? 'Angreifer siegt' : 'Siege' }}</option>
               <option value="loss">{{ filterMode === 'local' ? 'Verteidiger siegt' : 'Niederlagen' }}</option>
@@ -50,16 +69,25 @@
           <span class="col col-right">Datum</span>
         </div>
 
-        <div v-if="loading" class="board-state">
+        <div
+          v-if="loading"
+          class="board-state"
+        >
           <span class="spinner" />
           <span class="state-text">Lade Matches…</span>
         </div>
 
-        <div v-else-if="matches.length === 0" class="board-state">
+        <div
+          v-else-if="matches.length === 0"
+          class="board-state"
+        >
           <span class="state-text">Noch keine Matches</span>
         </div>
 
-        <ul v-else class="board-body">
+        <ul
+          v-else
+          class="board-body"
+        >
           <li
             v-for="(match, i) in matches"
             :key="match.id"
@@ -78,7 +106,10 @@
             </span>
             <span class="col col-center col-duration">{{ formatDuration(match.durationSeconds) }}</span>
             <span class="col col-center">
-              <span class="result-badge" :class="resultBadgeClass(match)">
+              <span
+                class="result-badge"
+                :class="resultBadgeClass(match)"
+              >
                 {{ resultLabel(match) }}
               </span>
             </span>
@@ -87,10 +118,24 @@
         </ul>
       </div>
 
-      <div v-if="hasMore" class="load-more-wrap">
-        <button class="ghost-btn" :disabled="loading" @click="loadMore">Mehr laden</button>
+      <div
+        v-if="hasMore"
+        class="load-more-wrap"
+      >
+        <button
+          class="ghost-btn"
+          :disabled="loading"
+          @click="loadMore"
+        >
+          Mehr laden
+        </button>
       </div>
-      <p v-else-if="matches.length > 0" class="end-hint">— Ende der Historie —</p>
+      <p
+        v-else-if="matches.length > 0"
+        class="end-hint"
+      >
+        — Ende der Historie —
+      </p>
     </div>
   </div>
 </template>

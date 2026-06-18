@@ -614,14 +614,14 @@
           @click="tweaks.blobFx = !tweaks.blobFx"
         />
       </div>
-      <div class="tweaks-divider"></div>
+      <div class="tweaks-divider" />
       <div class="tweak-row">
         <span class="tweak-label">Musik</span>
         <div
           class="tweak-toggle"
           :class="{ on: sound.musicOn }"
           @click="onMusicToggle"
-        ></div>
+        />
       </div>
       <div class="tweak-row tweak-row--col">
         <span class="tweak-label">SFX</span>
@@ -632,7 +632,7 @@
           max="100"
           :value="sound.sfxVolume"
           @input="onSfxVolume"
-        />
+        >
       </div>
       <div class="tweak-row tweak-row--col">
         <span class="tweak-label">Musik-Lautstärke</span>
@@ -643,7 +643,7 @@
           max="100"
           :value="sound.musicVolume"
           @input="onMusicVolume"
-        />
+        >
       </div>
     </div>
   </div>
