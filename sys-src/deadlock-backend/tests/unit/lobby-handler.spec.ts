@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, jest } from '@jest/globals'
+import { describe, it, expect, beforeEach } from '@jest/globals'
 import type { Server, Socket } from 'socket.io'
 import { registerLobbyHandlers } from '../../src/socket/lobbyHandler'
 import { lobbies, restartVotes } from '../../src/services/lobby-state'
