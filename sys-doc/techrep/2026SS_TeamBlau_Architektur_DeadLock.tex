@@ -197,7 +197,8 @@ Vier Qualitätsmerkmale treiben die Architektur:
   \item \textbf{Sicherheit.} Passwörter werden mit bcrypt ($\geq$10~Runden) gehasht;
     \acp{jwt} liegen ausschließlich in \texttt{httpOnly}-Cookies; Match-Ergebnisse werden
     serverseitig validiert; Ranked-Einreichungen werden gegen ein In-Memory-Register
-    legitimer Ranked-Lobby-IDs gegengeprüft.
+    legitimer Ranked-Lobby-IDs gegengeprüft. Helmet-Header, Rate-Limiting und strikte
+    Eingabevalidierung härten die \ac{api} zusätzlich.
   \item \textbf{Lokale Deploybarkeit.} Ein einziges \texttt{docker compose up --build}
     startet den gesamten Stack (Frontend, Backend, MongoDB) ohne weitere Konfiguration.
 \end{enumerate}
@@ -283,6 +284,10 @@ Das Backend startet in \texttt{src/index.ts}: Es baut die Express-Anwendung übe
 und verbindet sich zu MongoDB. \texttt{src/app.ts} montiert acht Router unter
 \texttt{/api/*}: \texttt{auth}, \texttt{auth/totp}, \texttt{auth/passkey},
 \texttt{matches}, \texttt{leaderboard}, \texttt{stats}, \texttt{lobby} und \texttt{maps}.
+Vor den Routern liegt eine gehärtete Middleware-Kette: Helmet setzt Standard-Sicherheits-Header,
+\texttt{cors} ist auf \texttt{FRONTEND\_URL} mit \texttt{credentials} beschränkt,
+\texttt{express.json} begrenzt den Request-Body auf 1\,MB, und ein \texttt{express-rate-limit}
+(zwanzig Anfragen pro 15-Minuten-Fenster) drosselt die Auth-Routen.
 Geschützte Routen durchlaufen die \texttt{requireAuth}-Middleware, die das \ac{jwt} aus
 dem \texttt{httpOnly}-Cookie verifiziert. Die Lobby-Route ist absichtlich \emph{nicht}
 geschützt: Lobby-Erstellung und -Auflistung sind öffentlich, damit Gäste ohne
@@ -345,7 +350,10 @@ Boost-Doppelsprung), Dash 600~px/s für 0,2~s bei 1,5~s Abklingzeit sowie ein
 \ac{aabb}, wobei die Y-Achse vor der X-Achse aufgelöst wird, um Eck-Clipping bei hoher
 Geschwindigkeit zu vermeiden. Da die Physikfunktion rein ist, ist der Replay-Determinismus
 eine strukturelle Eigenschaft: Das Abspielen aufgezeichneter Frames in beliebiger Szene
-ergibt pixelidentische Positionen ohne explizite Synchronisation.
+ergibt pixelidentische Positionen ohne explizite Synchronisation. Ein Sturz durch eine
+Bodenlücke wird vom ebenfalls reinen Prädikat \texttt{hasFallenIntoVoid} erkannt; er kostet
+ein Leben und setzt den Attacker an den Start zurück bzw.\ beendet die Runde beim letzten
+Leben, statt den Lauf bis zum Timer-Ablauf weiterzuführen.
 
 Die Defender-Module (\texttt{game/defender/}) stellen die drei Waffenarten und deren
 Platzierungsvalidierung bereit. \texttt{arrow.ts} modelliert 500~px/s schnelle
@@ -577,15 +585,26 @@ dokumentiert.
 Passwörter werden vor der Speicherung mit bcrypt (10~Runden) gehasht und nie protokolliert.
 Authentifizierungstoken sind \acp{jwt}, die mit einem Server-Geheimnis signiert und in
 \texttt{httpOnly}-Cookies abgelegt werden -- nie in \texttt{localStorage} --, sodass sie
-clientseitigen Skripten und damit XSS nicht zugänglich sind. \ac{totp} bietet einen
-optionalen zweiten Faktor via \texttt{otplib}; WebAuthn-Passkeys~\cite{webauthn}
-\cite{simplewebauthn} bieten eine phishing-resistente passwortlose
-Alternative. Private Lobby-Passwörter werden in konstanter Zeit über SHA-256-Digests
-verglichen, und Ranked-Match-Einreichungen werden gegen ein In-Memory-Register von
-Lobby-IDs gegengeprüft, die der Server selbst emittiert hat. Die CORS-Origin steht im
-Standard auf dem Dev-Frontend; in Produktion muss sie eingeschränkt werden. Die
-serverseitige Validierung -- nicht clientseitige Prüfungen -- ist die Vertrauensgrenze für
-alle Schreibzugriffe.
+clientseitigen Skripten und damit XSS nicht zugänglich sind. Das \texttt{JWT\_SECRET} wird
+beim Start erzwungen (\texttt{utils/jwt-secret.ts}): Fehlt es, bricht der Prozess sofort ab,
+statt auf ein unsicheres Default zurückzufallen. \ac{totp} bietet einen optionalen zweiten
+Faktor via \texttt{otplib}; WebAuthn-Passkeys~\cite{webauthn}\cite{simplewebauthn} bieten
+eine phishing-resistente passwortlose Alternative.
+
+Ergänzt wird dies durch die gehärtete Express-Middleware-Kette (Helmet, auf
+\texttt{FRONTEND\_URL} eingeschränkte CORS-Origin, 1\,MB-Body-Limit, Rate-Limiting). Jede
+schreibende Route validiert Typ und Wertebereich ihrer Eingaben explizit (etwa
+Map-Dimensionen $\leq$200 und ganzzahlige Kachelwerte 0--255); da Felder vor dem
+Datenbankzugriff auf primitive Typen geprüft werden, lassen sich keine
+NoSQL-Operator-Objekte einschleusen. Private Lobby-Passwörter werden in konstanter Zeit
+über \texttt{timingSafeEqual} auf SHA-256-Digests verglichen, Spielernamen beim
+Lobby-Beitritt auf 30~Zeichen gekürzt, und jedes relayte \texttt{game:*}-Ereignis durch
+eine \texttt{inRoom()}-Prüfung abgesichert, sodass ein Socket nur an Räume sendet, denen er
+beigetreten ist. Auch der Socket.IO-Server akzeptiert ausschließlich die konfigurierte
+\texttt{FRONTEND\_URL}-Origin statt eines Wildcards. Ranked-Einreichungen werden gegen ein
+In-Memory-Register vom Server emittierter Lobby-IDs gegengeprüft. Die serverseitige
+Validierung -- nicht clientseitige Prüfungen -- bleibt die Vertrauensgrenze für alle
+Schreibzugriffe.
 
 \subsection{Kompromisse und ehrliche Einschränkungen}
 
@@ -593,9 +612,8 @@ Das System ist absichtlich auf eine einzige Backend-Instanz skopiert; es gibt ke
 automatischen Reconnect, lediglich ein 10-sekündiges Toleranzfenster, nach dem der Gegner
 über den Verbindungsabbruch informiert wird. Der Sieg des Defenders wird vom
 Attacker-Client erkannt (Lives erreichen null), weil der Geist bewusst immun gegen Waffen
-ist; Socket.IO-CORS steht aktuell auf \texttt{*}, um Entwicklung zu erleichtern. Diagonales
-Tile-Eck-Clipping bei sehr hoher horizontaler Geschwindigkeit ist ein bekannter
-Sonderfall der Y-vor-X-Auflösungsreihenfolge. Keine dieser Einschränkungen ist für den
+ist. Diagonales Tile-Eck-Clipping bei sehr hoher horizontaler Geschwindigkeit ist ein
+bekannter Sonderfall der Y-vor-X-Auflösungsreihenfolge. Keine dieser Einschränkungen ist für den
 implementierten Umfang blockierend, müsste aber für ein öffentliches Deployment adressiert
 werden.
 
@@ -621,10 +639,11 @@ coverage: { provider: 'v8', thresholds: { branches: 50 } }
 coverageThreshold: { global: { branches: 50 } }
 \end{verbatim}
 
-Zum Zeitpunkt der Erstellung enthält das Repository 57 Frontend-\texttt{.spec.ts}-Dateien
-und 22 Backend-\texttt{.spec.ts}-Dateien, die Physik, Szenen, Effekte, Defender-Module,
-Editor-Serialisierung, alle \ac{rest}-Routen, beide Socket.IO-Handler, den
-Matchmaking-Kern und die Elo-Mathematik abdecken.
+Zum Zeitpunkt der Erstellung enthält das Repository 61 Frontend-Unit-Specs (unter
+\texttt{tests/unit/}) und zwei Playwright-E2E-Specs (\texttt{tests/e2e/}) sowie 19
+Backend-Specs; sie decken Physik, Szenen, Effekte, Defender-Module, Editor-Serialisierung,
+Eingabevalidierung, alle \ac{rest}-Routen, beide Socket.IO-Handler, den Matchmaking-Kern und
+die Elo-Mathematik ab.
 
 \subsection{Tooling und Konventionen}
 

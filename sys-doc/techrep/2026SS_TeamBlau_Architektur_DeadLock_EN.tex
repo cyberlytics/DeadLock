@@ -190,6 +190,7 @@ Four quality attributes drive the architecture:
   \item \textbf{Security.} Passwords are hashed with bcrypt ($\geq$10 rounds);
     \acp{jwt} live only in \texttt{httpOnly} cookies; match results are validated server-side;
     ranked submissions are cross-checked against an in-memory registry of ranked lobby IDs.
+    Helmet headers, rate limiting, and strict input validation harden the \ac{api} further.
   \item \textbf{Local deployability.} A single \texttt{docker compose up --build} starts the
     full stack (frontend, backend, MongoDB) with no further configuration.
 \end{enumerate}
@@ -272,7 +273,11 @@ The backend bootstraps in \texttt{src/index.ts}: it builds the Express app via
 \texttt{createApp()}, attaches the Socket.IO server to the same Node \texttt{http.Server}, and
 connects to MongoDB. \texttt{src/app.ts} mounts eight routers under \texttt{/api/*}:
 \texttt{auth}, \texttt{auth/totp}, \texttt{auth/passkey}, \texttt{matches},
-\texttt{leaderboard}, \texttt{stats}, \texttt{lobby}, and \texttt{maps}. Protected routes
+\texttt{leaderboard}, \texttt{stats}, \texttt{lobby}, and \texttt{maps}. A hardened
+middleware chain sits in front of the routers: Helmet sets standard security headers,
+\texttt{cors} is restricted to \texttt{FRONTEND\_URL} with \texttt{credentials},
+\texttt{express.json} caps the request body at 1\,MB, and an \texttt{express-rate-limit}
+(twenty requests per 15-minute window) throttles the auth routes. Protected routes
 pass through the \texttt{requireAuth} middleware, which verifies the \ac{jwt} from the
 \texttt{httpOnly} cookie. The lobby route is intentionally \emph{not} protected: lobby
 creation and listing are public so guests can join a match without registering an account.
@@ -332,7 +337,10 @@ Physics is implemented in \texttt{physics/Movement.ts} as a single pure
 \ac{aabb} with the Y-axis resolved before the X-axis to avoid corner clipping at high
 speeds. Because the physics function is pure, replay determinism is a structural property:
 replaying recorded frames in any scene yields pixel-identical positions without explicit
-synchronization.
+synchronization. A fall through a gap in the floor is detected by the equally pure
+\texttt{hasFallenIntoVoid} predicate; it costs one life and respawns the Attacker at the
+start, or ends the round on the last life, instead of letting the run continue until the
+timer expires.
 
 The Defender modules (\texttt{game/defender/}) provide the three weapon kinds and their
 placement validation. \texttt{arrow.ts} models 500~px/s directional projectiles (limited to
@@ -549,22 +557,32 @@ instance; this constraint is documented at \texttt{services/lobby-state.ts}.
 Passwords are hashed with bcrypt (10~rounds) before storage and never logged.
 Authentication tokens are \acp{jwt} signed with a server secret and stored in
 \texttt{httpOnly} cookies---never in \texttt{localStorage}---so they are inaccessible to
-client-side scripts and therefore to XSS. \ac{totp} provides an optional second factor via
+client-side scripts and therefore to XSS. The \texttt{JWT\_SECRET} is enforced at startup
+(\texttt{utils/jwt-secret.ts}): if it is missing, the process aborts immediately instead of
+falling back to an insecure default. \ac{totp} provides an optional second factor via
 \texttt{otplib}, and WebAuthn passkeys~\cite{webauthn}\cite{simplewebauthn} provide a
-phishing-resistant passwordless option. Private lobby passwords are compared in constant
-time via SHA-256 digests, and ranked-match submissions are cross-checked against an
-in-memory registry of lobby IDs that the server itself emitted. The CORS origin defaults to
-the dev frontend; in production it must be tightened. Server-side validation, not
-client-side checks, is the trust boundary for all writes.
+phishing-resistant passwordless option.
+
+This is reinforced by the hardened Express middleware chain (Helmet, a CORS origin
+restricted to \texttt{FRONTEND\_URL}, a 1\,MB body limit, rate limiting). Every write route
+explicitly validates the type and value range of its inputs (e.g.\ map dimensions $\leq$200
+and integer tile values 0--255); because fields are checked against primitive types before
+they reach the database, no NoSQL operator objects can be injected. Private lobby passwords
+are compared in constant time via \texttt{timingSafeEqual} over SHA-256 digests, player
+names are truncated to 30 characters on lobby join, and every relayed \texttt{game:*} event
+is guarded by an \texttt{inRoom()} check so a socket can only emit into rooms it has joined.
+The Socket.IO server likewise accepts only the configured \texttt{FRONTEND\_URL} origin
+rather than a wildcard. Ranked submissions are cross-checked against an in-memory registry
+of lobby IDs that the server itself emitted. Server-side validation, not client-side checks,
+remains the trust boundary for all writes.
 
 \subsection{Trade-offs and Honest Limitations}
 
 The system is intentionally scoped to a single backend instance; it has no automatic
 reconnect, only a 10-second grace period after which the opponent is notified of the
 disconnect. The defender's victory is detected by the attacker client (lives reaching zero)
-because the ghost is immune to weapons on purpose, and Socket.IO CORS is currently set to
-\texttt{*} to ease development. Diagonal tile-corner clipping at very high horizontal
-velocity is a known edge case of the Y-then-X resolution order. None of these limitations
+because the ghost is immune to weapons on purpose. Diagonal tile-corner clipping at very
+high horizontal velocity is a known edge case of the Y-then-X resolution order. None of these limitations
 are blocking for the implemented scope, but they would have to be addressed for a real
 public deployment.
 
@@ -590,9 +608,10 @@ coverage: { provider: 'v8', thresholds: { branches: 50 } }
 coverageThreshold: { global: { branches: 50 } }
 \end{verbatim}
 
-At the time of writing, the repository contains 57 frontend \texttt{.spec.ts} files and 22
-backend \texttt{.spec.ts} files spanning physics, scenes, effects, defender modules, editor
-serialization, all \ac{rest} routes, both Socket.IO handlers, the matchmaking core, and
+At the time of writing, the repository contains 61 frontend unit specs (under
+\texttt{tests/unit/}) and two Playwright end-to-end specs (\texttt{tests/e2e/}), plus 19
+backend specs, spanning physics, scenes, effects, defender modules, editor serialization,
+input validation, all \ac{rest} routes, both Socket.IO handlers, the matchmaking core, and
 the Elo math.
 
 \subsection{Tooling and Conventions}
