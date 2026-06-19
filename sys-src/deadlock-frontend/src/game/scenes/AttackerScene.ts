@@ -24,7 +24,7 @@ import {
 } from '../types'
 import { CountdownOverlay } from '../ui/CountdownOverlay'
 import { TileMap } from '../maps/TileMap'
-import { applyMovement, createMovementState } from '../physics/Movement'
+import { applyMovement, createMovementState, hasFallenIntoVoid } from '../physics/Movement'
 import type { MovementState } from '../physics/Movement'
 import { PlayerSprite } from '../player/PlayerSprite'
 import type { LivesState } from '../defender/lives'
@@ -248,6 +248,9 @@ export class AttackerScene {
       if (prevMov.boostAvailable && !this.movState.boostAvailable) {
         soundManager.play('jump')
       }
+
+      // Sturz in ein Loch im Boden: kostet ein Leben + Respawn (oder Aus bei letztem Leben)
+      this.checkVoidFall()
 
       this.frames.push({
         timestamp: this.elapsed,
@@ -480,6 +483,38 @@ export class AttackerScene {
       const cd = new CountdownOverlay(this.app, 'TREFFER!', 2, () => this.onFail())
       cd.mount()
     }
+  }
+
+  /**
+   * Sturz durch ein Loch im Boden: Der Spieler verliert ein Leben und spawnt am Start
+   * neu. Beim letzten Leben endet stattdessen die Runde (wie ein tödlicher Treffer),
+   * damit das Spiel nicht bis zum Timer-Ablauf weiterläuft, während der Spieler fällt.
+   */
+  private checkVoidFall() {
+    if (this.finishedByFailure || this.goalReached) return
+    const worldH = this.mapData.height * TILE_SIZE
+    if (!hasFallenIntoVoid(this.movState.y, worldH)) return
+
+    this.effects.shake(6, 200)
+    const result = this.recordHit()
+    this.lives = result.lives
+    this.emitHud()
+    soundManager.play('die')
+    if (result.eliminated) {
+      this.finishedByFailure = true
+      const cd = new CountdownOverlay(this.app, 'ABGESTÜRZT!', 2, () => this.onFail())
+      cd.mount()
+    } else {
+      this.respawnAtStart()
+    }
+  }
+
+  private respawnAtStart() {
+    const start = this.tileMap.startPosition
+    this.movState = createMovementState(start.x, start.y)
+    this.invulnTimer = HIT_INVULN_SECONDS
+    this.player.container.x = this.movState.x + PLAYER_W / 2
+    this.player.container.y = this.movState.y
   }
 
   private isOnGoal(): boolean {
