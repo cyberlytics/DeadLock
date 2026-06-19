@@ -14,7 +14,6 @@ import type {
 import {
   TILE_SIZE,
   PLAYER_W,
-  PLAYER_H,
   ARROW_SPEED,
   ARROW_W,
   ARROW_H,
@@ -99,12 +98,10 @@ export class DefenderScene {
   private tileMap!: TileMap
 
   private attackerSprite!: PlayerSprite
-  private attackerDebug = new Graphics()
   private replayElapsed = 0
   private ghostFrame = { x: 0, y: 0, facing: 1 as 1 | -1 }
 
   private defenderSprite!: PlayerSprite
-  private defenderDebug = new Graphics()
   private defMovState = createMovementState(0, 0)
   private input = { left: false, right: false, jump: false, dash: false }
 
@@ -172,7 +169,6 @@ export class DefenderScene {
     this.attackerSprite = new PlayerSprite('violet')
     this.attackerSprite.container.alpha = 0.45
     this.worldContainer.addChild(this.attackerSprite.container)
-    this.worldContainer.addChild(this.attackerDebug)
 
     const defStart = this.tileMap.goalPosition
     this.defMovState = createMovementState(defStart.x, defStart.y)
@@ -180,7 +176,6 @@ export class DefenderScene {
     this.defenderSprite.container.x = defStart.x + PLAYER_W / 2
     this.defenderSprite.container.y = defStart.y
     this.worldContainer.addChild(this.defenderSprite.container)
-    this.worldContainer.addChild(this.defenderDebug)
 
     this.previewContainer.addChild(this.previewOutline)
     this.worldContainer.addChild(this.previewContainer)
@@ -317,9 +312,6 @@ export class DefenderScene {
       this.attackerSprite.container.x = this.ghostFrame.x + PLAYER_W / 2
       this.attackerSprite.container.y = this.ghostFrame.y
       this.attackerSprite.update(this.ghostFrame.facing)
-      this.attackerDebug.clear()
-        .rect(this.ghostFrame.x, this.ghostFrame.y, PLAYER_W, PLAYER_H)
-        .stroke({ color: 0x7F77DD, width: 2, alpha: 0.5 })
 
       const prevMov = this.defMovState
       this.defMovState = applyMovement(
@@ -332,9 +324,6 @@ export class DefenderScene {
       this.defenderSprite.container.x = this.defMovState.x + PLAYER_W / 2
       this.defenderSprite.container.y = this.defMovState.y
       this.defenderSprite.update(this.defMovState.facing)
-      this.defenderDebug.clear()
-        .rect(this.defMovState.x, this.defMovState.y, PLAYER_W, PLAYER_H)
-        .stroke({ color: 0x00ff00, width: 2 })
 
       this.defFrames.push({
         timestamp: this.defElapsed,

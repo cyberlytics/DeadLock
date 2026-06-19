@@ -42,7 +42,6 @@ export class SpectatorScene {
 
   // Ghost for the player whose live position is streamed
   private liveGhost!: PlayerSprite
-  private liveGhostDebug = new Graphics()
 
   // Interpolation buffer: samples arrive ~every 50ms, we render 100ms behind real-time
   private liveSamples: LiveSample[] = []
@@ -53,7 +52,6 @@ export class SpectatorScene {
 
   // Attacker replay ghost shown during defender phase
   private replayGhost: PlayerSprite | null = null
-  private replayGhostDebug = new Graphics()
   private replayElapsed = 0
 
   private effects!: EffectsLayer
@@ -77,7 +75,6 @@ export class SpectatorScene {
       this.replayGhost = new PlayerSprite('violet')
       this.replayGhost.container.alpha = 0.45
       this.worldContainer.addChild(this.replayGhost.container)
-      this.worldContainer.addChild(this.replayGhostDebug)
     }
 
     // Live ghost: violet during attacker phase, teal during defender phase
@@ -86,7 +83,6 @@ export class SpectatorScene {
     this.liveGhost.container.alpha = 0.75
     this.liveGhost.container.visible = false  // hidden until first real frame arrives
     this.worldContainer.addChild(this.liveGhost.container)
-    this.worldContainer.addChild(this.liveGhostDebug)
 
     // Effekt-Layer zuletzt: Partikel liegen über allen anderen World-Objekten
     this.effects = new EffectsLayer(this.worldContainer)
@@ -175,9 +171,6 @@ export class SpectatorScene {
       this.replayGhost.container.x = frame.x + PLAYER_W / 2
       this.replayGhost.container.y = frame.y
       this.replayGhost.update(frame.facing)
-      this.replayGhostDebug.clear()
-        .rect(frame.x, frame.y, PLAYER_W, PLAYER_H)
-        .stroke({ color: 0x7F77DD, width: 2, alpha: 0.4 })
       replayPos = frame
     }
 
@@ -188,12 +181,8 @@ export class SpectatorScene {
       this.liveGhost.container.x = live.x + PLAYER_W / 2
       this.liveGhost.container.y = live.y
       this.liveGhost.update(live.facing)
-      this.liveGhostDebug.clear()
-        .rect(live.x, live.y, PLAYER_W, PLAYER_H)
-        .stroke({ color: this.attackerReplay ? 0x00BBAA : 0x7F77DD, width: 2, alpha: 0.4 })
     } else {
       this.liveGhost.container.visible = false
-      this.liveGhostDebug.clear()
     }
 
     this.updateArrows(deltaMS / 1000)
