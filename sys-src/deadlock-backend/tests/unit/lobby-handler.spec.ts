@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from '@jest/globals'
+import { createHash } from 'crypto'
 import type { Server, Socket } from 'socket.io'
 import { registerLobbyHandlers } from '../../src/socket/lobbyHandler'
 import { lobbies, restartVotes } from '../../src/services/lobby-state'
@@ -189,7 +190,7 @@ describe('join-lobby — password protection', () => {
       matchStarted: false,
       name: 'Secret Room',
       isPrivate: true,
-      password: 'secret123',
+      password: createHash('sha256').update('secret123').digest('hex'),
     })
   })
   afterEach(() => { lobbies.delete(PRIVATE_ID) })
@@ -306,7 +307,8 @@ describe('disconnecting', () => {
 
 describe('game:map-selected', () => {
   it('broadcasts game:start with mapId to the whole room (including sender)', () => {
-    const { trigger, broadcasts } = makeTestDoubles('s-1')
+    const { trigger, broadcasts, socket } = makeTestDoubles('s-1')
+    ;(socket.rooms as Set<string>).add(LOBBY_ID)
     trigger('game:map-selected', { lobbyId: LOBBY_ID, mapId: 'flatland' })
 
     const gameStart = broadcasts.find(b => b.event === 'game:start')
@@ -317,7 +319,8 @@ describe('game:map-selected', () => {
 
 describe('game:attacker-replay', () => {
   it('relays game:attacker-replay to the room (excluding sender)', () => {
-    const { trigger, relays } = makeTestDoubles('s-1')
+    const { trigger, relays, socket } = makeTestDoubles('s-1')
+    ;(socket.rooms as Set<string>).add(LOBBY_ID)
     const fakeReplay = { frames: [], mapId: 'flatland', duration: 5000 }
     trigger('game:attacker-replay', { lobbyId: LOBBY_ID, replay: fakeReplay, roundsCompleted: 2 })
 
@@ -327,7 +330,8 @@ describe('game:attacker-replay', () => {
   })
 
   it('relays roundsCompleted alongside the replay so the defender can sync its HUD', () => {
-    const { trigger, relays } = makeTestDoubles('s-1')
+    const { trigger, relays, socket } = makeTestDoubles('s-1')
+    ;(socket.rooms as Set<string>).add(LOBBY_ID)
     const fakeReplay = { frames: [], mapId: 'flatland', duration: 5000 }
     trigger('game:attacker-replay', { lobbyId: LOBBY_ID, replay: fakeReplay, roundsCompleted: 3 })
 
@@ -338,7 +342,8 @@ describe('game:attacker-replay', () => {
 
 describe('game:defender-replay', () => {
   it('relays game:defender-replay to the room (excluding sender)', () => {
-    const { trigger, relays } = makeTestDoubles('s-1')
+    const { trigger, relays, socket } = makeTestDoubles('s-1')
+    ;(socket.rooms as Set<string>).add(LOBBY_ID)
     const fakeDefReplay = { frames: [], arrows: [], mapId: 'flatland', duration: 8000 }
     trigger('game:defender-replay', { lobbyId: LOBBY_ID, defReplay: fakeDefReplay, defenderWon: true })
 
@@ -352,7 +357,8 @@ describe('game:defender-replay', () => {
 
 describe('game:over', () => {
   it('relays game:over to the room (excluding sender)', () => {
-    const { trigger, relays } = makeTestDoubles('s-1')
+    const { trigger, relays, socket } = makeTestDoubles('s-1')
+    ;(socket.rooms as Set<string>).add(LOBBY_ID)
     trigger('game:over', { lobbyId: LOBBY_ID, winner: 'attacker' })
 
     const relayed = relays.find(r => r.event === 'game:over')
@@ -363,7 +369,8 @@ describe('game:over', () => {
 
 describe('game:live-frame', () => {
   it('relays game:live-frame to the room (excluding sender)', () => {
-    const { trigger, relays } = makeTestDoubles('s-1')
+    const { trigger, relays, socket } = makeTestDoubles('s-1')
+    ;(socket.rooms as Set<string>).add(LOBBY_ID)
     const frame = { x: 100, y: 200, facing: 1 }
     trigger('game:live-frame', { lobbyId: LOBBY_ID, frame })
 
@@ -375,7 +382,8 @@ describe('game:live-frame', () => {
 
 describe('game:live-shot', () => {
   it('relays game:live-shot to the room (excluding sender)', () => {
-    const { trigger, relays } = makeTestDoubles('s-1')
+    const { trigger, relays, socket } = makeTestDoubles('s-1')
+    ;(socket.rooms as Set<string>).add(LOBBY_ID)
     const shot = { startX: 10, startY: 20, vx: 300, vy: 0 }
     trigger('game:live-shot', { lobbyId: LOBBY_ID, shot })
 
@@ -387,14 +395,16 @@ describe('game:live-shot', () => {
 
 describe('game:restart-vote', () => {
   it('relays game:restart-vote to the room (excluding sender)', () => {
-    const { trigger, relays } = makeTestDoubles('s-1')
+    const { trigger, relays, socket } = makeTestDoubles('s-1')
+    ;(socket.rooms as Set<string>).add(LOBBY_ID)
     trigger('game:restart-vote', { lobbyId: LOBBY_ID })
 
     expect(relays.some(r => r.event === 'game:restart-vote')).toBe(true)
   })
 
   it('does not broadcast game:restart when only one player has voted', () => {
-    const { trigger, broadcasts } = makeTestDoubles('s-1')
+    const { trigger, broadcasts, socket } = makeTestDoubles('s-1')
+    ;(socket.rooms as Set<string>).add(LOBBY_ID)
     trigger('game:restart-vote', { lobbyId: LOBBY_ID })
 
     expect(broadcasts.some(b => b.event === 'game:restart')).toBe(false)
@@ -403,6 +413,8 @@ describe('game:restart-vote', () => {
   it('broadcasts game:restart to the whole room when both players have voted', () => {
     const doubles1 = makeTestDoubles('s-1')
     const doubles2 = makeTestDoubles('s-2')
+    ;(doubles1.socket.rooms as Set<string>).add(LOBBY_ID)
+    ;(doubles2.socket.rooms as Set<string>).add(LOBBY_ID)
 
     doubles1.trigger('game:restart-vote', { lobbyId: LOBBY_ID })
     doubles2.trigger('game:restart-vote', { lobbyId: LOBBY_ID })
@@ -414,6 +426,8 @@ describe('game:restart-vote', () => {
   it('clears the vote set after game:restart is broadcast', () => {
     const doubles1 = makeTestDoubles('s-1')
     const doubles2 = makeTestDoubles('s-2')
+    ;(doubles1.socket.rooms as Set<string>).add(LOBBY_ID)
+    ;(doubles2.socket.rooms as Set<string>).add(LOBBY_ID)
 
     doubles1.trigger('game:restart-vote', { lobbyId: LOBBY_ID })
     doubles2.trigger('game:restart-vote', { lobbyId: LOBBY_ID })

@@ -1,5 +1,6 @@
 import type { Socket } from 'socket.io'
 import jwt from 'jsonwebtoken'
+import { getJwtSecret } from '../utils/jwt-secret'
 
 // Reads the JWT from the socket handshake cookie and verifies it, mirroring the
 // REST `requireAuth` middleware. Same-origin socket connections send the
@@ -12,7 +13,7 @@ export function authenticateSocket(socket: Socket): { userId: string } | null {
   const token = parseCookie(cookieHeader, 'token')
   if (!token) return null
 
-  const secret = process.env.JWT_SECRET ?? 'change-me-in-production'
+  const secret = getJwtSecret()
   try {
     const payload = jwt.verify(token, secret) as { userId: string }
     return { userId: payload.userId }

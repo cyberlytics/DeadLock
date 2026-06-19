@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { validateRegisterForm } from '@/utils/auth-validation';
+import { validateRegisterForm, MIN_PASSWORD_LENGTH } from '@/utils/auth-validation';
+
+const validPassword = 'a'.repeat(MIN_PASSWORD_LENGTH);
 
 describe('validateRegisterForm — email', () => {
   it('rejects invalid email format', () => {
@@ -19,7 +21,7 @@ describe('validateRegisterForm — email', () => {
   });
 
   it('accepts a valid email', () => {
-    const r = validateRegisterForm('user@example.com', 'user123', 'pass', 'pass');
+    const r = validateRegisterForm('user@example.com', 'user123', validPassword, validPassword);
     expect(r.valid).toBe(true);
   });
 });
@@ -46,12 +48,12 @@ describe('validateRegisterForm — username', () => {
   });
 
   it('accepts username with letters, digits, underscore and hyphen', () => {
-    const r = validateRegisterForm('user@example.com', 'valid-user_1', 'pass', 'pass');
+    const r = validateRegisterForm('user@example.com', 'valid-user_1', validPassword, validPassword);
     expect(r.valid).toBe(true);
   });
 
   it('accepts 3-character username', () => {
-    const r = validateRegisterForm('user@example.com', 'abc', 'pass', 'pass');
+    const r = validateRegisterForm('user@example.com', 'abc', validPassword, validPassword);
     expect(r.valid).toBe(true);
   });
 });
@@ -62,13 +64,25 @@ describe('validateRegisterForm — password', () => {
     expect(r.valid).toBe(false);
   });
 
+  it('rejects password shorter than the minimum length', () => {
+    const short = 'a'.repeat(MIN_PASSWORD_LENGTH - 1);
+    const r = validateRegisterForm('user@example.com', 'user123', short, short);
+    expect(r.valid).toBe(false);
+    expect(r.error).toContain(String(MIN_PASSWORD_LENGTH));
+  });
+
+  it('accepts a password exactly at the minimum length', () => {
+    const r = validateRegisterForm('user@example.com', 'user123', validPassword, validPassword);
+    expect(r.valid).toBe(true);
+  });
+
   it('rejects password mismatch', () => {
-    const r = validateRegisterForm('user@example.com', 'user123', 'abc123', 'abc456');
+    const r = validateRegisterForm('user@example.com', 'user123', 'abc12345', 'abc67890');
     expect(r.valid).toBe(false);
   });
 
   it('accepts matching passwords', () => {
-    const r = validateRegisterForm('user@example.com', 'user123', 'secret', 'secret');
+    const r = validateRegisterForm('user@example.com', 'user123', validPassword, validPassword);
     expect(r.valid).toBe(true);
   });
 });

@@ -4,12 +4,12 @@ services:
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-deadlock}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-deadlock}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?MONGO_PASSWORD is required}
       MONGO_INITDB_DATABASE: ${MONGO_DB:-deadlock}
     volumes:
       - db_data:/data/db
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 5s
@@ -25,7 +25,7 @@ services:
       NODE_ENV: development
       PORT: 3000
       MONGODB_URI: mongodb://${MONGO_USER:-deadlock}:${MONGO_PASSWORD:-deadlock}@db:27017/${MONGO_DB:-deadlock}?authSource=admin
-      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
     ports:
       - "3000:3000"
     volumes:

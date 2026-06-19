@@ -13,6 +13,7 @@ export interface IUser extends Document {
   defenderElo: number;
   attackerMatchesPlayed: number;
   defenderMatchesPlayed: number;
+  registrationExpiresAt?: Date;
 }
 
 const userSchema = new Schema<IUser>(
@@ -35,6 +36,9 @@ const userSchema = new Schema<IUser>(
     defenderElo: { type: Number, default: INITIAL_ELO },
     attackerMatchesPlayed: { type: Number, default: 0 },
     defenderMatchesPlayed: { type: Number, default: 0 },
+    // TTL field: when set, MongoDB auto-deletes this document after the date passes.
+    // Used to expire orphaned passkey-new registration stubs that never completed.
+    registrationExpiresAt: { type: Date, index: { expireAfterSeconds: 0 } },
   },
   { timestamps: { createdAt: 'createdAt', updatedAt: false } },
 )

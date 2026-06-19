@@ -3,7 +3,11 @@ services:
     image: mongo:8
     restart: unless-stopped
     ports:
-      - '27017:27017'
+      - '127.0.0.1:27017:27017'
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-deadlock}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?MONGO_PASSWORD is required}
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-deadlock}
     volumes:
       - mongo-data:/data/db
 
@@ -15,7 +19,8 @@ services:
     ports:
       - '3000:3000'
     environment:
-      - MONGODB_URI=mongodb://mongo:27017/deadlock
+      - MONGODB_URI=mongodb://${MONGO_USER:-deadlock}:${MONGO_PASSWORD:?MONGO_PASSWORD is required}@mongo:27017/${MONGO_DB:-deadlock}?authSource=admin
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
     volumes:
       - ./sys-src/deadlock-backend:/app
       - /app/node_modules
