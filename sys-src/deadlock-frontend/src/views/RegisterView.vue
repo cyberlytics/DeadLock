@@ -63,8 +63,16 @@
               type="password"
               placeholder="••••••••"
               autocomplete="new-password"
+              :minlength="MIN_PASSWORD_LENGTH"
+              aria-describedby="reg-pw-hint"
               required
             >
+            <p
+              id="reg-pw-hint"
+              class="field-hint"
+            >
+              Mindestens {{ MIN_PASSWORD_LENGTH }} Zeichen.
+            </p>
           </div>
 
           <div class="field">
@@ -188,7 +196,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import { validateRegisterForm } from '@/utils/auth-validation';
+import { validateRegisterForm, MIN_PASSWORD_LENGTH } from '@/utils/auth-validation';
 import { startRegistration } from '@simplewebauthn/browser';
 import { useAuthStore } from '@/stores/auth';
 
@@ -353,6 +361,14 @@ async function submitPasskey() {
   text-transform: uppercase;
   display: block;
   margin-bottom: 6px;
+}
+
+.field-hint {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: var(--fg-dim);
+  letter-spacing: 0.08em;
+  margin-top: 6px;
 }
 
 .field-input {
