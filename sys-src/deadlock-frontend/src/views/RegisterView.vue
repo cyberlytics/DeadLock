@@ -101,7 +101,7 @@
           <button
             class="submit-btn"
             type="submit"
-            :disabled="loading"
+            :disabled="loading || !canSubmit"
           >
             {{ loading ? 'Wird registriert…' : 'Account erstellen →' }}
           </button>
@@ -194,7 +194,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { validateRegisterForm, MIN_PASSWORD_LENGTH } from '@/utils/auth-validation';
 import { startRegistration } from '@simplewebauthn/browser';
@@ -209,6 +209,10 @@ const loading = ref(false);
 const passkeyMode = ref(false);
 const router = useRouter();
 const auth = useAuthStore();
+
+const canSubmit = computed(
+  () => validateRegisterForm(email.value, username.value, password.value, passwordRepeat.value).valid,
+);
 
 async function submit() {
   const result = validateRegisterForm(email.value, username.value, password.value, passwordRepeat.value);
