@@ -63,8 +63,16 @@
               type="password"
               placeholder="••••••••"
               autocomplete="new-password"
+              :minlength="MIN_PASSWORD_LENGTH"
+              aria-describedby="reg-pw-hint"
               required
             >
+            <p
+              id="reg-pw-hint"
+              class="field-hint"
+            >
+              Mindestens {{ MIN_PASSWORD_LENGTH }} Zeichen.
+            </p>
           </div>
 
           <div class="field">
@@ -93,7 +101,7 @@
           <button
             class="submit-btn"
             type="submit"
-            :disabled="loading"
+            :disabled="loading || !canSubmit"
           >
             {{ loading ? 'Wird registriert…' : 'Account erstellen →' }}
           </button>
@@ -186,9 +194,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import { validateRegisterForm } from '@/utils/auth-validation';
+import { validateRegisterForm, MIN_PASSWORD_LENGTH } from '@/utils/auth-validation';
 import { startRegistration } from '@simplewebauthn/browser';
 import { useAuthStore } from '@/stores/auth';
 
@@ -201,6 +209,10 @@ const loading = ref(false);
 const passkeyMode = ref(false);
 const router = useRouter();
 const auth = useAuthStore();
+
+const canSubmit = computed(
+  () => validateRegisterForm(email.value, username.value, password.value, passwordRepeat.value).valid,
+);
 
 async function submit() {
   const result = validateRegisterForm(email.value, username.value, password.value, passwordRepeat.value);
@@ -353,6 +365,14 @@ async function submitPasskey() {
   text-transform: uppercase;
   display: block;
   margin-bottom: 6px;
+}
+
+.field-hint {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: var(--fg-dim);
+  letter-spacing: 0.08em;
+  margin-top: 6px;
 }
 
 .field-input {

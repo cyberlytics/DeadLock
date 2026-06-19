@@ -1,6 +1,6 @@
-import { Application, Container, Graphics } from 'pixi.js'
+import { Application, Container } from 'pixi.js'
 import type { TileMapData, ReplayData, ReplayFrame } from '../types'
-import { TILE_SIZE, PLAYER_W, PLAYER_H } from '../types'
+import { TILE_SIZE, PLAYER_W } from '../types'
 import { TileMap } from '../maps/TileMap'
 import { PlayerSprite } from '../player/PlayerSprite'
 
@@ -11,7 +11,6 @@ export class ReplayScene {
   private onComplete: () => void
 
   private worldContainer = new Container()
-  private debugBox = new Graphics()
   private tileMap!: TileMap
   private player!: PlayerSprite
   private ticker: ((ticker: { deltaMS: number }) => void) | null = null
@@ -38,7 +37,6 @@ export class ReplayScene {
 
     this.player = new PlayerSprite('violet')
     this.worldContainer.addChild(this.player.container)
-    this.worldContainer.addChild(this.debugBox)
 
     this.ticker = (ticker) => this.update(ticker.deltaMS)
     this.app.ticker.add(this.ticker)
@@ -52,10 +50,6 @@ export class ReplayScene {
     this.player.container.x = frame.x + PLAYER_W / 2
     this.player.container.y = frame.y
     this.player.update(frame.facing)
-
-    this.debugBox.clear()
-      .rect(frame.x, frame.y, PLAYER_W, PLAYER_H)
-      .stroke({ color: 0x00ff00, width: 2 })
 
     this.updateCamera(frame.x, frame.y)
 

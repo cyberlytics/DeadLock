@@ -24,7 +24,7 @@ import {
 } from '../types'
 import { CountdownOverlay } from '../ui/CountdownOverlay'
 import { TileMap } from '../maps/TileMap'
-import { applyMovement, createMovementState } from '../physics/Movement'
+import { applyMovement, createMovementState, hasFallenIntoVoid } from '../physics/Movement'
 import type { MovementState } from '../physics/Movement'
 import { PlayerSprite } from '../player/PlayerSprite'
 import type { LivesState } from '../defender/lives'
@@ -68,7 +68,6 @@ interface SpawnedObstacle {
 interface DefenderGhost {
   replay: DefenderReplayData
   sprite: PlayerSprite
-  debugBox: Graphics
   nextArrowIdx: number
   nextTrapIdx: number
   nextObstacleIdx: number
@@ -98,7 +97,6 @@ export class AttackerScene {
   private tileMap!: TileMap
   private player!: PlayerSprite
   private worldContainer = new Container()
-  private debugBox = new Graphics()
   private movState = createMovementState(0, 0)
   private input = { left: false, right: false, jump: false, dash: false }
   private ticker: ((ticker: { deltaMS: number }) => void) | null = null
@@ -173,16 +171,13 @@ export class AttackerScene {
     this.player.container.x = start.x + PLAYER_W / 2
     this.player.container.y = start.y
     this.worldContainer.addChild(this.player.container)
-    this.worldContainer.addChild(this.debugBox)
 
     for (const rep of this.defenderReplays) {
       const sprite = new PlayerSprite('teal')
       sprite.container.alpha = 0.45
-      const dBox = new Graphics()
       this.worldContainer.addChild(sprite.container)
-      this.worldContainer.addChild(dBox)
       this.defenderGhosts.push({
-        replay: rep, sprite, debugBox: dBox,
+        replay: rep, sprite,
         nextArrowIdx: 0, nextTrapIdx: 0, nextObstacleIdx: 0,
       })
     }
@@ -254,6 +249,9 @@ export class AttackerScene {
         soundManager.play('jump')
       }
 
+      // Sturz in ein Loch im Boden: kostet ein Leben + Respawn (oder Aus bei letztem Leben)
+      this.checkVoidFall()
+
       this.frames.push({
         timestamp: this.elapsed,
         x: this.movState.x,
@@ -271,10 +269,6 @@ export class AttackerScene {
       this.player.container.x = this.movState.x + PLAYER_W / 2
       this.player.container.y = this.movState.y
       this.player.update(this.movState.facing)
-
-      this.debugBox.clear()
-        .rect(this.movState.x, this.movState.y, PLAYER_W, PLAYER_H)
-        .stroke({ color: 0x00ff00, width: 2 })
 
       this.updateDefenderGhosts(dt)
       this.updateObstacleGraphics()
@@ -295,9 +289,6 @@ export class AttackerScene {
       ghost.sprite.container.x = frame.x + PLAYER_W / 2
       ghost.sprite.container.y = frame.y
       ghost.sprite.update(frame.facing)
-      ghost.debugBox.clear()
-        .rect(frame.x, frame.y, PLAYER_W, PLAYER_H)
-        .stroke({ color: 0x00BBBB, width: 2, alpha: 0.5 })
 
       const arrows = ghost.replay.arrowPlacements ?? []
       while (
@@ -492,6 +483,38 @@ export class AttackerScene {
       const cd = new CountdownOverlay(this.app, 'TREFFER!', 2, () => this.onFail())
       cd.mount()
     }
+  }
+
+  /**
+   * Sturz durch ein Loch im Boden: Der Spieler verliert ein Leben und spawnt am Start
+   * neu. Beim letzten Leben endet stattdessen die Runde (wie ein tödlicher Treffer),
+   * damit das Spiel nicht bis zum Timer-Ablauf weiterläuft, während der Spieler fällt.
+   */
+  private checkVoidFall() {
+    if (this.finishedByFailure || this.goalReached) return
+    const worldH = this.mapData.height * TILE_SIZE
+    if (!hasFallenIntoVoid(this.movState.y, worldH)) return
+
+    this.effects.shake(6, 200)
+    const result = this.recordHit()
+    this.lives = result.lives
+    this.emitHud()
+    soundManager.play('die')
+    if (result.eliminated) {
+      this.finishedByFailure = true
+      const cd = new CountdownOverlay(this.app, 'ABGESTÜRZT!', 2, () => this.onFail())
+      cd.mount()
+    } else {
+      this.respawnAtStart()
+    }
+  }
+
+  private respawnAtStart() {
+    const start = this.tileMap.startPosition
+    this.movState = createMovementState(start.x, start.y)
+    this.invulnTimer = HIT_INVULN_SECONDS
+    this.player.container.x = this.movState.x + PLAYER_W / 2
+    this.player.container.y = this.movState.y
   }
 
   private isOnGoal(): boolean {

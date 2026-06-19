@@ -29,7 +29,7 @@ export function registerRankedHandlers(io: Server, socket: Socket) {
     rankedQueue.push({
       userId: auth.userId,
       socketId: socket.id,
-      name: payload?.playerName?.trim() || 'Spieler',
+      name: (payload?.playerName?.trim() || 'Spieler').slice(0, 30),
       enqueuedAt: Date.now(),
     })
     socket.emit('ranked-queued')

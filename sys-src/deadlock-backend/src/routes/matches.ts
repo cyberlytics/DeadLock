@@ -7,6 +7,7 @@ import { updatedElo } from '../services/elo'
 import { rankedLobbyIds } from '../services/lobby-state'
 
 const router = Router()
+const MAX_MATCHES_PAGE = 1000
 
 interface MatchPayload {
   map_id: string;
@@ -23,12 +24,15 @@ interface MatchPayload {
 
 router.get('/me', requireAuth, async (req: AuthRequest, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page ?? 1))
+    const rawPage = Number(req.query.page ?? 1)
+    const page = Math.min(MAX_MATCHES_PAGE, Math.max(1, Number.isFinite(rawPage) ? rawPage : 1))
     const limit = 20
     const skip = (page - 1) * limit
-    const result = req.query.result as string | undefined
+    const rawResult = req.query.result
+    const rawMode = req.query.mode
+    const result = typeof rawResult === 'string' ? rawResult : undefined
+    const mode = typeof rawMode === 'string' ? rawMode : undefined
 
-    const mode = req.query.mode as string | undefined
     const filter: Record<string, unknown> = {
       userId: new mongoose.Types.ObjectId(req.userId),
     }
@@ -66,10 +70,15 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
   try {
     const p = req.body as MatchPayload
     const valid =
-      p.map_id &&
+      typeof p.map_id === 'string' && p.map_id &&
       ['local', 'online', 'single'].includes(p.mode) &&
       typeof p.rounds_played === 'number' &&
+      Number.isFinite(p.rounds_played) &&
+      Number.isInteger(p.rounds_played) &&
+      p.rounds_played >= 0 &&
       typeof p.duration_seconds === 'number' &&
+      Number.isFinite(p.duration_seconds) &&
+      p.duration_seconds >= 0 &&
       ['win', 'loss', 'draw'].includes(p.result)
     if (!valid) { res.status(400).json({ error: 'Invalid payload' }); return }
 

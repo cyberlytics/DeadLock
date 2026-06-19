@@ -104,11 +104,11 @@ describe('GET /api/auth/passkey/credentials', () => {
 })
 
 describe('POST /api/auth/passkey/login/begin', () => {
-  it('returns 400 for an unknown user', async () => {
+  it('returns 401 for an unknown user', async () => {
     const res = await request(app)
       .post('/api/auth/passkey/login/begin')
       .send({ usernameOrEmail: 'nobody' })
-    expect(res.status).toBe(400)
+    expect(res.status).toBe(401)
   })
 
   it('returns 200 with authentication options for a known user', async () => {

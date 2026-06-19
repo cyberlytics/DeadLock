@@ -1,13 +1,16 @@
 import { Router } from 'express'
+import { createHash } from 'crypto'
 import { lobbies, nextLobbyNumber } from '../services/lobby-state'
 import { generateLobbyCode } from '../utils/lobby-code'
+import { requireAuth } from '../middleware/auth'
 
 const router = Router()
 
 const MAX_NAME_LENGTH = 40
 const MAX_PASSWORD_LENGTH = 72
+const MAX_LOBBIES = 500
 
-router.post('/', (req, res) => {
+router.post('/', requireAuth, (req, res) => {
   const { name, password } = (req.body ?? {}) as { name?: unknown; password?: unknown }
   if (name !== undefined && typeof name !== 'string') {
     return res.status(400).json({ error: 'Room name must be a string.' })
@@ -21,16 +24,22 @@ router.post('/', (req, res) => {
   if (typeof password === 'string' && password.length > MAX_PASSWORD_LENGTH) {
     return res.status(400).json({ error: 'Password exceeds maximum length.' })
   }
+  if (lobbies.size >= MAX_LOBBIES) {
+    return res.status(503).json({ error: 'Server is at capacity. Please try again later.' })
+  }
   const activeCodes = new Set(lobbies.keys())
   const lobbyId = generateLobbyCode(activeCodes)
   const roomName = (name && name.trim()) ? name.trim() : `Room#${nextLobbyNumber()}`
   const isPrivate = Boolean(password && password.length > 0)
+  const passwordHash = isPrivate
+    ? createHash('sha256').update(password as string).digest('hex')
+    : undefined
   lobbies.set(lobbyId, {
     players: [],
     matchStarted: false,
     name: roomName,
     isPrivate,
-    ...(isPrivate ? { password } : {}),
+    ...(isPrivate ? { password: passwordHash } : {}),
   })
   res.json({ lobbyId })
 })

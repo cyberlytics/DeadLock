@@ -4,6 +4,7 @@ const config: Config = {
   preset: 'ts-jest',
   testEnvironment: 'node',
   rootDir: '.',
+  setupFiles: ['<rootDir>/tests/setup.ts'],
   testMatch: ['<rootDir>/tests/**/*.spec.ts'],
   collectCoverageFrom: ['src/**/*.ts'],
   coverageThreshold: { global: { branches: 50 } },
