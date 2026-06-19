@@ -1231,7 +1231,7 @@ onUnmounted(() => {
   background: var(--bg); border: 3px solid var(--fg);
   position: relative; padding: 40px;
   min-width: 420px; max-width: 90vw; max-height: 85vh;
-  overflow-y: auto;
+  overflow: visible;
   transform: translateY(16px); transition: transform 0.25s;
 }
 .modal-overlay.open .modal { transform: translateY(0); }
