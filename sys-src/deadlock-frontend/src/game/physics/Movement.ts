@@ -55,6 +55,16 @@ export function didConsumeDoubleJump(prev: MovementState, next: MovementState): 
   return prev.boostAvailable && !next.boostAvailable
 }
 
+/**
+ * True, sobald der Spieler unter die Unterkante der Map gefallen ist (Loch im Boden).
+ * worldHeight = mapHeight * TILE_SIZE ist die Y-Koordinate der Map-Unterkante; geprüft
+ * wird die Spieler-Oberkante, damit der Sturz erst zählt, wenn der Spieler die unterste
+ * Kachelreihe vollständig passiert hat.
+ */
+export function hasFallenIntoVoid(playerY: number, worldHeight: number): boolean {
+  return playerY >= worldHeight
+}
+
 export interface InputState {
   left: boolean
   right: boolean
