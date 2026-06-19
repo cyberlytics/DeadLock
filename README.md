@@ -217,14 +217,6 @@ All contributions must follow these rules:
 5. **Pull request:** Open a PR linking the related issue; require 1 reviewer approval
 6. **Merge strategy:** Use 3-way merge with `--no-ff` (creates merge commit, preserves history)
 
-**Do not:**
-- Rebase onto shared branches (use `git merge main` instead)
-- Force-push to shared branches
-- Squash or fast-forward merge into `main`
-- Commit directly to `main` (branch protection enforced)
-
-See the full development guide in [CLAUDE.md](CLAUDE.md) for additional conventions and best practices.
-
 ## License
 
 This project is licensed under the [Creative Commons Attribution 4.0 International (CC BY 4.0)](sys-doc/LICENSE) license.
