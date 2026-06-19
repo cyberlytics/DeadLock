@@ -50,15 +50,6 @@ export class TileMap {
 
     this.addLabel('S', this.data.startX, this.data.startY)
     this.addLabel('G', this.data.goalX,  this.data.goalY)
-
-    // DEBUG: Tile-Typ-Nummer auf jeder Kachel — vor Release entfernen
-    for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
-        const type = this.data.tiles[row][col]
-        if (type === TileType.AIR) continue
-        this.addTileTypeLabel(type, col, row)
-      }
-    }
   }
 
   private drawSolid(
@@ -104,24 +95,6 @@ export class TileMap {
     label.anchor.set(0.5)
     label.x = tileX * TILE_SIZE + TILE_SIZE / 2
     label.y = tileY * TILE_SIZE + TILE_SIZE / 2 + 8
-    this.container.addChild(label)
-  }
-
-  // DEBUG: Tile-Typ-Nummer klein in der oberen rechten Ecke jeder Kachel — vor Release entfernen
-  private addTileTypeLabel(type: number, tileX: number, tileY: number) {
-    const label = new Text({
-      text: String(type),
-      style: {
-        fill: '#ffffff',
-        fontSize: 11,
-        fontFamily: 'Space Mono, monospace',
-        fontWeight: 'bold',
-      },
-    })
-    label.alpha = 0.55
-    label.x = tileX * TILE_SIZE + TILE_SIZE - 4
-    label.y = tileY * TILE_SIZE + 4
-    label.anchor.set(1, 0)  // rechtsbündig oben
     this.container.addChild(label)
   }
 
