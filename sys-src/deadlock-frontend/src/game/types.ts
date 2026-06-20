@@ -93,7 +93,6 @@ export const DASH_DURATION = 0.2      // s, wie lange der Dash aktiv bleibt
 export const DASH_COOLDOWN = 1.5      // s, bevor erneut gedash werden kann
 export const ATTACKER_TIME_LIMIT_MS = 60_000  // ms, Zeitlimit der Angreifer-Phase
 
-
 // Effekt-Stream: Welcher Preset soll am angegebenen Weltpunkt abgespielt werden.
 // Wird über Socket an den wartenden Spectator-Spieler gestreamt, damit er die
 // Partikel-Effekte des Gegners sieht.
