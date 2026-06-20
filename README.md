@@ -6,6 +6,12 @@ Two players compete in alternating roles: the **Attacker** runs from start to go
 run is recorded; the **Defender** then tries to stop the recorded ghost replay using arrows,
 bombs, and spike traps. A match consists of multiple rounds with role swaps.
 
+## Status
+
+| Build | Tests | Code Quality |
+|-------|-------|--------------|
+| [![CI Status](https://img.shields.io/badge/build-pending-lightgrey)]() | [![Test Coverage](https://img.shields.io/badge/coverage-pending-lightgrey)]() | [![Lint](https://img.shields.io/badge/lint-pending-lightgrey)]() |
+
 ## Team
 
 Bastian Götz, Julian Schmidt, Lucas Roetzer — WAE 2026SS, Team Blau
