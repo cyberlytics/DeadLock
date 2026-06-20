@@ -8,9 +8,9 @@ bombs, and spike traps. A match consists of multiple rounds with role swaps.
 
 ## Status
 
-| Build | Tests | Code Quality |
-|-------|-------|--------------|
-| [![CI Status](https://img.shields.io/badge/build-pending-lightgrey)]() | [![Test Coverage](https://img.shields.io/badge/coverage-pending-lightgrey)]() | [![Lint](https://img.shields.io/badge/lint-pending-lightgrey)]() |
+| Build |
+|-------|
+| [![CI](https://github.com/CycleByte/WAE-2026SS-TeamBlau-DeadLock/actions/workflows/ci.yml/badge.svg)](https://github.com/CycleByte/WAE-2026SS-TeamBlau-DeadLock/actions/workflows/ci.yml) |
 
 ## Team
 
@@ -144,20 +144,32 @@ For detailed architecture diagrams, component relationships, and data flow, see 
 ```
 sys-src/
 ├── deadlock-frontend/    # Vue.js 3 + PixiJS game engine (TypeScript)
-│   ├── src/              # Application source
-│   │   ├── components/   # Vue components
-│   │   ├── scenes/       # PixiJS game scenes
-│   │   ├── stores/       # Pinia state management
-│   │   └── services/     # Shared services
+│   ├── src/
+│   │   ├── api/          # REST API client functions
+│   │   ├── components/   # Vue UI components
+│   │   ├── composables/  # Reusable Vue composition functions
+│   │   ├── game/         # Core game engine
+│   │   │   ├── scenes/   # PixiJS scenes (Attacker, Defender, Spectator)
+│   │   │   ├── physics/  # Movement, collision detection
+│   │   │   ├── defender/ # Trap, arrow, obstacle logic
+│   │   │   ├── maps/     # Tile map loading and rendering
+│   │   │   ├── player/   # Player sprite and animation
+│   │   │   ├── ui/       # In-game overlays and HUDs
+│   │   │   └── types.ts  # Shared game types and constants
+│   │   ├── router/       # Vue Router configuration
+│   │   ├── stores/       # Pinia state management (lobby, auth)
+│   │   ├── utils/        # Shared utilities (sound, etc.)
+│   │   └── views/        # Page-level Vue components
 │   ├── tests/            # Unit and E2E tests
 │   └── vite.config.ts    # Vite bundler config
 └── deadlock-backend/     # Node.js + Express + Socket.IO (TypeScript)
-    ├── src/              # Application source
+    ├── src/
     │   ├── routes/       # Express HTTP endpoints
-    │   ├── sockets/      # Socket.IO event handlers
+    │   ├── socket/       # Socket.IO event handlers
     │   ├── services/     # Business logic
     │   ├── models/       # MongoDB schemas
-    │   └── middleware/   # Express middleware
+    │   ├── middleware/   # Express middleware
+    │   └── utils/        # Shared utilities
     └── tests/            # Unit and integration tests
 
 sys-doc/
@@ -208,6 +220,8 @@ Examples:
 
 ## Contributing
 
+For the full development guide (TDD workflow, commit rules, architecture update policy, security requirements), see [CLAUDE.md](CLAUDE.md).
+
 All contributions must follow these rules:
 
 1. **Branch from `main`:** Always work on a feature or fix branch, never directly on `main`
@@ -219,7 +233,8 @@ All contributions must follow these rules:
 
 ## License
 
-This project is licensed under the [Creative Commons Attribution 4.0 International (CC BY 4.0)](sys-doc/LICENSE) license.
+- **Source code** (`sys-src/`) — [MIT License](LICENSE.sys-src.md)
+- **Documentation** (`sys-doc/`) — [Creative Commons Attribution 4.0 International (CC BY 4.0)](LICENSE.sys-doc.md)
 
 WAE 2026SS — Team Blau (Bastian Götz, Julian Schmidt, Lucas Roetzer)
 
