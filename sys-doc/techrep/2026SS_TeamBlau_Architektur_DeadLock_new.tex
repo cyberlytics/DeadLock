@@ -1,0 +1,885 @@
+\PassOptionsToPackage{type=CC,modifier=by,version=4.0}{doclicense}
+\documentclass[conference,a4paper]{cs-techrep}
+\pdfoutput=1 % pdflatex hint for arxiv.org (within first 5 lines)
+
+% Class cs-techrep.cls loads biblatex / biber with predefined options
+\addbibresource{embedded.bib}       % its content is declared below, embedded within this tex-file
+\addbibresource{webdev_commons.bib} % includes REST, React, Angular, Vue, Svelte, Docker, AWS-*, Socket.IO, and many more!
+\addbibresource{cpn_all_all.bib}    % includes all previous CyberLytics@OTH-AW technical reports
+
+% ======================================================================
+
+\cstechrepAuthorListTex{Bastian Götz, Oliver Gaar, Julian Schmidt, Lucas Rötzer,\\ Christoph P.\ Neumann\,\orcidlink{0000-0002-5936-631X}}
+\cstechrepAuthorListBib{Bastian Götz and Oliver Gaar and Julian Schmidt and Lucas Rötzer and Christoph P. Neumann}
+
+\cstechrepTitleTex{DeadLock: Ein MEVN-basierter Browser-Platformer mit Replay-basiertem asymmetrischem Multiplayer}
+\cstechrepTitleBib{{\cstechrepTitleTex}}
+
+\cstechrepDepartment{CyberLytics\-/Lab an der Fakultät Elektrotechnik, Medien und Informatik}
+\cstechrepInstitution{Ostbayerische Technische Hochschule Amberg\-/Weiden}
+\cstechrepAddress{Amberg, Deutschland}
+\cstechrepType{Technischer Bericht}
+\cstechrepYear{2026}
+\cstechrepMonth{6}
+\cstechrepNumber{ModA-TR-2026SS-WAE-TeamBlau-DeadLock}
+\cstechrepLang{ngerman}
+
+% DO NOT DELETE THIS:
+\filecontentsForceExpansion|[] % force command expansion inside a filecontents* environment
+\begin{filecontents*}[overwrite]{selfref.bib}
+    @TECHREPORT{selfref,
+        author = {|cstechrepAuthorListBib},
+        title  = {\cstechrepTitleBib},
+        institution = {\cstechrepInstitution, \cstechrepDepartment},
+        type   = {\cstechrepType},
+        number = {\cstechrepNumber},
+        year   = {|cstechrepYear},
+        month  = {|cstechrepMonth},
+        langid  = {|cstechrepLang},
+    }
+\end{filecontents*}
+
+% ======================================================================
+
+\begin{filecontents}[overwrite]{embedded.bib}
+@online{pixijs,
+    author = {{GoodBoyDigital}},
+    title  = {{PixiJS}: The HTML5 Creation Engine},
+    url    = {https://pixijs.com},
+    year   = {2024}
+}
+@online{playwright,
+    author = {{Microsoft}},
+    title  = {Playwright: Reliable end-to-end testing for modern web apps},
+    url    = {https://playwright.dev},
+    year   = {2024}
+}
+@online{webauthn,
+    author = {{W3C}},
+    title  = {Web Authentication: An {API} for accessing Public Key Credentials},
+    url    = {https://www.w3.org/TR/webauthn-3/},
+    year   = {2023}
+}
+@online{webaudioapi,
+    author = {{W3C}},
+    title  = {Web Audio {API}},
+    url    = {https://www.w3.org/TR/webaudio/},
+    year   = {2021}
+}
+@online{mongoose,
+    author = {{Automattic}},
+    title  = {Mongoose: elegant {MongoDB} object modeling for {Node.js}},
+    url    = {https://mongoosejs.com},
+    year   = {2024}
+}
+@online{simplewebauthn,
+    author = {{Matthew Miller}},
+    title  = {{SimpleWebAuthn}: a {WebAuthn} implementation for browsers and servers},
+    url    = {https://simplewebauthn.dev},
+    year   = {2024}
+}
+@online{c4model,
+    author = {{Simon Brown}},
+    title  = {The {C4} model for visualising software architecture},
+    url    = {https://c4model.com},
+    year   = {2023}
+}
+@misc{rfc7519,
+    author = {M. Jones and J. Bradley and N. Sakimura},
+    title  = {{JSON} Web Token ({JWT})},
+    howpublished = {{RFC} 7519, {IETF}},
+    url    = {https://www.rfc-editor.org/rfc/rfc7519},
+    year   = {2015}
+}
+@inproceedings{bcrypt,
+    author    = {Niels Provos and David Mazi\`eres},
+    title     = {A Future-Adaptable Password Scheme},
+    booktitle = {Proc.\ USENIX Annual Technical Conference},
+    year      = {1999}
+}
+@online{helmet,
+    author = {{Helmet contributors}},
+    title  = {Helmet: secure {Express} apps by setting {HTTP} response headers},
+    url    = {https://helmetjs.github.io},
+    year   = {2024}
+}
+@online{expressratelimit,
+    author = {{Nathan Friedly}},
+    title  = {{express-rate-limit}: basic rate-limiting middleware for {Express}},
+    url    = {https://www.npmjs.com/package/express-rate-limit},
+    year   = {2024}
+}
+@online{otplib,
+    author = {{Gerald Yeo}},
+    title  = {{otplib}: {TOTP} and {HOTP} one-time password library for {Node.js}},
+    url    = {https://github.com/yeojz/otplib},
+    year   = {2023}
+}
+@online{nginx,
+    author = {{F5/NGINX}},
+    title  = {{NGINX}: {HTTP} and reverse proxy server},
+    url    = {https://nginx.org},
+    year   = {2024}
+}
+@online{githubactions,
+    author = {{GitHub}},
+    title  = {{GitHub} Actions: automate your workflow},
+    url    = {https://docs.github.com/actions},
+    year   = {2024}
+}
+\end{filecontents}
+
+\usepackage{fontawesome}
+\usepackage{relsize}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,backgrounds}
+
+% ======================================================================
+
+\begin{acronym}
+    \acro{spa}[SPA]{Single-Page Application}
+    \acro{api}[API]{Application Programming Interface}
+    \acro{rest}[REST]{Representational State Transfer}
+    \acro{jwt}[JWT]{JSON Web Token}
+    \acro{aabb}[AABB]{Axis-Aligned Bounding Box}
+    \acro{sfx}[SFX]{Sound Effects}
+    \acro{tdd}[TDD]{Test-Driven Development}
+    \acro{fsm}[FSM]{Finite State Machine}
+    \acro{mevn}[MEVN]{MongoDB, Express, Vue.js, Node.js}
+    \acro{ui}[UI]{User Interface}
+    \acro{totp}[TOTP]{Time-Based One-Time Password}
+    \acro{dto}[DTO]{Data Transfer Object}
+    \acro{crud}[CRUD]{Create, Read, Update, Delete}
+    \acro{ci}[CI/CD]{Continuous Integration / Continuous Delivery}
+    \acro{hmr}[HMR]{Hot Module Replacement}
+\end{acronym}
+
+\hyphenation{Dead-Lock Re-play De-fen-der At-tack-er Match-making}
+
+\begin{document}
+\selectlanguage{\cstechrepLang}
+
+\maketitle
+
+\begin{abstract}
+DeadLock ist ein browserbasierter 2D-Platformer mit Replay-basiertem asymmetrischem
+Multiplayer, entwickelt im Modul WAE 2026SS an der OTH Amberg-Weiden. Zwei Spieler treten in
+abwechselnden Rollen an: Ein Attacker durchquert ein kachelbasiertes Level, während jeder
+Frame seines Laufs aufgezeichnet wird; ein Defender platziert anschließend Pfeile,
+Stachelfallen und bewegliche Hindernisse, um die aufgezeichnete Geist-Wiedergabe zu stoppen.
+Das System folgt einer dreistufigen \ac{mevn}-Architektur mit ergänzendem Echtzeit-Kanal:
+Eine Vue.js~3-\ac{spa} mit eingebetteter PixiJS-Spielengine übernimmt die Präsentation, ein
+Node.js/Express-Backend hostet \ac{rest}-\ac{api} und Socket.IO-Server im selben
+HTTP-Prozess, MongoDB persistiert Accounts, Maps, Match-Ergebnisse und WebAuthn-Credentials.
+Physik, Replay-Aufzeichnung und Waffenplatzierung sind reine TypeScript-Funktionen, wodurch
+Replay-Determinismus zu einer strukturellen Eigenschaft des Designs wird und die Kernlogik
+ohne laufende Spielschleife unit-testbar bleibt. Der gesamte Stack ist mit Docker
+containerisiert und über Docker Compose lokal lauffähig.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Browser-Spiel; asymmetrischer Multiplayer; Replay-System; Vue.js; PixiJS; Socket.IO; MongoDB;
+Docker; AWS; TypeScript
+\end{IEEEkeywords}
+
+% ======================================================================
+
+\section{Einleitung}
+
+\subsection{Mission Statement}
+
+Klassische Online-Multiplayer-Browser-Spiele erfordern die gleichzeitige Anwesenheit aller
+Teilnehmer sowie eine stabile Echtzeit-Verbindung über die gesamte Sitzungsdauer. DeadLock
+begegnet diesem Problem mit einem \emph{replay-basierten asymmetrischen} Modell: Der
+Attacker absolviert seinen Lauf zuerst, und nur die daraus resultierende Geist-Aufzeichnung
+-- keine Live-Verbindung -- wird für die Phase des Defenders benötigt. Diese zeitliche
+Entkopplung erhält die kompetitive Spannung und reduziert gleichzeitig die
+Synchronisationsanforderungen, die typische schnelle Multiplayer-Titel kennzeichnen.
+
+\subsection{Problemdomäne und Zielgruppe}
+
+DeadLock richtet sich an Gelegenheits- bis fortgeschrittene Spieler, die kurze 1-vs-1-Puzzle-
+und Platformer-Matches im Browser schätzen, sich aber nicht zuverlässig auf
+millisekundengenaue Echtzeit-Sitzungen abstimmen können. Die asymmetrische Rundenstruktur
+hebt die Notwendigkeit pixelgenauer Ko-Präsenz auf: Während ein Spieler läuft, beobachtet der
+andere über einen niederfrequenten Live-Stream; die Runde selbst wird durch das
+aufgezeichnete Replay entschieden, nicht durch latenzempfindliche Direktinteraktion.
+
+\subsection{Umfang und Anwendungsfälle}
+
+Ein Match besteht aus mehreren Runden mit wechselnden Rollen. In jeder Runde hat der
+Attacker bis zu eine Minute Zeit, das Zielfeld zu erreichen, während sein Lauf
+frame-genau aufgezeichnet wird; der Defender spielt anschließend den Geist in seiner
+eigenen Szene ab und platziert bis zu fünf Richtungspfeile, zwei Stachelfallen und zwei
+bewegliche Hindernisse. Letztere ersetzen die im ursprünglichen Konzeptpapier vorgesehenen
+Bomben: Oszillierende Blocker fügen sich besser in das deterministische, kollisionsbasierte
+Replay-Modell ein als zeitgesteuerte Explosionen mit Flächenwirkung. In früheren Runden
+platzierte Defender-Waffen bleiben in nachfolgenden Attacker-Phasen erhalten und erhöhen so
+die Gefahrendichte schrittweise. Der Attacker teilt sich einen Pool von drei Leben über das
+gesamte Match; erreicht dieser null, endet das Match sofort. Die erste Seite, die vier
+Runden gewinnt, gewinnt das Match. Beide Schwellen sind bewusst niedrig gewählt, um die
+Match-Dauer für kurze Browser-Sitzungen zu begrenzen und ein zügiges Wechselspiel der Rollen
+zu erzwingen.
+
+Die implementierten Funktionen umfassen (1) eine kachelbasierte 2D-Platformer-Engine, die
+im Browser via WebGL läuft; (2) frame-genaue Replay-Aufzeichnung und -Wiedergabe; (3) eine
+Online-Lobby mit öffentlichen/privaten Räumen sowie einer Ranked-Matchmaking-Warteschlange;
+(4) einen eigenen Map-Editor mit Playtest-Modus; (5) Account-Verwaltung mit Passwort-,
+\ac{totp}-Zwei-Faktor- und WebAuthn-Passkey-Authentifizierung~\cite{webauthn}; sowie (6)
+eine globale Bestenliste mit Elo-artigem Rating je Rolle und einer Bayes-geglätteten
+Siegquote.
+
+% ======================================================================
+
+\section{Verwandte Arbeiten}
+
+DeadLock ordnet sich in das Genre des \emph{asymmetrischen Level-Sabotage-Multiplayers}
+ein, in dem ein Spieler einen Parcours bewältigt, während ein Gegenspieler diesen
+manipuliert -- ein Spielprinzip, das das zugrundeliegende Konzeptpapier als Vorbild benennt.
+Die zentrale technische Neuerung gegenüber solchen Titeln ist die \emph{zeitliche
+Entkopplung} der beiden Rollen über ein Replay: Wo verwandte Spiele simultane Präsenz
+voraussetzen, verlagert DeadLock die Geist-Aufzeichnung -- ein Mechanismus, der aus
+Zeitfahr-Modi von Rennspielen bekannt ist, dort aber nur als kosmetischer Schrittmacher
+dient -- zum eigentlichen \emph{Angriffsziel} des Defenders. Damit wird der Geist vom
+passiven Vergleichsobjekt zum aktiv zu stoppenden Gegner.
+
+Methodisch steht die Arbeit in der Reihe studentischer Web-Anwendungs-Berichte des
+CyberLytics-Lab der OTH Amberg-Weiden, etwa Stockbird~\cite{ModA-TR-2023SS-BCN-TeamCyan-Stockbird},
+dem COVID-Dashboard~\cite{ModA-TR-2021SS-WAE-TeamWeiss-CovidDashboard} oder
+\textit{Wo ist mein Geld}~\cite{ModA-TR-2022SS-WAE-TeamWeiss-WoIstMeinGeld}, die alle einen
+modernen JavaScript-Frontend-Stack mit einem Node.js- bzw.\ datengetriebenen Backend
+kombinieren. DeadLock unterscheidet sich von diesen datenzentrierten Anwendungen dadurch,
+dass es eine echtzeitfähige, im Browser laufende Spielengine mit einem
+Replay-Determinismus-Anspruch und einem Echtzeit-Multiplayer-Protokoll verbindet -- ein in
+dieser Linie bislang nicht behandeltes Architekturproblem.
+
+% ======================================================================
+
+\section{Systemüberblick}
+
+\subsection{Qualitätsziele}
+
+Vier Qualitätsmerkmale treiben die Architektur:
+
+\begin{enumerate}
+  \item \textbf{Replay-Determinismus.} Jeder vom Attacker erzeugte Frame muss in der Szene
+    des Defenders identisch wiedergegeben werden; andernfalls würden Fallen und Pfeile, die
+    auf den aufgezeichneten Pfad gerichtet sind, danebengehen.
+  \item \textbf{Testbarkeit.} Physik, Waffenplatzierung, Leben sowie Lobby-/Matchmaking-Logik
+    müssen ohne laufende Spielschleife und ohne aktiven Socket unit-testbar sein.
+  \item \textbf{Sicherheit.} Passwörter werden mit bcrypt ($\geq$10~Runden) gehasht;
+    \acp{jwt} liegen ausschließlich in \texttt{httpOnly}-Cookies; Match-Ergebnisse werden
+    serverseitig validiert; Ranked-Einreichungen werden gegen ein In-Memory-Register
+    legitimer Ranked-Lobby-IDs gegengeprüft. Helmet-Header, Rate-Limiting und strikte
+    Eingabevalidierung härten die \ac{api} zusätzlich.
+  \item \textbf{Lokale Deploybarkeit.} Ein einziges \texttt{docker compose up --build}
+    startet den gesamten Stack (Frontend, Backend, MongoDB) ohne weitere Konfiguration.
+\end{enumerate}
+
+\subsection{Kontext}
+
+DeadLock interagiert mit zwei externen Akteuren: Browser-Clients (den Spielern) und einer
+MongoDB-Instanz. Clients erreichen das Backend über HTTP für \ac{rest}-\ac{api}-Aufrufe
+(Authentifizierung, Maps, Matches, Statistiken, Bestenliste, Lobby-Metadaten) und über
+WebSocket (Socket.IO~\cite{socketio}) für Echtzeit-Lobby- und In-Match-Ereignisse. Das
+Frontend-Bundle wird als statische \ac{spa} ausgeliefert; während der Entwicklung leitet ein
+Vite~\cite{vite}-Dev-Server-Proxy \texttt{/api}- und \texttt{/socket.io}-Anfragen an das
+Backend weiter, sodass die Anwendung von einer einzigen Origin laufen kann, ohne
+CORS-Umwege. Abbildung~\ref{fig:context} zeigt die zugehörige
+C4~\cite{c4model}-System-Kontext-Sicht (Level~1); die vollständige C4-Dokumentation liegt
+unter \texttt{sys-doc/ARCHITECTURE.md}.
+
+\begin{figure}[h]
+  \centering
+  \begin{tikzpicture}[
+    font=\footnotesize,
+    box/.style={draw, rounded corners, align=center, minimum height=9mm,
+      minimum width=20mm, inner sep=3pt},
+    sys/.style={box, fill=black!10, very thick},
+    ext/.style={box, fill=black!3},
+    >={Stealth[]}]
+    \node[ext] (user) {Browser-Client\\(Spieler)};
+    \node[sys, right=16mm of user] (sys) {DeadLock\\\scriptsize SPA + Backend};
+    \node[ext, right=16mm of sys] (db) {MongoDB};
+    \draw[<->] (user) -- node[above,align=center]{\scriptsize HTTPS /}
+      node[below]{\scriptsize WebSocket} (sys);
+    \draw[<->] (sys) -- node[above]{\scriptsize Mongoose}
+      node[below]{\scriptsize / TCP} (db);
+  \end{tikzpicture}
+  \caption{C4-System-Kontext-Diagramm (Level~1): externe Akteure des DeadLock-Systems.}
+  \label{fig:context}
+\end{figure}
+
+\subsection{Container-Sicht}
+
+Abbildung~\ref{fig:container} skizziert die Laufzeit-Bausteine. Die Vue-\ac{spa} und die
+PixiJS-basierte Spielengine werden in einem einzigen Browser-Bundle ausgeliefert, sind aber
+als getrennte Container modelliert, da sie unterschiedliche Verantwortlichkeiten tragen:
+Die \ac{spa} beherbergt Menüs, Routing, Formulare und den Socket.IO-Client, während die
+Spielengine Physik, Rendering und Replay verantwortet. Das Backend ist ein einzelner
+Node.js-Prozess, der sowohl die Express-\ac{rest}-Routen als auch den Socket.IO-Server am
+selben HTTP-Server bereitstellt. Persistenz erfolgt über eine MongoDB-Instanz, die über
+Mongoose~\cite{mongoose} angesprochen wird.
+
+\begin{figure}[h]
+  \centering
+  \begin{tikzpicture}[
+    font=\footnotesize,
+    c/.style={draw, rounded corners, align=center, minimum width=50mm,
+      minimum height=7mm, fill=black!6, inner sep=2pt},
+    >={Stealth[]}]
+    \node[c] (spa) {Vue~3 SPA\\\scriptsize Pinia, Vue Router, Socket.IO-Client};
+    \node[c, below=8mm of spa] (engine) {PixiJS-Spielengine\\\scriptsize Physik, Rendering, Replay};
+    \begin{scope}[on background layer]
+      \node[draw, dashed, rounded corners, fit=(spa)(engine),
+        label={[font=\footnotesize\bfseries]above:Browser}, inner sep=3mm] (browser) {};
+    \end{scope}
+    \node[c, below=12mm of engine] (backend)
+      {Backend (Node.js)\\\scriptsize Express-REST-API + Socket.IO-Server (ein HTTP-Server)};
+    \node[c, below=9mm of backend] (db)
+      {MongoDB\\\scriptsize Accounts, Maps, Matches, Passkey-Credentials};
+    \draw[->] (spa) -- (engine) node[midway,right=1pt]{\scriptsize instanziiert};
+    \draw[<->] (browser.south) -- (backend.north)
+      node[midway,right=1pt,align=left]{\scriptsize HTTPS (REST) /\\\scriptsize Socket.IO};
+    \draw[<->] (backend) -- (db) node[midway,right=1pt]{\scriptsize Mongoose / TCP};
+  \end{tikzpicture}
+  \caption{C4-Container-Diagramm (Level~2): Browser-Bundle aus \ac{spa} und Spielengine, ein
+    Node.js-Prozess für \ac{rest} und Socket.IO, MongoDB zur Persistenz.}
+  \label{fig:container}
+\end{figure}
+
+Die Aufteilung zwischen \ac{rest} und Socket.IO ist bewusst gewählt: \ac{rest} deckt
+zustandsloses \ac{crud} ab (Auth, Maps, Matches, Bestenliste, Statistiken, Lobby-Metadaten),
+während der Socket.IO-Kanal den flüchtigen Lobby- und Match-Zustand (Beitritt,
+Rollenverteilung, Replay-Übertragung, Live-Spectator-Frames, Restart-Votes) sowie die
+Ranked-Matchmaking-Warteschlange trägt. Lobby- und Queue-Zustand werden \emph{in-memory} im
+Backend gehalten (\texttt{services/lobby-state.ts}) und bewusst nicht in MongoDB
+persistiert, weil sie kurzlebig sind und keine Wiederherstellungsanforderung über
+Server-Neustarts hinweg besteht.
+
+% ======================================================================
+
+\section{Architektur und Komponenten}
+
+\subsection{Backend (Node.js, Express, Socket.IO)}
+
+Das Backend startet in \texttt{src/index.ts}: Es baut die Express-Anwendung über
+\texttt{createApp()} auf, hängt den Socket.IO-Server an denselben Node-\texttt{http.Server}
+und verbindet sich zu MongoDB. \texttt{src/app.ts} montiert acht Router unter
+\texttt{/api/*}: \texttt{auth}, \texttt{auth/totp}, \texttt{auth/passkey},
+\texttt{matches}, \texttt{leaderboard}, \texttt{stats}, \texttt{lobby} und \texttt{maps}.
+Vor den Routern liegt eine gehärtete Middleware-Kette: Helmet~\cite{helmet} setzt
+Standard-Sicherheits-Header, \texttt{cors} ist auf \texttt{FRONTEND\_URL} mit
+\texttt{credentials} beschränkt, \texttt{express.json} begrenzt den Request-Body auf 1\,MB,
+und ein \texttt{express-rate-limit}~\cite{expressratelimit} (zwanzig Anfragen pro
+15-Minuten-Fenster) drosselt die Auth-Routen.
+Geschützte Routen durchlaufen die \texttt{requireAuth}-Middleware, die das \ac{jwt} aus
+dem \texttt{httpOnly}-Cookie verifiziert. Die Lobby-Route ist absichtlich \emph{nicht}
+geschützt: Lobby-Erstellung und -Auflistung sind öffentlich, damit Gäste ohne
+Account-Registrierung an einem Match teilnehmen können.
+
+Die Echtzeit-Logik ist auf zwei Socket.IO-Handler aufgeteilt. \texttt{socket/lobbyHandler.ts}
+implementiert den lobbyinternen Ablauf (\texttt{join-lobby}, \texttt{player-ready},
+\texttt{match-start}, Replay-Relay, Live-Frames, Restart-Votes, 10-Sekunden-Toleranzfenster
+bei Verbindungsabbruch). \texttt{socket/rankedHandler.ts} implementiert die
+Ranked-Warteschlange (\texttt{join-ranked-queue}, \texttt{leave-ranked-queue}); jeder
+einreihende Socket wird über \texttt{socket-auth.ts} gegen das im Handshake mitgegebene
+\ac{jwt}-Cookie authentifiziert, und ein periodischer Tick leert die Queue mittels einer
+reinen \texttt{findMatch()}-Funktion in \texttt{services/matchmaking.ts}.
+
+Der Matchmaking-Kern ist bewusst seiteneffektfrei: Er nimmt Queue, aktuelle Zeit und ein
+\texttt{haveRecentlyPlayed}-Prädikat entgegen und liefert das nächste zu matchende Paar
+(oder \texttt{null}) zurück. Die Auswahlregel bevorzugt ein Spielerpaar, das in den letzten
+drei Spielen \emph{nicht} gegeneinander angetreten ist; existiert kein solches Paar, fällt
+sie nur dann auf ein Rematch zurück, wenn der länger wartende Spieler mindestens zwei
+Minuten in der Warteschlange steht. Da die Funktion nur von ihren Argumenten abhängt, ist
+sie vollständig durch deterministische Unit-Tests abgedeckt.
+
+\subsection{Frontend-SPA (Vue.js + Pinia)}
+
+Das Frontend ist eine Vue~3~\cite{vue}-\ac{spa}, gebündelt von Vite~\cite{vite}. Das Routing
+übernimmt \texttt{vue-router} (\texttt{src/router/index.ts}), und ein Route-Guard leitet
+nicht authentifizierte Nutzer von geschützten Routen (\texttt{/editor},
+\texttt{/playtest}, \texttt{/account}, \texttt{/history}) weiter. Querschnittsstand wird in
+zwei Pinia~\cite{pinia}-Stores gehalten: \texttt{stores/auth.ts} steuert die
+\ac{rest}-Aufrufe gegen \texttt{/api/auth} und \texttt{/api/stats}; \texttt{stores/lobby.ts}
+besitzt den Socket.IO-Client und exponiert typisierte Emit-/Wait-Methoden für jedes
+Protokoll-Ereignis.
+
+Der Pinia-Lobby-Store implementiert einen kleinen \texttt{makeChannel<T>()}-Helfer nach
+Queue-or-Callback-Muster: Ist das erwartete Socket-Ereignis bereits eingetroffen, wird die
+Nutzlast sofort zurückgegeben; andernfalls löst die nächste Ereignisauslieferung den
+wartenden Konsumenten auf. Dies eliminiert zeitabhängige Bugs aus der sequentiellen
+Spielschleife (z.\,B.\ \texttt{waitForAttackerReplay()}) ohne künstliche Verzögerungen.
+
+\subsection{Spielengine (PixiJS)}
+
+\texttt{GameEngine.ts} ist der Orchestrator. Sie erzeugt die
+PixiJS~\cite{pixijs}-\texttt{Application}, wählt je Phase eine Szene
+(\texttt{AttackerScene}, \texttt{DefenderScene}, \texttt{SpectatorScene} sowie eine passive
+\texttt{ReplayScene} für die Wiedergabe am Matchende) und blendet
+\texttt{CountdownOverlay} sowie \texttt{WinScreen} ein. Ein match-weiter
+\texttt{LivesState}-Pool (Default: drei Leben) wird ausschließlich in \texttt{AttackerScene}
+dekrementiert: Der Geist des Defenders ist per Design immun, und die Leben werden über einen
+typisierten \texttt{onHudUpdate}-Callback an die Vue-HUD-Overlays propagiert
+(\texttt{LivesHUD}, \texttt{WeaponHUD}, \texttt{RoundProgressHUD},
+\texttt{PhaseTimerHUD}).
+
+Die Physik ist in \texttt{physics/Movement.ts} als einzige reine Funktion
+\texttt{applyMovement(state, input, dt, isSolid, isPlatform)} implementiert. Sie liefert pro
+Frame einen neuen \texttt{MovementState} zurück und mutiert ihre Eingaben nie. Wichtige
+Konstanten stammen aus \texttt{game/types.ts}: horizontale Geschwindigkeit 200~px/s,
+Gravitation 1200~px/s$^2$, Sprunghöhe von 2,5~Kacheln (mit einem $\sqrt{1{,}5}$-fachen
+Boost-Doppelsprung), Dash 600~px/s für 0,2~s bei 1,5~s Abklingzeit sowie ein
+60-Sekunden-Zeitlimit für den Attacker. Die Kollisionsauflösung ist kachelbasiertes
+\ac{aabb}, wobei die Y-Achse vor der X-Achse aufgelöst wird, um Eck-Clipping bei hoher
+Geschwindigkeit zu vermeiden. Da die Physikfunktion rein ist, ist der Replay-Determinismus
+eine strukturelle Eigenschaft: Das Abspielen aufgezeichneter Frames in beliebiger Szene
+ergibt pixelidentische Positionen ohne explizite Synchronisation. Ein Sturz durch eine
+Bodenlücke wird vom ebenfalls reinen Prädikat \texttt{hasFallenIntoVoid} erkannt; er kostet
+ein Leben und setzt den Attacker an den Start zurück bzw.\ beendet die Runde beim letzten
+Leben, statt den Lauf bis zum Timer-Ablauf weiterzuführen.
+
+Die Defender-Module (\texttt{game/defender/}) stellen die drei Waffenarten bereit: 500~px/s
+schnelle Richtungspfeile (fünf pro Phase), statische Stachelfallen sowie vertikal
+oszillierende, Thwomp-artige Blocker (je zwei pro Phase). Ein Platzierungsmodul führt die
+gesamte Eingabezeit-Validierung (Kacheltyp, Munition, Überlappung) durch und steuert das
+Cursor-Vorschau-Overlay.
+
+Sound ist in \texttt{utils/sound-manager.ts} zentralisiert: \ac{sfx} nutzen vordekodierte
+\texttt{AudioBuffer}-Knoten über die Web-Audio-\ac{api}~\cite{webaudioapi} (geringe
+Latenz nach dem Vorladen), Hintergrundmusik bleibt \texttt{HTMLAudioElement}-basiert. Die
+Wiedergabe ist durch ein \texttt{hasHadUserInteraction}-Flag abgesichert, da Browser
+Autoplay vor der ersten Nutzergeste blockieren.
+
+\subsection{Map-Editor}
+
+Der Editor ist ein isolierter Modul-Cluster unter \texttt{game/editor/}, der
+Raster-Rendering, Kachelmalerei mit variabler Pinselgröße, Entwurfsvalidierung (genau ein
+Start, genau ein Ziel, Erreichbarkeit), Serialisierung gemäß Backend-Map-Schema und
+In-Place-Playtests bündelt. Die Views \texttt{EditorView.vue} und \texttt{PlaytestView.vue}
+liegen hinter dem \texttt{requireAuth}-Route-Guard.
+
+% ======================================================================
+
+\section{Datenmodell und Persistenz}
+
+Die Persistenz nutzt Mongoose~\cite{mongoose}-Schemata über MongoDB~\cite{mongodb}. Die Wahl
+einer Dokumentendatenbank weicht bewusst von der relationalen Planung des Konzeptpapiers ab:
+Die zentralen Entitäten sind selbst-enthalten und werden stets als Ganzes gelesen oder
+geschrieben (eine Map mit ihrem variabel langen Kachel-Array, ein Match-Ergebnis mit seinen
+Zählern, ein Account mit eingebetteten Auth-Faktoren), sodass kaum Join-Bedarf besteht. Das
+schemaflexible Dokumentmodell erlaubt zudem, neue Felder (etwa zusätzliche Rating-Werte oder
+Passkey-Transports) ohne Migration zu ergänzen, und Mongoose hält Modell und TypeScript-Typen
+im selben Stack nah beieinander. Vier Collections sind definiert.
+
+\paragraph{User} (\texttt{models/User.ts}) speichert die Account-Felder (\texttt{email},
+eindeutiger \texttt{username} eingeschränkt auf \texttt{[a-zA-Z0-9\_-]\{3,20\}},
+bcrypt-gehashtes \texttt{passwordHash}), das optionale \ac{totp}-Geheimnis und das
+Enabled-Flag, ein transientes \texttt{currentChallenge}-Feld für WebAuthn-Zeremonien sowie
+vier Rating-Felder (\texttt{attackerElo}, \texttt{defenderElo},
+\texttt{attackerMatchesPlayed}, \texttt{defenderMatchesPlayed}). Elo-Werte starten bei
+1000.
+
+\paragraph{Match} (\texttt{models/Match.ts}) schreibt ein Dokument pro \emph{teilnehmendem}
+Spieler (nicht pro Spiel), sodass ein 1-vs-1-Spiel zwei Dokumente erzeugt. Felder sind
+\texttt{mapId}, \texttt{mode} (\texttt{local}/\texttt{online}/\texttt{single}),
+\texttt{roundsPlayed}, \texttt{roundsWonAttacker}/\texttt{Defender}, \texttt{result},
+\texttt{durationSeconds}, ein \texttt{flagged}-Boolean (wird gesetzt, wenn die Dauer
+unplausibel kurz oder die Rundenzahl unmöglich ist), ein \texttt{isRanked}-Flag und eine
+optionale \texttt{lobbyId}. Ein partieller Unique-Index auf \texttt{\{userId, lobbyId\}}
+verhindert, dass derselbe Spieler dasselbe Online-Match doppelt einreicht, erlaubt aber
+gleichzeitig viele lokale Matches ohne Lobby-ID.
+
+\paragraph{Map} (\texttt{models/Map.ts}) speichert Titel, optionale \texttt{creatorId},
+Gitterdimensionen und ein flaches Kachel-Array. Das Schema erzwingt ein nicht-leeres
+\texttt{tiles}-Array und begrenzt den Titel auf 100~Zeichen.
+
+\paragraph{PasskeyCredential} (\texttt{models/PasskeyCredential.ts}) speichert einen für
+einen Nutzer registrierten Passkey: eine eindeutige \texttt{credentialID}, den binären
+\texttt{credentialPublicKey}, den WebAuthn-Signatur-Zähler und die
+Transports-Liste. Das \texttt{userId}-Feld hat einen Index für die nutzerspezifische
+Auflistung in der Account-Sicht.
+
+Lobby- und Ranked-Queue-Zustand werden bewusst \emph{nicht} persistiert; sie leben in
+JavaScript-\texttt{Map}- und \texttt{Array}-Strukturen in
+\texttt{services/lobby-state.ts}. Lobbies werden fünf Sekunden nach \texttt{match-start}
+gelöscht (um späten Ereignissen Zeit zur Auslieferung zu geben), und Einträge im
+Ranked-Lobby-Register laufen nach zwei Stunden ab. Pro Nutzer werden die letzten Gegner in
+einem begrenzten Fenster von drei Einträgen geführt. Dies ist ein bewusster Kompromiss:
+Ein Backend-Neustart verliert alle offenen Lobbies, doch die Daten haben über ein Match
+hinaus keinen Wert; gleichzeitig vermeidet das Vorgehen Datenbanklast und
+Konsistenzkomplexität.
+
+% ======================================================================
+
+\section{Schnittstellen und Kommunikation}
+
+\subsection{REST-API}
+
+Die \ac{rest}-Oberfläche ist JSON über HTTP und verwendet die üblichen Statuscodes
+(200, 201, 400, 401, 404, 409, 500). Alle authentifizierten Endpunkte erwarten das beim
+Login gesetzte \ac{jwt}-Cookie; nicht authentifizierte Endpunkte (Lobby-\ac{crud},
+Bestenliste, öffentliche Maps) tun das nicht. Ausgewählte Endpunkte fasst
+Tabelle~\ref{tab:rest} zusammen.
+
+\begin{table}[h]
+  \caption{Ausgewählte \ac{rest}-Endpunkte. Ein Stern (*) kennzeichnet eine Endpunkt-Gruppe
+    mit mehreren HTTP-Methoden (z.\,B.\ GET/POST/DELETE).}
+  \label{tab:rest}
+  \centering
+  \footnotesize
+  \begin{tabular}{lll}
+    \hline
+    \textbf{Methode} & \textbf{Pfad} & \textbf{Zweck} \\
+    \hline
+    POST & \texttt{/api/auth/register}        & Account anlegen \\
+    POST & \texttt{/api/auth/login}           & \ac{jwt}-Cookie setzen / \ac{totp} starten \\
+    POST & \texttt{/api/auth/logout}          & Cookies löschen \\
+    *    & \texttt{/api/auth/totp/*}          & \ac{totp} einrichten, prüfen, deaktivieren \\
+    *    & \texttt{/api/auth/passkey/*}       & WebAuthn-Registrierung \& -Login \\
+    POST & \texttt{/api/matches}              & Match-Ergebnis einreichen (auth) \\
+    GET  & \texttt{/api/matches/me}           & paginierte Match-Historie (auth) \\
+    GET  & \texttt{/api/leaderboard}          & Rangliste, filterbar nach Rolle/Map/Modus \\
+    GET  & \texttt{/api/stats/me}             & eigene \{Siege, Niederlagen, Siegquote, Ränge\} \\
+    *    & \texttt{/api/maps}                 & \ac{crud} für Nutzer-Maps \\
+    POST & \texttt{/api/lobby}                & Lobby anlegen (öffentlich/privat) \\
+    GET  & \texttt{/api/lobby[/:id]}          & Lobbies auflisten / einsehen \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\subsection{Socket.IO-Protokoll}
+
+Der Socket.IO-Server nutzt 6-stellige alphanumerische Lobby-Codes als Raum-Identifikatoren
+und ist am selben HTTP-Server wie Express montiert. Der Match-Ablauf
+(Abb.~\ref{fig:match}) ist eine strikte Sequenz aus Attacker-Lauf~$\to$~Replay-Relay~$\to$
+~Defender-Platzierung~$\to$~Ergebnis-Relay, mit Live-Spectator-Frames bei $\sim$20\,fps
+während der aktiven Hälfte. Die Relay-Strategie unterscheidet \texttt{io.to(room)}
+(Broadcast an alle im Raum, verwendet für Lobby-Updates, Match-Start, Restart) von
+\texttt{socket.to(room)} (Relay ohne Sender, verwendet für Replay-Übertragung, Live-Frames,
+Live-Shots, Game-Over), um zu verhindern, dass Clients ihre eigenen Emissionen verarbeiten.
+
+\begin{figure}[h]
+  \centering
+  \begin{tikzpicture}[
+    font=\scriptsize, >={Stealth[]}, yscale=0.86,
+    msg/.style={->, thick},
+    relay/.style={->, thick, densely dashed}]
+    \node[draw, fill=black!6, minimum width=14mm] (A) at (0,0) {Attacker};
+    \node[draw, fill=black!6, minimum width=14mm] (S) at (3.4,0) {Server};
+    \node[draw, fill=black!6, minimum width=14mm] (D) at (6.8,0) {Defender};
+    \foreach \n in {A,S,D}{\draw[densely dotted] (\n.south) -- ++(0,-6.3);}
+    \def\ax{0}\def\sx{3.4}\def\dx{6.8}
+    \draw[msg]   (\ax,-0.65) -- (\sx,-0.65) node[midway,above]{game:map-selected};
+    \draw[msg]   (\sx,-1.15) -- (\dx,-1.15) node[midway,above]{game:start (Broadcast)};
+    \draw[msg]   (\ax,-1.70) -- (\sx,-1.70) node[midway,above]{game:live-frame ($\sim$50\,ms)};
+    \draw[relay] (\sx,-2.15) -- (\dx,-2.15) node[midway,above]{relay};
+    \draw[msg]   (\ax,-2.70) -- (\sx,-2.70) node[midway,above]{game:attacker-replay};
+    \draw[relay] (\sx,-3.15) -- (\dx,-3.15) node[midway,above]{relay (ohne Sender)};
+    \node[draw, fill=black!12, rounded corners, inner sep=2pt] at (\sx,-3.7) {Rollenwechsel};
+    \draw[msg]   (\dx,-4.25) -- (\sx,-4.25) node[midway,above]{live-frame / live-shot};
+    \draw[relay] (\sx,-4.70) -- (\ax,-4.70) node[midway,above]{relay};
+    \draw[msg]   (\dx,-5.25) -- (\sx,-5.25) node[midway,above]{game:defender-replay};
+    \draw[relay] (\sx,-5.70) -- (\ax,-5.70) node[midway,above]{relay};
+    \draw[msg]   (\sx,-6.15) -- (\ax,-6.15) node[midway,above]{game:over (bei Sieg)};
+  \end{tikzpicture}
+  \caption{UML-Sequenzdiagramm einer Runde. Durchgezogene Pfeile sind Client-Emissionen,
+    gestrichelte das senderlose Server-Relay (\texttt{socket.to(room)}); Live-Frames sendet
+    nur der aktive Spieler, der inaktive rendert sie in \texttt{SpectatorScene}.}
+  \label{fig:match}
+\end{figure}
+
+Der Lobby-Beitritt ist durch eine exakte Formatprüfung des Lobby-Codes abgesichert
+(\texttt{/\^{}[A-Z0-9]\{6\}\$/}) und bei privaten Räumen zusätzlich durch einen
+konstantzeit-fähigen SHA-256-Vergleich des gelieferten Passworts mit dem hinterlegten
+Wert, sodass weder Länge noch zeichenweise Übereinstimmung über das Antwort-Timing
+durchsickert. Ein 10-sekündiges Toleranzfenster bei Verbindungsabbruch fängt kurze
+Netzaussetzer ab, bevor der Gegner benachrichtigt wird.
+
+\subsection{Validierung und Fehlerbehandlung}
+
+Die serverseitige Validierung ist die Vertrauensgrenze. \texttt{POST /api/matches} akzeptiert
+die Ergebnis-Nutzlast nur, wenn Modus, Ergebnis und Feldtypen gültig sind; Dauern unter
+fünf Sekunden oder unmögliche Rundenzahlen werden mit \texttt{flagged: true} persistiert
+und fließen weder in die Bestenliste noch in das Elo-Update ein. Das \texttt{isRanked}-Flag
+wird nur akzeptiert, wenn die gelieferte \texttt{lobby\_id} im In-Memory-Set
+\texttt{rankedLobbyIds} steht, das der Ranked-Matchmaker selbst befüllt; so können Clients
+keine Ranked-Einreichungen fälschen.
+
+\subsection{Ranking}
+
+\texttt{services/elo.ts} implementiert ein Elo-artiges Update. Aus der aktuellen Bewertung
+$R$ und einer fixen Baseline-Gegner-Bewertung $R_0 = 1000$ (für lokales/Einzelspieler-Spiel)
+ergibt sich die erwartete Punktausbeute $E$ und daraus die neue Bewertung $R'$:
+\begin{equation}
+  E = \frac{1}{1 + 10^{(R_0 - R)/400}}, \qquad
+  R' = R + K\,(S - E),
+  \label{eq:elo}
+\end{equation}
+wobei $S \in \{0,1\}$ das tatsächliche Ergebnis ist und der K-Faktor mit der Erfahrung sinkt
+($K = 40$ für die ersten 20 Spiele, $20$ bis 100, danach $10$). Die Bestenliste aggregiert
+mit einer Bayes-geglätteten Siegquote, die einen Prior von $n_0 = 20$ Spielen bei
+$p_0 = 0{,}5$ ansetzt, um Newcomer mit geringem Spielvolumen von der Spitze fernzuhalten:
+\begin{equation}
+  \widehat{p} = \frac{n_0\,p_0 + w}{n_0 + n},
+  \label{eq:bayes}
+\end{equation}
+mit $w$ Siegen aus $n$ Spielen. Die rollenspezifische Bestenliste sortiert nach
+\texttt{attackerElo} bzw.\ \texttt{defenderElo}; die Gesamtsicht sortiert nach Gesamtsiegen.
+
+% ======================================================================
+
+\section{Deployment und Laufzeitsicht}
+
+Die Anwendung wird als drei Docker~\cite{docker}-Services in einer einzigen
+\texttt{docker-compose.yml} ausgeliefert. \texttt{mongo} startet das offizielle
+MongoDB~8-Image mit benanntem Volume zur Persistenz. \texttt{backend} ist ein
+mehrstufiges Node.js~22-Image mit einem \texttt{dev}-Stage, das \texttt{tsx watch} für
+Hot-Reload startet, und einem \texttt{prod}-Stage, das das kompilierte
+\texttt{dist/index.js} ausführt. \texttt{frontend} ist ein mehrstufiges Image, dessen
+\texttt{dev}-Stage den Vite-Dev-Server startet und dessen \texttt{prod}-Stage die
+\ac{spa} baut und über Nginx~\cite{nginx} ausliefert (mit der eingecheckten
+\texttt{nginx.conf}). Die Compose-Datei mountet die Host-\texttt{src}-Verzeichnisse in der
+Entwicklung in die Container, damit Vite-\ac{hmr} und \texttt{tsx watch} Bearbeitungen ohne
+Rebuilds aufnehmen.
+
+Ein einziger Befehl startet den gesamten Stack:
+
+\begin{verbatim}
+docker compose up --build
+\end{verbatim}
+
+Die Laufzeitkonfiguration erfolgt über Umgebungsvariablen. Das Backend liest
+\texttt{MONGODB\_URI}, \texttt{JWT\_SECRET} und \texttt{FRONTEND\_URL} (für die
+CORS-Middleware), sodass dasselbe Image lokal gegen einen Mongo-Container oder ein
+verwaltetes Cluster zeigen kann. Vorgesehenes Zieldeployment ist AWS~\cite{aws}; das von
+Nginx ausgelieferte Frontend-Image und das eigenständige Node.js-Backend-Image eignen sich
+ohne weitere Änderungen für ein ECS- oder VM-basiertes Deployment. Eine dauerhafte
+öffentliche Cloud-Instanz ist im Rahmen des Modulprojekts nicht betrieben worden; die
+Deployment-Artefakte sind jedoch vollständig und reproduzierbar.
+
+\subsection{CI/CD-Pipeline}
+
+Die Qualitätssicherung ist als \ac{ci}-Pipeline in GitHub Actions~\cite{githubactions}
+umgesetzt (\texttt{.github/workflows/}). Der Workflow \texttt{ci.yml} läuft bei jedem Push
+und Pull-Request und besteht aus parallelen Jobs in drei Stufen: \emph{(1)~Lint und
+Typecheck} (ESLint plus \texttt{vue-tsc}/\texttt{tsc --noEmit} je Subprojekt),
+\emph{(2)~Unit-Tests mit Coverage} (Vitest bzw.\ Jest, Coverage-Report als Artefakt) sowie
+\emph{(3)~Docker-Build und -Push}: Nur auf \texttt{main} und \texttt{develop} und erst nach
+grünem Lint und grünen Tests werden die \texttt{prod}-Images für Frontend und Backend gebaut
+und in die GitHub Container Registry (\texttt{ghcr.io}) mit den Tags \texttt{sha-<hash>},
+Branch-Name und (auf \texttt{main}) \texttt{latest} gepusht. Ein separater Workflow
+\texttt{e2e.yml} startet auf \texttt{main} den vollständigen Stack via \texttt{docker compose
+up} und führt die Playwright-E2E-Tests gegen die laufende Anwendung aus.
+
+% ======================================================================
+
+\section{Qualitätsmerkmale und Architekturentscheidungen}
+
+\subsection{Replay-Determinismus durch reine Funktionen}
+
+Die Entscheidung, Physik, Replay und Waffenplatzierung als reine Funktionen auszudrücken,
+ist die tragendste im Projekt. Da \texttt{applyMovement} nur von seinen Eingaben abhängt,
+entsteht dieselbe Frame-Trajektorie in \texttt{AttackerScene} (Live-Aufzeichnung),
+\texttt{DefenderScene} (Geist-Wiedergabe) und \texttt{SpectatorScene} (Live-Frame-Stream)
+ganz ohne Synchronisation zwischen den dreien. Replay-Genauigkeit ist deshalb kein
+Laufzeit-Anliegen, das laufend überwacht werden müsste, sondern eine strukturelle
+Eigenschaft des Designs. Frühe Prototypen mit gemeinsamem, veränderlichem Zustand
+erzeugten kleine Gleitkomma-Drift zwischen Aufnahme und Wiedergabe; diese verschwand, sobald
+die Funktionssignatur entsprechend verengt wurde.
+
+\subsection{REST- und Socket.IO-Aufteilung}
+
+\ac{rest} und Socket.IO teilen sich einen HTTP-Server und Prozess, aber keinen Speicher:
+\ac{rest} persistiert über Mongoose, der Socket.IO-Zustand bleibt in-memory. Das
+Persistieren halbfertiger Lobbies fügte Konsistenzkomplexität ohne Nutzerwert hinzu; die
+Kehrseite ist, dass horizontale Skalierung den In-Memory-Zustand in einen geteilten Store
+(z.\,B.\ Redis) auslagern müsste. Bis dahin setzt das Deployment eine einzelne
+Backend-Instanz voraus -- dokumentiert in \texttt{services/lobby-state.ts}.
+
+\subsection{Sicherheits-Posture}
+
+Passwörter werden vor der Speicherung mit bcrypt~\cite{bcrypt} (10~Runden) gehasht und nie
+protokolliert. Authentifizierungstoken sind \acp{jwt}~\cite{rfc7519}, die mit einem
+Server-Geheimnis signiert und in \texttt{httpOnly}-Cookies abgelegt werden -- nie in
+\texttt{localStorage} --, sodass sie
+clientseitigen Skripten und damit XSS nicht zugänglich sind. Das \texttt{JWT\_SECRET} wird
+beim Start erzwungen (\texttt{utils/jwt-secret.ts}): Fehlt es, bricht der Prozess sofort ab,
+statt auf ein unsicheres Default zurückzufallen. \ac{totp} bietet einen optionalen zweiten
+Faktor via \texttt{otplib}~\cite{otplib}; WebAuthn-Passkeys~\cite{webauthn}\cite{simplewebauthn} bieten
+eine phishing-resistente passwortlose Alternative.
+
+Ergänzt wird dies durch die gehärtete Express-Middleware-Kette (Helmet, auf
+\texttt{FRONTEND\_URL} eingeschränkte CORS-Origin, 1\,MB-Body-Limit, Rate-Limiting). Jede
+schreibende Route validiert Typ und Wertebereich ihrer Eingaben explizit (etwa
+Map-Dimensionen $\leq$200 und ganzzahlige Kachelwerte 0--255); da Felder vor dem
+Datenbankzugriff auf primitive Typen geprüft werden, lassen sich keine
+NoSQL-Operator-Objekte einschleusen. Private Lobby-Passwörter werden in konstanter Zeit
+über \texttt{timingSafeEqual} auf SHA-256-Digests verglichen, Spielernamen beim
+Lobby-Beitritt auf 30~Zeichen gekürzt, und jedes relayte \texttt{game:*}-Ereignis durch
+eine \texttt{inRoom()}-Prüfung abgesichert, sodass ein Socket nur an Räume sendet, denen er
+beigetreten ist. Auch der Socket.IO-Server akzeptiert ausschließlich die konfigurierte
+\texttt{FRONTEND\_URL}-Origin statt eines Wildcards. Ranked-Einreichungen werden gegen ein
+In-Memory-Register vom Server emittierter Lobby-IDs gegengeprüft. Die serverseitige
+Validierung -- nicht clientseitige Prüfungen -- bleibt die Vertrauensgrenze für alle
+Schreibzugriffe.
+
+\subsection{Kompromisse und ehrliche Einschränkungen}
+
+Das System ist absichtlich auf eine einzige Backend-Instanz ausgelegt; es gibt keinen
+automatischen Reconnect, lediglich ein 10-sekündiges Toleranzfenster, nach dem der Gegner
+über den Verbindungsabbruch informiert wird. Der Sieg des Defenders wird vom
+Attacker-Client erkannt (die Leben erreichen null), weil der Geist bewusst immun gegen Waffen
+ist. Diagonales Tile-Eck-Clipping bei sehr hoher horizontaler Geschwindigkeit ist ein
+bekannter Sonderfall der Y-vor-X-Auflösungsreihenfolge. Keine dieser Einschränkungen ist für den
+implementierten Umfang blockierend, müsste aber für ein öffentliches Deployment adressiert
+werden.
+
+% ======================================================================
+
+\section{Test und Wartbarkeit}
+
+\subsection{Frameworks und Coverage}
+
+Das Projekt folgt testgetriebener Entwicklung. Das Frontend nutzt Vitest~\cite{vitest} mit
+\texttt{@vue/test-utils} und \texttt{jsdom} für Unit-Tests sowie
+Playwright~\cite{playwright} für End-to-End-Tests. Das Backend nutzt Jest~\cite{jest} mit
+\texttt{ts-jest}, \texttt{supertest} für HTTP-nahe Route-Tests und
+\texttt{mongodb-memory-server}, damit Route-Tests gegen ein isoliertes In-Memory-MongoDB
+laufen, ohne eine reale Datenbank zu berühren. Beide Subprojekte konfigurieren eine
+Branch-Coverage-Schwelle von 50\,\%, in CI durchgesetzt:
+
+\begin{verbatim}
+// vite.config.ts
+coverage: { provider: 'v8', thresholds: { branches: 50 } }
+
+// jest.config.ts
+coverageThreshold: { global: { branches: 50 } }
+\end{verbatim}
+
+Zum Zeitpunkt der Erstellung enthält das Repository 61 Frontend-Unit-Spec-Dateien (unter
+\texttt{tests/unit/}) mit 676 Tests und zwei Playwright-E2E-Specs (\texttt{tests/e2e/}) sowie
+19 Backend-Spec-Dateien mit 265 Tests; sie decken Physik, Szenen, Effekte, Defender-Module,
+Editor-Serialisierung, Eingabevalidierung, alle \ac{rest}-Routen, beide Socket.IO-Handler,
+den Matchmaking-Kern und die Elo-Mathematik ab. Eine lokale Coverage-Messung der
+Backend-Suite ergibt rund 80\,\% Branch- und 85\,\% Statement-Coverage und liegt damit
+deutlich über der durchgesetzten 50-\%-Schwelle.
+
+\subsection{Tooling und Konventionen}
+
+Beide Subprojekte sind TypeScript~\cite{typescript} im Strict-Mode, gelintet mit
+ESLint~\cite{eslint} (Flat-Config plus \texttt{typescript-eslint} und
+\texttt{eslint-plugin-vue}). Das Frontend führt zusätzlich \texttt{vue-tsc --noEmit} als
+Teil von \texttt{npm run lint} aus, um Single-File-Komponenten typzuprüfen.
+Conventional-Commits- und ein Branch-Namensschema (\texttt{feature/...}, \texttt{fix/...})
+sind in \texttt{CLAUDE.md} dokumentiert; die C4-Architekturdokumentation in
+\texttt{sys-doc/ARCHITECTURE.md} folgt demselben Modell wie dieser Bericht.
+
+\subsection{Wartbarkeit}
+
+Die Architektur unterstützt die fortgesetzte Teamentwicklung auf drei konkrete Weisen.
+Erstens halten reine Funktionen und per Dependency-Injection übergebene Prädikate
+(\texttt{findMatch}, \texttt{applyMovement}, \texttt{haveRecentlyPlayed}) komplexe
+Verhaltensweisen isoliert testbar. Zweitens ist der In-Memory-Lobby-Zustand hinter einem
+einzigen Modul gekapselt, sodass ein späterer Wechsel auf einen geteilten Store eine
+lokale Änderung bleibt. Drittens fungieren die übergreifenden Pinia-Stores als einzige
+Backend-Grenze in der \ac{spa}, was View-Komponenten frei von Fetch-Logik und
+Socket.IO-Belangen hält.
+
+\subsection{Bedienbarkeit}
+
+Die Bedienbarkeit ist auf die Zielgruppe kurzer Browser-Sitzungen zugeschnitten: Alle
+nutzerseitigen Texte sind deutsch, die Attacker-Phase nutzt ein Tastatur-Schema, und vier
+HUD-Overlays (Leben, Waffenvorrat, Rundenfortschritt, Phasen-Timer) geben durchgehend
+Rückmeldung über den Spielzustand. Ein Countdown-Overlay synchronisiert den Phasenstart, und
+die Audioausgabe wird erst nach der ersten Nutzergeste entsperrt, um die Autoplay-Sperre der
+Browser nicht zu verletzen. Eine systematische Usability-Studie mit den Personas des
+Konzeptpapiers sowie ein touch-fähiges Eingabeschema für Mobilgeräte stehen noch aus.
+
+% ======================================================================
+
+\section{Evaluation}
+\label{sec:eval}
+
+Abschließend werden die vier eingangs formulierten Qualitätsziele gegen die im Prototyp
+vorliegende Evidenz geprüft.
+
+\paragraph{Replay-Determinismus} ist durch die Reinheit von \texttt{applyMovement} strukturell
+gesichert und wird durch die Bewegungs-Specs (\texttt{movement}, \texttt{movement-boost},
+\texttt{movement-void}) abgesichert, die exakte Frame-Ausgaben für gegebene Eingaben
+festschreiben; dieselbe Funktion erzeugt Aufnahme, Geist-Wiedergabe und Spectator-Stream. Ein
+großflächiger Pixel-Differenz-Benchmark über vollständige Läufe wurde nicht durchgeführt -- die
+Eigenschaft ist konstruktiv erzwungen, nicht messtechnisch belegt.
+
+\paragraph{Testbarkeit} ist erreicht: 676 Frontend- und 265 Backend-Tests laufen ohne laufende
+Spielschleife und ohne aktiven Socket, die Backend-Suite erreicht rund 80\,\%
+Branch-Coverage. Die reine, per Dependency-Injection entkoppelte Kernlogik macht dies möglich.
+
+\paragraph{Sicherheit} ist auf mehreren Ebenen umgesetzt (bcrypt, \ac{jwt} in
+\texttt{httpOnly}-Cookies, Start-Erzwingung des Geheimnisses, Helmet, Rate-Limiting,
+Body-Limit, Typ-/Bereichsvalidierung gegen NoSQL-Injection, \texttt{timingSafeEqual},
+Raum-Mitgliedschaftsprüfung, Ranked-Register). Eine externe Sicherheitsprüfung oder ein
+Penetrationstest hat nicht stattgefunden.
+
+\paragraph{Lokale Deploybarkeit} ist verifiziert: Ein einziges \texttt{docker compose up}
+startet den vollständigen Stack; der E2E-Workflow fährt genau diesen Stack in CI hoch und
+testet ihn mit Playwright, was die Ein-Befehl-Inbetriebnahme fortlaufend bestätigt.
+
+Die im Text genannten Leistungswerte -- 60-Hz-Spielschleife, $\sim$20\,fps Spectator-Frames
+(abgeleitet aus dem 50-ms-Sendeintervall) und eine Audiolatenz unter 10\,ms nach Vorladen --
+sind \emph{Entwurfsziele bzw.\ rechnerisch abgeleitete Werte}, keine systematisch
+gemessenen Benchmarks. Eine reproduzierbare Messung von Frame-Zeiten und der
+Socket.IO-Latenz unter Last bleibt ausstehend.
+
+% ======================================================================
+
+\section{Fazit und Ausblick}
+
+DeadLock liefert einen vollständigen browserbasierten asymmetrischen
+Multiplayer-Platformer im Rahmen des WAE-2026SS-Projekts. Das replay-basierte Design
+entkoppelt den Lauf des Attackers erfolgreich von der Reaktionsphase des Defenders und
+erhält damit kompetitive Dynamiken, ohne gleichzeitige Spielerpräsenz zu fordern. Die
+dreistufige \ac{mevn}-Architektur mit eingebetteter PixiJS-Engine, gemeinsamem
+HTTP-Server für \ac{rest} und Socket.IO sowie einem In-Memory-Lobby-Zustand ist
+vollständig containerisiert, über einen einzigen Befehl lokal lauffähig und für ein
+AWS-Deployment vorbereitet. Die Reinheit der Physik-, Replay- und Matchmaking-Kerne macht
+das System ohne laufende Spielschleife testbar und ergibt Replay-Determinismus als
+strukturelle -- nicht durchgesetzte -- Eigenschaft. Die Evaluation
+(Abschnitt~\ref{sec:eval}) bestätigt die vier Qualitätsziele strukturell bzw.\ empirisch;
+offen bleiben allein eine quantitative Performance-Messung und eine Usability-Studie.
+
+Bereiche für künftige Arbeit umfassen: (1) automatische Wiederverbindung bei abgebrochenen
+Socket.IO-Sitzungen; (2) Auslagerung des In-Memory-Lobby- und -Queue-Zustands in einen
+geteilten Store (z.\,B.\ Redis), um horizontale Skalierung zu ermöglichen;
+(3) Community-Bewertungen und eine kuratierte Entdeckungsgalerie für eigene Maps;
+(4) zusätzliche Waffenarten und Umgebungsgefahren zur Erweiterung der Defender-Strategie;
+sowie (5) ein touch-freundliches Steuerungsschema, damit die Attacker-Phase auch auf
+Mobilgeräten nutzbar wird.
+
+% ======================================================================
+
+%%% Previous TechReps
+\nocite{ModA-TR-2023SS-WAE-TeamWeiss-Neunerln}
+\nocite{ModA-TR-2023SS-BDCC-TeamRot-CompVisPipeline}
+\nocite{ModA-TR-2023SS-BDCC-TeamBlau-NauticalNonsense}
+\nocite{ModA-TR-2023SS-BCN-TeamGruen-TorpedoTactics}
+\nocite{ModA-TR-2023SS-BCN-TeamCyan-Stockbird}
+\nocite{ModA-TR-2023SS-BCN-TeamBlau-FancyChess}
+\nocite{ModA-TR-2023WS-SWT-TeamRot-SGDb}
+\nocite{ModA-TR-2023WS-SWT-TeamGruen-OPCUANetzwerk}
+\nocite{ModA-TR-2022SS-WAE-TeamWeiss-WoIstMeinGeld}
+\nocite{ModA-TR-2022SS-BDCC-TeamWeiss-TwitterDash}
+\nocite{ModA-TR-2022SS-BDCC-TeamRot-Reddiment}
+\nocite{ModA-TR-2022SS-BDCC-TeamGruen-ExplosionGuy}
+\nocite{ModA-TR-2022SS-BDCC-TeamCyan-OTHWiki}
+\nocite{ModA-TR-2022WS-SWT-TeamGruen-Graphvio}
+\nocite{ModA-TR-2021SS-WAE-TeamWeiss-CovidDashboard}
+\nocite{ModA-TR-2021SS-WAE-TeamRot-FireForceDefense}
+\nocite{ModA-TR-2021SS-WAE-TeamGruen-MedPlanner}
+
+% ======== References =========
+\sloppy
+\printbibliography[notcategory=selfref]
+
+\end{document}
