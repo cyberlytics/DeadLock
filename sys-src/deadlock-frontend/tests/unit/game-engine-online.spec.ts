@@ -16,7 +16,7 @@ vi.mock('pixi.js', () => ({
 vi.mock('../assets/maps/*.json', () => ({}))
 
 // ---------- capture scene callbacks ----------
-let capturedAttackerOnGoal: ((replay: ReplayData, outcome: 'goal' | 'timeout') => void) | null = null
+let capturedAttackerOnGoal: ((replay: ReplayData) => void) | null = null
 let capturedAttackerOnHit: (() => void) | null = null
 let capturedAttackerTimeLimit: number | null = null
 let capturedAttackerOnLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | null = null
@@ -40,7 +40,7 @@ vi.mock('@/game/scenes/AttackerScene', () => ({
   AttackerScene: vi.fn().mockImplementation(
     (_app: unknown, _map: unknown, _defReplays: unknown,
      _initialLives: unknown, _recordHit: unknown,
-     onGoal: (r: ReplayData, outcome: 'goal' | 'timeout') => void,
+     onGoal: (r: ReplayData) => void,
      onHit: () => void,
      onLiveFrame?: (x: number, y: number, f: 1 | -1) => void,
      onHudUpdate?: (s: unknown) => void,
@@ -129,22 +129,24 @@ describe('GameEngine.runAttackerRound()', () => {
     expect(mockAttackerMount).toHaveBeenCalledOnce()
   })
 
-  it('calls onGoal callback with replay and goal outcome when attacker reaches goal', () => {
+  it('calls onGoal callback with replay when attacker reaches goal', () => {
     const engine = makeEngine()
     const onGoal = vi.fn()
     engine.runAttackerRound([], onGoal, vi.fn())
 
-    capturedAttackerOnGoal!(fakeReplay, 'goal')
-    expect(onGoal).toHaveBeenCalledWith(fakeReplay, 'goal')
+    capturedAttackerOnGoal!(fakeReplay)
+    expect(onGoal).toHaveBeenCalledWith(fakeReplay)
   })
 
-  it('forwards a timeout outcome from the scene to the onGoal callback', () => {
+  it('timeout triggers onFail, not onGoal', () => {
     const engine = makeEngine()
     const onGoal = vi.fn()
-    engine.runAttackerRound([], onGoal, vi.fn())
+    const onFail = vi.fn()
+    engine.runAttackerRound([], onGoal, onFail)
 
-    capturedAttackerOnGoal!(fakeReplay, 'timeout')
-    expect(onGoal).toHaveBeenCalledWith(fakeReplay, 'timeout')
+    capturedAttackerOnHit!()
+    expect(onFail).toHaveBeenCalledOnce()
+    expect(onGoal).not.toHaveBeenCalled()
   })
 
   it('passes the 60s attacker time limit to AttackerScene', () => {
