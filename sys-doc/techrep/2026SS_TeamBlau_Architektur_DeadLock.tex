@@ -372,14 +372,20 @@ vor der ersten Nutzergeste lautlos blockieren.
 
 \subsection{Map-Editor}
 
-Der Editor ist ein isolierter Modul-Cluster unter \texttt{game/editor/}, bestehend aus
-\texttt{editor-grid.ts} (Hintergrund-Raster-Rendering), \texttt{editor-paint.ts}
-(Kachelmalerei mit Pinselgröße), \texttt{editor-validation.ts} (genau ein Start, genau ein
-Ziel, Erreichbarkeit), \texttt{editor-serial.ts} (Serialisierung gemäß Backend-Map-Schema),
-\texttt{editor-toolbar.ts} (Kachelauswahl und Pinsel) sowie \texttt{editor-playtest.ts}
-(In-Place-Testläufe des aktuellen Entwurfs). Die zugehörigen Views
-\texttt{EditorView.vue} und \texttt{PlaytestView.vue} liegen hinter dem
-\texttt{requireAuth}-Route-Guard.
+Der Editor ist ein isolierter Modul-Cluster unter \texttt{game/editor/} mit bewusst schmaler
+Oberfläche: einem Raster-Modell (Kacheltypen sowie Pixel-zu-Zelle-Abbildung), einem Mal-Modul,
+einer Toolbar, einer Validierung, einer Serialisierung und einem Playtest-Gate. Autoren malen
+auf ein Kachelraster aus einer kleinen Palette --- feste Blöcke, Einweg-Plattformen sowie je
+ein Start und ein Ziel ---, wählbar über die Toolbar oder per Zifferntasten, dazu ein Radierer.
+Start und Ziel sind Singletons: Das Setzen eines neuen entfernt das vorherige, sodass ein
+Entwurf nie mehr als eines von beiden enthält. Ein Entwurf ist nur gültig, wenn er einen
+nicht-leeren Namen sowie genau einen Start und genau ein Ziel trägt. Vor dem Speichern muss eine
+Karte zusätzlich einen In-Place-\emph{Playtest} bestehen: Der Autor muss einen echten Durchlauf
+des aktuellen Entwurfs abschließen, was dessen Lösbarkeit belegt; jede spätere Änderung am
+Raster verwirft dieses Ergebnis und erzwingt einen erneuten Test. Beim Speichern wird das Raster
+in das versionierte Backend-Map-Schema serialisiert (dieselbe Umwandlung erzeugt auch die
+In-Engine-\texttt{TileMapData}, auf der der Playtest läuft). Die Views \texttt{EditorView.vue}
+und \texttt{PlaytestView.vue} liegen hinter dem \texttt{requireAuth}-Route-Guard.
 
 % ======================================================================
 
