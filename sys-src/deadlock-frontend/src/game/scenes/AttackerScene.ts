@@ -9,7 +9,6 @@ import type {
   ArrowPlacement,
   TrapPlacement,
   ObstaclePlacement,
-  AttackerRoundOutcome,
   EffectEvent,
 } from '../types'
 import { createPhaseTimer, tickPhaseTimer, displaySeconds } from '../attacker/phase-timer'
@@ -89,7 +88,7 @@ export class AttackerScene {
   private app: Application
   private mapData: TileMapData
   private defenderReplays: DefenderReplayData[]
-  private onComplete: (replay: ReplayData, outcome: AttackerRoundOutcome) => void
+  private onComplete: (replay: ReplayData) => void
   private onFail: () => void
   private onHudUpdate?: (s: AttackerHudUpdate) => void
   private recordHit: () => HitResult
@@ -137,7 +136,7 @@ export class AttackerScene {
     defenderReplays: DefenderReplayData[],
     initialLives: LivesState,
     recordHit: () => HitResult,
-    onComplete: (replay: ReplayData, outcome: AttackerRoundOutcome) => void,
+    onComplete: (replay: ReplayData) => void,
     onFail: () => void,
     onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
     onHudUpdate?: (s: AttackerHudUpdate) => void,
@@ -545,31 +544,13 @@ export class AttackerScene {
     // 500 ms Delay, damit das Sparkle sichtbar ist, bevor die Engine die Scene zerstört
     this.goalCompleteTimeout = window.setTimeout(() => {
       this.goalCompleteTimeout = null
-      this.onComplete(this.replayData!, 'goal')
+      this.onComplete(this.replayData!)
     }, 500)
   }
 
   private handleTimeout() {
     this.timedOut = true
-    // Regelstrafe: Zeitüberschreitung kostet ein Leben — bewusst ohne invulnTimer,
-    // da es kein Kollisionstreffer ist.
-    const result = this.recordHit()
-    this.lives = result.lives
-    this.emitHud()
-    if (result.eliminated) {
-      const cd = new CountdownOverlay(this.app, 'ZEIT ABGELAUFEN!', 2, () => this.onFail())
-      cd.mount()
-      return
-    }
-    const partial: ReplayData = {
-      frames: this.frames,
-      mapId: this.mapData.id,
-      duration: this.elapsed + 100,
-    }
-    this.replayData = partial
-    const cd = new CountdownOverlay(this.app, 'ZEIT ABGELAUFEN', 2, () =>
-      this.onComplete(partial, 'timeout'),
-    )
+    const cd = new CountdownOverlay(this.app, 'ZEIT ABGELAUFEN!', 2, () => this.onFail())
     cd.mount()
   }
 

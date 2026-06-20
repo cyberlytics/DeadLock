@@ -463,32 +463,13 @@ describe('GameView online mode – attacker timeout', () => {
     }
   }
 
-  it('still emits the partial replay to the defender on timeout', async () => {
+  it('timeout immediately emits game:over for defender without sending a replay', async () => {
     const { wrapper } = await mountAttacker()
-    const partial = { frames: [], mapId: 'flatland', duration: 60_100 }
-    const [, onGoal] = mockRunAttackerRound.mock.calls[0] ?? []
-    onGoal?.(partial, 'timeout')
+    const [,, onFail] = mockRunAttackerRound.mock.calls[0] ?? []
+    onFail?.()
     await flushPromises()
-    expect(mockEmitAttackerReplay).toHaveBeenCalledWith(partial, 0)
-    wrapper.unmount()
-  })
-
-  it('timeout rounds never count toward the attacker win', async () => {
-    const { wrapper, fireDefenderReply } = await mountAttacker()
-    const fakeDefReplay = { frames: [], arrows: [], mapId: 'flatland', duration: 1 }
-    for (let i = 0; i < 4; i++) {
-      const onGoal = mockRunAttackerRound.mock.calls[i]?.[1] as
-        ((r: unknown, o: string) => void) | undefined
-      onGoal?.({ frames: [], mapId: 'flatland', duration: 60_100 }, 'timeout')
-      await flushPromises()
-      fireDefenderReply({ defReplay: fakeDefReplay, defenderWon: false })
-      await flushPromises()
-    }
-    // Vier Timeouts → kein Sieg, jedes Teil-Replay gesendet, Runde 5 läuft
-    expect(mockEmitGameOver).not.toHaveBeenCalled()
-    expect(wrapper.find('.game-over-overlay').exists()).toBe(false)
-    expect(mockEmitAttackerReplay).toHaveBeenCalledTimes(4)
-    expect(mockRunAttackerRound).toHaveBeenCalledTimes(5)
+    expect(mockEmitGameOver).toHaveBeenCalledWith('defender')
+    expect(mockEmitAttackerReplay).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
@@ -853,8 +834,8 @@ describe('GameView online mode – live effect streaming', () => {
 
     // Trigger transition to spectator after goal
     const onGoal = mockRunAttackerRound.mock.calls[0]?.[1] as
-      ((replay: unknown, outcome: string) => void) | undefined
-    onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 }, 'goal')
+      ((replay: unknown) => void) | undefined
+    onGoal?.({ frames: [], mapId: 'flatland', duration: 1000 })
     await flushPromises()
 
     effectCb?.({ kind: 'placement-dust', x: 1, y: 2 })
@@ -900,27 +881,6 @@ describe('GameView online mode – round progress sync', () => {
     expect(mockEmitAttackerReplay).toHaveBeenCalledWith(
       expect.objectContaining({ frames: [] }),
       1,
-    )
-    wrapper.unmount()
-  })
-
-  it('attacker side: emits roundsCompleted = 0 on timeout (counter never increments)', async () => {
-    mockMyRole = 'attacker'
-    mockWaitForGameStart.mockImplementation((cb: (mapId: string) => void) => cb('flatland'))
-    mockWaitForDefenderReply.mockImplementation(() => {/* hold */})
-
-    const wrapper = mount(GameView, { attachTo: document.body })
-    await flushPromises()
-    await wrapper.find('.map-selection button').trigger('click')
-    await flushPromises()
-
-    const [, onGoal] = mockRunAttackerRound.mock.calls[0] ?? []
-    onGoal?.({ frames: [], mapId: 'flatland', duration: 60_000 }, 'timeout')
-    await flushPromises()
-
-    expect(mockEmitAttackerReplay).toHaveBeenCalledWith(
-      expect.objectContaining({ frames: [] }),
-      0,
     )
     wrapper.unmount()
   })
