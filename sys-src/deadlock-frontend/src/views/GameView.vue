@@ -191,7 +191,7 @@ import WeaponHUD from '@/components/WeaponHUD.vue'
 import { GameEngine, ROUNDS_TO_WIN } from '@/game/GameEngine'
 import type { GameHudUpdate, GameHudPhase } from '@/game/GameEngine'
 import { useLobbyStore } from '@/stores/lobby'
-import type { ReplayData, DefenderReplayData, WeaponKind, AttackerRoundOutcome, EffectEvent } from '@/game/types'
+import type { ReplayData, DefenderReplayData, WeaponKind, EffectEvent } from '@/game/types'
 import { soundManager } from '@/utils/sound-manager'
 import { useSoundSettings } from '@/composables/useSoundSettings'
 import type { WeaponState } from '@/game/defender/weapon-selection'
@@ -473,19 +473,15 @@ function runAttackerLoop(defenderReplays: DefenderReplayData[] = []) {
   if (!engine) return
   engine.runAttackerRound(
     defenderReplays,
-    (replay: ReplayData, outcome: AttackerRoundOutcome) => {
+    (replay: ReplayData) => {
       onHud({ phase: 'transition' })
-      // Timeout-Runden zählen nicht als gewonnen — das Teil-Replay geht trotzdem
-      // an den Verteidiger.
-      if (outcome === 'goal') {
-        roundsCompleted.value++
-        if (roundsCompleted.value >= ROUNDS_TO_WIN) {
-          lobby.emitGameOver('attacker')
-          void enterGameOver('attacker')
-          soundManager.stopMusic()
-          soundManager.play('matchWin')
-          return
-        }
+      roundsCompleted.value++
+      if (roundsCompleted.value >= ROUNDS_TO_WIN) {
+        lobby.emitGameOver('attacker')
+        void enterGameOver('attacker')
+        soundManager.stopMusic()
+        soundManager.play('matchWin')
+        return
       }
       lobby.emitAttackerReplay(replay, roundsCompleted.value)
       const spectator = engine!.startSpectator(replay)
