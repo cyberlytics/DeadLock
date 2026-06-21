@@ -14,7 +14,7 @@ bombs, and spike traps. A match consists of multiple rounds with role swaps.
 
 ## Team
 
-Bastian Götz, Julian Schmidt, Lucas Roetzer — WAE 2026SS, Team Blau
+Bastian Götz, Julian Schmidt, Oliver Gaar, Lucas Rötzer — WAE 2026SS, Team Blau
 
 ## Features
 
@@ -236,7 +236,7 @@ All contributions must follow these rules:
 - **Source code** (`sys-src/`) — [MIT License](LICENSE.sys-src.md)
 - **Documentation** (`sys-doc/`) — [Creative Commons Attribution 4.0 International (CC BY 4.0)](LICENSE.sys-doc.md)
 
-WAE 2026SS — Team Blau (Bastian Götz, Julian Schmidt, Lucas Roetzer)
+WAE 2026SS — Team Blau (Bastian Götz, Julian Schmidt, Oliver Gaar, Lucas Rötzer)
 
 ---
 
