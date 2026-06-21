@@ -21,7 +21,7 @@
 \cstechrepType{Technical Report}
 \cstechrepYear{2026}
 \cstechrepMonth{6}
-\cstechrepNumber{ModA-TR-2026SS-WAE-TeamBlau-DeadLock}
+\cstechrepNumber{CL-2026-06}
 \cstechrepLang{english}
 
 % DO NOT DELETE THIS:
@@ -83,6 +83,12 @@
     title  = {The {C4} model for visualising software architecture},
     url    = {https://c4model.com},
     year   = {2023}
+}
+@online{uvsu,
+	author = {{dietzribi}},
+	title  = {{UvsU}: You vs You},
+	url    = {https://store.steampowered.com/app/2513270/UvsU_You_vs_You/},
+	year   = {2026}
 }
 \end{filecontents}
 
@@ -290,10 +296,9 @@ are short-lived and have no recovery requirement across server restarts.
 \section{Architecture and Components}
 
 \subsection{Backend (Node.js, Express, Socket.IO)}
-
-The backend bootstraps in \texttt{src/index.ts}: it builds the Express app via
-\texttt{createApp()}, attaches the Socket.IO server to the same Node \texttt{http.Server}, and
-connects to MongoDB. \texttt{src/app.ts} mounts eight routers under \texttt{/api/*}:
+The backend bootstraps by building the Express app via
+\texttt{createApp()}, attaching the Socket.IO server to the same Node \texttt{http.Server}, and
+connecting to MongoDB. The Express app then mounts eight routers under \texttt{/api/*}:
 \texttt{auth}, \texttt{auth/totp}, \texttt{auth/passkey}, \texttt{matches},
 \texttt{leaderboard}, \texttt{stats}, \texttt{lobby}, and \texttt{maps}. A hardened
 middleware chain sits in front of the routers: Helmet sets standard security headers,
@@ -365,7 +370,7 @@ The Defender modules (\texttt{game/defender/}) provide the three weapon kinds an
 placement validation. \texttt{arrow} models 500~px/s directional projectiles; \texttt{trap}
 renders static spike-trap hazards; and \texttt{obstacle} models vertically oscillating blockers.
 \texttt{placement} performs all input-time validation (tile type, ammunition,
-overlap), and \texttt{placement-preview.ts} drives the cursor preview overlay.
+overlap), and \texttt{placement-preview} drives the cursor preview overlay.
 
 Sound is centralized in a sound manager. \ac{sfx} use pre-decoded
 \texttt{AudioBuffer} nodes through the Web Audio \ac{api}~\cite{webaudioapi}, which yields
@@ -526,7 +531,7 @@ ranked matchmaker, which prevents clients from forging ranked submissions.
 
 \subsection{Ranking}
 
-\texttt{services/elo.ts} implements an Elo-style update with three K-factor tiers (40 for
+The Elo service implements an Elo-style update with three K-factor tiers (40 for
 the first 20 games, 20 up to 100, 10 thereafter) and a fixed baseline opponent rating of
 1000 for local/single play. The leaderboard aggregates with a Bayesian-smoothed win rate:
 the prior is twenty games at 50\,\% to keep low-volume newcomers off the top of the rank
@@ -681,26 +686,6 @@ horizontal scaling; (3) community ratings and a curated discovery gallery for cu
 (4) additional weapon kinds and environmental hazards to broaden Defender strategy; and
 (5) a touch-friendly control scheme to make the Attacker phase usable on mobile devices.
 
-% ======================================================================
-
-%%% Previous TechReps
-\nocite{ModA-TR-2023SS-WAE-TeamWeiss-Neunerln}
-\nocite{ModA-TR-2023SS-BDCC-TeamRot-CompVisPipeline}
-\nocite{ModA-TR-2023SS-BDCC-TeamBlau-NauticalNonsense}
-\nocite{ModA-TR-2023SS-BCN-TeamGruen-TorpedoTactics}
-\nocite{ModA-TR-2023SS-BCN-TeamCyan-Stockbird}
-\nocite{ModA-TR-2023SS-BCN-TeamBlau-FancyChess}
-\nocite{ModA-TR-2023WS-SWT-TeamRot-SGDb}
-\nocite{ModA-TR-2023WS-SWT-TeamGruen-OPCUANetzwerk}
-\nocite{ModA-TR-2022SS-WAE-TeamWeiss-WoIstMeinGeld}
-\nocite{ModA-TR-2022SS-BDCC-TeamWeiss-TwitterDash}
-\nocite{ModA-TR-2022SS-BDCC-TeamRot-Reddiment}
-\nocite{ModA-TR-2022SS-BDCC-TeamGruen-ExplosionGuy}
-\nocite{ModA-TR-2022SS-BDCC-TeamCyan-OTHWiki}
-\nocite{ModA-TR-2022WS-SWT-TeamGruen-Graphvio}
-\nocite{ModA-TR-2021SS-WAE-TeamWeiss-CovidDashboard}
-\nocite{ModA-TR-2021SS-WAE-TeamRot-FireForceDefense}
-\nocite{ModA-TR-2021SS-WAE-TeamGruen-MedPlanner}
 
 % ======== References =========
 \sloppy
