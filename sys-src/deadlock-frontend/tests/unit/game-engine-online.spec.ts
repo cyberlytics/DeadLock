@@ -16,8 +16,8 @@ vi.mock('pixi.js', () => ({
 vi.mock('../assets/maps/*.json', () => ({}))
 
 // ---------- capture scene callbacks ----------
-let capturedAttackerOnGoal: ((replay: ReplayData, outcome: 'goal' | 'timeout') => void) | null = null
-let capturedAttackerOnHit: (() => void) | null = null
+let capturedAttackerOnGoal: ((replay: ReplayData) => void) | null = null
+let capturedAttackerOnFail: (() => void) | null = null  // covers collision death AND timeout
 let capturedAttackerTimeLimit: number | null = null
 let capturedAttackerOnLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | null = null
 let capturedAttackerOnHudUpdate: ((s: unknown) => void) | null = null
@@ -40,13 +40,13 @@ vi.mock('@/game/scenes/AttackerScene', () => ({
   AttackerScene: vi.fn().mockImplementation(
     (_app: unknown, _map: unknown, _defReplays: unknown,
      _initialLives: unknown, _recordHit: unknown,
-     onGoal: (r: ReplayData, outcome: 'goal' | 'timeout') => void,
-     onHit: () => void,
+     onGoal: (r: ReplayData) => void,
+     onFail: () => void,  // AttackerScene calls this for both collision death and timeout
      onLiveFrame?: (x: number, y: number, f: 1 | -1) => void,
      onHudUpdate?: (s: unknown) => void,
      timeLimitMs?: number) => {
       capturedAttackerOnGoal = onGoal
-      capturedAttackerOnHit = onHit
+      capturedAttackerOnFail = onFail
       capturedAttackerOnLiveFrame = onLiveFrame ?? null
       capturedAttackerOnHudUpdate = onHudUpdate ?? null
       capturedAttackerTimeLimit = timeLimitMs ?? null
@@ -108,7 +108,7 @@ function makeEngine() {
 beforeEach(() => {
   vi.clearAllMocks()
   capturedAttackerOnGoal = null
-  capturedAttackerOnHit = null
+  capturedAttackerOnFail = null
   capturedAttackerTimeLimit = null
   capturedAttackerOnLiveFrame = null
   capturedAttackerOnHudUpdate = null
@@ -129,22 +129,27 @@ describe('GameEngine.runAttackerRound()', () => {
     expect(mockAttackerMount).toHaveBeenCalledOnce()
   })
 
-  it('calls onGoal callback with replay and goal outcome when attacker reaches goal', () => {
+  it('calls onGoal callback with replay when attacker reaches goal', () => {
     const engine = makeEngine()
     const onGoal = vi.fn()
     engine.runAttackerRound([], onGoal, vi.fn())
 
-    capturedAttackerOnGoal!(fakeReplay, 'goal')
-    expect(onGoal).toHaveBeenCalledWith(fakeReplay, 'goal')
+    capturedAttackerOnGoal!(fakeReplay)
+    expect(onGoal).toHaveBeenCalledWith(fakeReplay)
   })
 
-  it('forwards a timeout outcome from the scene to the onGoal callback', () => {
+  // AttackerScene uses a single onFail callback for both collision death and timeout.
+  // At the GameEngine boundary we verify this channel is wired correctly.
+  // The timeout path is tested directly in attacker-scene-timeout.spec.ts.
+  it('attacker failure (hit or timeout) calls onFail, not onGoal', () => {
     const engine = makeEngine()
     const onGoal = vi.fn()
-    engine.runAttackerRound([], onGoal, vi.fn())
+    const onFail = vi.fn()
+    engine.runAttackerRound([], onGoal, onFail)
 
-    capturedAttackerOnGoal!(fakeReplay, 'timeout')
-    expect(onGoal).toHaveBeenCalledWith(fakeReplay, 'timeout')
+    capturedAttackerOnFail!()
+    expect(onFail).toHaveBeenCalledOnce()
+    expect(onGoal).not.toHaveBeenCalled()
   })
 
   it('passes the 60s attacker time limit to AttackerScene', () => {
@@ -153,13 +158,13 @@ describe('GameEngine.runAttackerRound()', () => {
     expect(capturedAttackerTimeLimit).toBe(60_000)
   })
 
-  it('calls onHit callback when attacker is hit', () => {
+  it('attacker onFail callback is forwarded to runAttackerRound caller', () => {
     const engine = makeEngine()
-    const onHit = vi.fn()
-    engine.runAttackerRound([], vi.fn(), onHit)
+    const onFail = vi.fn()
+    engine.runAttackerRound([], vi.fn(), onFail)
 
-    capturedAttackerOnHit!()
-    expect(onHit).toHaveBeenCalledOnce()
+    capturedAttackerOnFail!()
+    expect(onFail).toHaveBeenCalledOnce()
   })
 
   it('passes defenderReplays to AttackerScene', async () => {

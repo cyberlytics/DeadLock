@@ -1,6 +1,6 @@
 import { Application } from 'pixi.js'
 import { soundManager } from '@/utils/sound-manager'
-import type { TileMapData, ReplayData, DefenderReplayData, AttackerRoundOutcome, EffectEvent } from './types'
+import type { TileMapData, ReplayData, DefenderReplayData, EffectEvent } from './types'
 import { ATTACKER_TIME_LIMIT_MS } from './types'
 import { savedMapToTileMapData } from '@/api/maps-api'
 import { AttackerScene } from './scenes/AttackerScene'
@@ -103,21 +103,14 @@ export class GameEngine {
       this.defenderReplays,
       this.matchLives,
       this.recordHit,
-      (attackerReplay, outcome) => {
+      (attackerReplay) => {
         attackerScene.destroy()
-        // Timeout-Runden zählen nicht als gewonnen — das Teil-Replay geht trotzdem
-        // an den Verteidiger.
-        if (outcome === 'goal') {
-          this.roundsCompleted++
-          this.onProgress?.(this.roundsCompleted)
-        }
-
-        if (outcome === 'goal' && this.roundsCompleted >= ROUNDS_TO_WIN) {
+        this.roundsCompleted++
+        this.onProgress?.(this.roundsCompleted)
+        if (this.roundsCompleted >= ROUNDS_TO_WIN) {
           this.showWinScreen('attacker')
         } else {
           soundManager.play('roundWin')
-          // Phasen-Wechsel: HUDs sollen sich nicht mehr auf die alte Phase beziehen,
-          // solange der Countdown läuft.
           this.onHud?.({ phase: 'transition' })
           const cd = new CountdownOverlay(this.app, 'SPIELERWECHSEL', 3, () => {
             this.startDefenderPhase(attackerReplay)
@@ -192,7 +185,7 @@ export class GameEngine {
 
   runAttackerRound(
     defenderReplays: DefenderReplayData[],
-    onGoal: (replay: ReplayData, outcome: AttackerRoundOutcome) => void,
+    onGoal: (replay: ReplayData) => void,
     onHit: () => void,
     onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
     onHudUpdate?: (s: AttackerHudUpdate) => void,
@@ -206,7 +199,7 @@ export class GameEngine {
       defenderReplays,
       this.matchLives,
       this.recordHit,
-      (replay, outcome) => { scene.destroy(); onGoal(replay, outcome) },
+      (replay) => { scene.destroy(); onGoal(replay) },
       () => { scene.destroy(); onHit() },
       onLiveFrame,
       onHudUpdate,

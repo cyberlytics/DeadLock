@@ -18,6 +18,7 @@ jobs:
         working-directory: sys-src
         env:
           JWT_SECRET: ci-e2e-test-secret
+          MONGO_PASSWORD: ci-e2e-test-mongo-password
 
       - name: Wait for frontend
         run: |
@@ -56,3 +57,6 @@ jobs:
         if: always()
         run: docker compose down
         working-directory: sys-src
+        env:
+          JWT_SECRET: ci-e2e-test-secret
+          MONGO_PASSWORD: ci-e2e-test-mongo-password

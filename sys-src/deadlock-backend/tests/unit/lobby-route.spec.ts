@@ -215,6 +215,23 @@ describe('GET /api/lobby/:id', () => {
   })
 })
 
+describe('POST /api/lobby — guest access', () => {
+  it('allows an unauthenticated (guest) user to create a room', async () => {
+    const res = await request(app).post('/api/lobby')
+    expect(res.status).toBe(200)
+    expect(res.body).toHaveProperty('lobbyId')
+  })
+
+  it('guest-created lobby appears in the lobby list', async () => {
+    const createRes = await request(app).post('/api/lobby').send({ name: 'GuestRoom' })
+    const { lobbyId } = createRes.body as { lobbyId: string }
+
+    const listRes = await request(app).get('/api/lobby')
+    const ids = (listRes.body.lobbies as Array<{ id: string }>).map(l => l.id)
+    expect(ids).toContain(lobbyId)
+  })
+})
+
 describe('POST /api/lobby — input length validation', () => {
   it('rejects a room name longer than 40 characters with HTTP 400', async () => {
     const tooLong = 'A'.repeat(41)
