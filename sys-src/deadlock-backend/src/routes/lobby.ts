@@ -2,7 +2,6 @@ import { Router } from 'express'
 import { createHash } from 'crypto'
 import { lobbies, nextLobbyNumber } from '../services/lobby-state'
 import { generateLobbyCode } from '../utils/lobby-code'
-import { requireAuth } from '../middleware/auth'
 
 const router = Router()
 
@@ -10,7 +9,7 @@ const MAX_NAME_LENGTH = 40
 const MAX_PASSWORD_LENGTH = 72
 const MAX_LOBBIES = 500
 
-router.post('/', requireAuth, (req, res) => {
+router.post('/', (req, res) => {
   const { name, password } = (req.body ?? {}) as { name?: unknown; password?: unknown }
   if (name !== undefined && typeof name !== 'string') {
     return res.status(400).json({ error: 'Room name must be a string.' })
