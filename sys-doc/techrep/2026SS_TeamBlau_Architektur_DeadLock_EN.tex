@@ -90,6 +90,51 @@
 	url    = {https://store.steampowered.com/app/2513270/UvsU_You_vs_You/},
 	year   = {2026}
 }
+@online{owasp-pwstorage,
+    author = {{OWASP Foundation}},
+    title  = {Password Storage Cheat Sheet},
+    url    = {https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html},
+    year   = {2024}
+}
+@techreport{rfc7519,
+    author = {Michael B. Jones and John Bradley and Nat Sakimura},
+    title  = {{JSON} Web Token ({JWT})},
+    type   = {RFC},
+    number = {7519},
+    institution = {Internet Engineering Task Force ({IETF})},
+    year   = {2015},
+    month  = {5},
+    url    = {https://www.rfc-editor.org/rfc/rfc7519}
+}
+@techreport{rfc6238,
+    author = {David M'Raihi and Salah Machani and Mingliang Pei and Johan Rydell},
+    title  = {{TOTP}: Time-Based One-Time Password Algorithm},
+    type   = {RFC},
+    number = {6238},
+    institution = {Internet Engineering Task Force ({IETF})},
+    year   = {2011},
+    month  = {5},
+    url    = {https://www.rfc-editor.org/rfc/rfc6238}
+}
+@book{elo1978,
+    author    = {Arpad E. Elo},
+    title     = {The Rating of Chessplayers, Past and Present},
+    publisher = {Arco Publishing},
+    location  = {New York},
+    year      = {1978}
+}
+@online{otplib,
+    author = {{Gerald Yeo}},
+    title  = {{otplib}: {HOTP}/{TOTP} One-Time Password Library},
+    url    = {https://github.com/yeojz/otplib},
+    year   = {2024}
+}
+@online{helmet,
+    author = {{Helmet Contributors}},
+    title  = {Helmet: Secure {Express} Apps with Various {HTTP} Headers},
+    url    = {https://helmetjs.github.io},
+    year   = {2024}
+}
 \end{filecontents}
 
 \usepackage{fontawesome}
@@ -107,11 +152,8 @@
     \acro{aabb}[AABB]{Axis-Aligned Bounding Box}
     \acro{sfx}[SFX]{Sound Effects}
     \acro{tdd}[TDD]{Test-Driven Development}
-    \acro{fsm}[FSM]{Finite State Machine}
     \acro{mevn}[MEVN]{MongoDB, Express, Vue.js, Node.js}
-    \acro{ui}[UI]{User Interface}
     \acro{totp}[TOTP]{Time-Based One-Time Password}
-    \acro{dto}[DTO]{Data Transfer Object}
     \acro{crud}[CRUD]{Create, Read, Update, Delete}
 \end{acronym}
 
@@ -123,11 +165,11 @@
 \maketitle
 
 \begin{abstract}
-DeadLock is a browser-based 2D platformer with replay-based asymmetric multiplayer,
-developed as a web application. Two players compete in alternating roles: an Attacker traverses a tile-based level from start to goal
+DeadLock is a browser-based 2D platformer with replay-based asymmetric multiplayer.
+Two players compete in alternating roles: an Attacker traverses a tile-based level from start to goal
 while every frame of the run is recorded; a Defender then places arrows, spike traps, and
 moving obstacles to stop the recorded ghost replay. A match runs for several rounds with
-role swaps and ends as soon as the attacker exhausts his pool of lives or doesn't reach the goal in the expected time.
+role swaps and ends as soon as the Attacker exhausts their pool of lives, fails to reach the goal within the expected time, or survives all rounds.
 The system follows a three-tier \ac{mevn} architecture extended
 by a real-time channel. A Vue.js~3 \ac{spa} with an embedded PixiJS game engine handles
 presentation; a Node.js/Express backend hosts a \ac{rest} \ac{api} and a Socket.IO server on
@@ -169,7 +211,7 @@ the round itself is decided by the recorded replay, not by lag-sensitive direct 
 A match consists of multiple rounds with alternating roles. In each round the Attacker has up
 to one minute to reach the goal tile while the run is recorded frame-accurately, and the
 Defender then plays the recorded ghost back in their own scene and uses directional arrows,
-spike traps, and moving obstacles to stop the attacker from reaching the goal. Defender weapons placed in
+spike traps, and moving obstacles to stop the Attacker from reaching the goal. Defender weapons placed in
 earlier rounds persist in subsequent Attacker phases, which gradually increases the danger
 density. The Attacker shares a pool of three lives across the entire match; reaching zero
 lives or not reaching the goal in the expected time ends the match immediately.
@@ -177,8 +219,8 @@ lives or not reaching the goal in the expected time ends the match immediately.
 The implemented features cover (1) a tile-based 2D platformer engine that runs in the browser
 via WebGL; (2) frame-accurate replay capture and playback; (3) an online lobby with both
 public/private rooms and a ranked matchmaking queue; (4) a custom map editor with a
-playtesting mode; (5) account management with password, \ac{totp} two-factor and WebAuthn
-passkey authentication~\cite{webauthn}; and (6) a global leaderboard with Elo-style rating per
+playtesting mode; (5) account management with password, \ac{totp}~\cite{rfc6238} two-factor and WebAuthn
+passkey authentication~\cite{webauthn}; and (6) a global leaderboard with Elo-style~\cite{elo1978} rating per
 role and a Bayesian-smoothed win rate.
 
 \section{Related Work}
@@ -188,8 +230,7 @@ DeadLock's core mechanic is taken directly from the indie game \emph{UvsU: You v
 first completes a level and then, after a role swap, has to stop the recorded ``past self''
 from finishing it. DeadLock lifts this run-and-catch loop out of the single-player setting
 into genuine, browser-based multiplayer, where two players take the Attacker and Defender
-roles in alternation and compete against each other rather than against just a personal
-recording of your own gameplay. It thereby belongs to the genre of \emph{asymmetric, level-sabotage} multiplayer;
+roles in alternation and compete against each other rather than against a recording of their own play. It thereby belongs to the genre of \emph{asymmetric, level-sabotage} multiplayer;
 its distinguishing trait is the \emph{temporal decoupling} of the two roles through a replay
 ghost -- familiar from the time-trial modes of racing games, but promoted here from a cosmetic
 pacer to the Defender's actual target -- which removes the millisecond synchronization that
@@ -208,17 +249,17 @@ Four quality attributes drive the architecture:
     in the Defender's scene; otherwise traps and arrows aimed at the recorded path would miss.
   \item \textbf{Testability.} Physics, weapon placement, lives, and the lobby/match\-making
     logic must be unit-testable without a running game loop or a live socket.
-  \item \textbf{Security.} Passwords are hashed with bcrypt following the OWASP standard;
-    \acp{jwt} live only in \texttt{httpOnly} cookies; match results are validated server-side;
+  \item \textbf{Security.} Passwords are hashed with bcrypt following the OWASP standard~\cite{owasp-pwstorage};
+    \acp{jwt}~\cite{rfc7519} live only in \texttt{httpOnly} cookies; match results are validated server-side;
     ranked submissions are cross-checked against an in-memory registry of ranked lobby IDs.
-    Helmet headers, rate limiting, and strict input validation harden the \ac{api} further.
+    Helmet~\cite{helmet} headers, rate limiting, and strict input validation harden the \ac{api} further.
   \item \textbf{Local deployability.} A single \texttt{docker compose up --build} starts the
     full stack (frontend, backend, MongoDB) after setting necessary credentials in the configuration file.
 \end{enumerate}
 
 \subsection{Context}
 
-DeadLock interacts with two external actors: browser clients (the players) and a MongoDB
+DeadLock interacts with two external actors as shown in Fig.~\ref{fig:context} using a C4 context diagram \cite{c4model}: browser clients (the players) and a MongoDB
 instance. Clients reach the backend over HTTP for \ac{rest} \ac{api} calls (authentication,
 maps, matches, statistics, leaderboard, lobby metadata) and over WebSocket
 (Socket.IO~\cite{socketio}) for real-time lobby and in-match events. The frontend bundle is
@@ -249,11 +290,11 @@ run from a single origin without CORS workarounds.
 
 \subsection{Container View}
 
-Figure~\ref{fig:container} sketches the runtime building blocks. The Vue \ac{spa} and the
+Fig.~\ref{fig:container} sketches the runtime building blocks. The Vue \ac{spa} and the
 PixiJS-based game engine are shipped in a single browser bundle but modeled as separate
 containers because they have distinct responsibilities: the \ac{spa} hosts menus, routing,
 forms, and the Socket.IO client, while the game engine owns physics, rendering, and replay.
-The backend is a single Node.js process that serves both the Express \ac{rest} routes and the
+The backend is a single Node.js~\cite{node} process that serves both the Express~\cite{express} \ac{rest} routes and the
 Socket.IO server on the same HTTP server. Persistence is handled by a MongoDB instance accessed
 through Mongoose~\cite{mongoose}.
 
@@ -287,7 +328,7 @@ through Mongoose~\cite{mongoose}.
 The split between \ac{rest} and Socket.IO is deliberate: \ac{rest} carries stateless
 \ac{crud} (auth, maps, matches, leaderboard, statistics, lobby metadata), while the Socket.IO
 channel carries the volatile lobby and match state (join, role assignment, replay transfer,
-live spectator frames, restart votes) and the ranked-matchmaking queue. Lobby and queue
+live spectator frames, rematch votes) and the ranked-matchmaking queue. Lobby and queue
 state are kept \emph{in-memory} in the backend and intentionally not persisted in MongoDB, because they
 are short-lived and have no recovery requirement across server restarts.
 
@@ -356,8 +397,8 @@ ghost is immune by design, and lives are propagated through a typed
 
 Physics is implemented in \texttt{Movement} as a single pure
 \texttt{applyMovement(state, input, dt, isSolid, isPlatform)} function. It returns a new
-\texttt{MovementState} per frame and never mutates its inputs. Important constants are the following: horizontal speed 200~px/s, gravity 1200~px/s$^2$, jump height of
-2.5~tiles (with a $\sqrt{1.5}\,$x boosted double-jump), dash 600~px/s for 0.2~s with a
+\texttt{MovementState} per frame and never mutates its inputs. The principal physics constants are: horizontal speed 200~px/s, gravity 1200~px/s$^2$, jump height of
+2.5~tiles (with a double-jump boosted by a factor of $\sqrt{1.5}$), dash 600~px/s for 0.2~s with a
 1.5~s cooldown, and a 60-second Attacker time limit. Collision resolution is tile-based
 \ac{aabb} with the Y-axis resolved before the X-axis to avoid corner clipping at high
 speeds. Because the physics function is pure, replay determinism is a structural property:
@@ -419,7 +460,7 @@ optional \texttt{lobbyId}. A partial unique index on \texttt{\{userId, lobbyId\}
 the same player from submitting the same online match twice while still allowing many local
 matches without a lobby ID.
 
-\paragraph{Map} Stores the title, optional \texttt{creatorId},
+\paragraph{Map} Stores the title, \texttt{creatorId},
 grid dimensions, and a flat tile array. The schema enforces a non-empty \texttt{tiles}
 array and caps the title length.
 
@@ -430,15 +471,20 @@ listing in the account view.
 \\\\
 Lobby and ranked-queue state are deliberately \emph{not} persisted; they live in JavaScript
 \texttt{Maps} and \texttt{Arrays} in the lobby state. Lobbies are deleted
-five seconds after \texttt{match-start} (giving late events time to deliver), and entries in
-the ranked-lobby registry expire after two hours. The last three recent opponents are tracked for each
-user to not play with the same person in a short period of time. \newline
+five seconds after \texttt{match-start} (giving late events time to deliver). The
+\emph{ranked-lobby registry} is a separate set holding the IDs of matches that were
+legitimately started through the ranked queue: \texttt{POST /api/matches} cross-checks every
+submitted result against it and honors the \texttt{isRanked} flag only for a listed ID, so a
+client cannot forge a ranked result for a match that never passed through matchmaking. Its
+entries expire after two hours -- long enough to outlast any real match and its end-of-match
+result submission, yet bounded so the registry cannot grow without limit over the server's
+lifetime. The three most recent opponents are tracked per
+user to avoid rematching the same opponent within a short period. \newline
 This is a conscious trade-off: a backend restart drops
 all open lobbies, but the data has no value past one match and avoids both database load
 and consistency complexity.
 
 % ======================================================================
-\newpage
 \section{Interfaces and Communication}
 
 \subsection{REST API}
@@ -477,7 +523,7 @@ endpoints are summarized in Table~\ref{tab:rest}.
 
 The Socket.IO server uses 6-character alphanumeric lobby codes as room identifiers and is
 mounted on the same HTTP server as Express. The match flow (Fig.~\ref{fig:match}) is a
-strict sequence of attacker run~$\to$~replay relay~$\to$~defender placement~$\to$~result
+strict sequence of Attacker run~$\to$~replay relay~$\to$~Defender placement~$\to$~result
 relay, with live spectator frames at $\sim$20\,fps during the active half. The relay
 strategy distinguishes \texttt{io.to(room)} (broadcast to all in the room, used for lobby
 updates, match-start, restart) from \texttt{socket.to(room)} (relay excluding the sender,
@@ -583,8 +629,8 @@ concern that has to be policed; it is a structural property of the design.
 \ac{rest} handles stateless \ac{crud}; Socket.IO handles short-lived match state. The two
 paths share one HTTP server and one process, which keeps deployment simple, but they do not
 share storage: REST endpoints persist via Mongoose; Socket.IO state is in-memory. This
-trade-off is deliberate---persisting half-finished lobbies adds consistency complexity with
-no user benefit---but it does mean that horizontal scaling would require moving the in-memory
+trade-off is deliberate -- persisting half-finished lobbies adds consistency complexity with
+no user benefit -- but it does mean that horizontal scaling would require moving the in-memory
 state into a shared store (e.g.\ Redis). Until then, the deployment assumes a single backend
 instance.
 
@@ -596,7 +642,7 @@ Authentication tokens are \acp{jwt} signed with a server secret and stored in
 client-side scripts and therefore to XSS. The \texttt{JWT\_SECRET} is enforced at startup:
 if it is missing, the process aborts immediately instead of
 falling back to an insecure default. \ac{totp} provides an optional second factor via
-\texttt{otplib}, and WebAuthn passkeys~\cite{webauthn}\cite{simplewebauthn} provide a
+\texttt{otplib}~\cite{otplib}, and WebAuthn passkeys~\cite{webauthn,simplewebauthn} provide a
 phishing-resistant passwordless option.
 
 This is reinforced by the hardened Express middleware chain (Helmet, a CORS origin
@@ -615,7 +661,7 @@ remains the trust boundary for all writes.
 \subsection{Trade-offs and Honest Limitations}
 
 The system is intentionally scoped to a single backend instance; it has no automatic
-reconnect. The defender's victory is detected by the attacker client (lives reaching zero).
+reconnect. The Defender's victory is detected by the Attacker client (lives reaching zero).
 Diagonal tile-corner clipping at very high horizontal velocity is a known edge case of the
 Y-then-X resolution order. None of these limitations are blocking for the implemented
 scope, but they would have to be addressed for a real public deployment.
@@ -644,7 +690,7 @@ coverageThreshold: { global: { branches: 50 } }
 
 At the time of writing, the repository contains 61 frontend unit specs (under
 \texttt{tests/unit/}) and two Playwright end-to-end specs (\texttt{tests/e2e/}), plus 19
-backend specs, spanning physics, scenes, effects, defender modules, editor serialization,
+backend specs, spanning physics, scenes, effects, Defender modules, editor serialization,
 input validation, all \ac{rest} routes, both Socket.IO handlers, the matchmaking core, and
 the Elo math.
 
@@ -671,14 +717,14 @@ Socket.IO concerns.
 
 \section{Conclusion and Outlook}
 
-DeadLock delivers a complete browser-based asymmetric multiplayer platformer within the
-scope of the WAE 2026SS project. The replay-based design successfully decouples the
-Attacker's run from the Defender's reaction phase, which preserves competitive dynamics
+DeadLock delivers a complete browser-based asymmetric multiplayer platformer.
+The replay-based design successfully decouples the Attacker's run from the Defender's reaction
+phase, which preserves competitive dynamics
 without requiring simultaneous player presence. The three-tier \ac{mevn} architecture with
 an embedded PixiJS engine, a shared HTTP server for \ac{rest} and Socket.IO, and an
 in-memory lobby state is fully containerized and deployable to AWS in a single command. The
 purity of the physics, replay, and matchmaking cores makes the system testable without a
-running game loop and yields replay determinism as a structural---not policed---property.
+running game loop and yields replay determinism as a structural -- not policed -- property.
 
 Areas for future work include: (1) automatic reconnection on dropped Socket.IO sessions;
 (2) moving the in-memory lobby and queue state into a shared store (e.g.\ Redis) to enable
