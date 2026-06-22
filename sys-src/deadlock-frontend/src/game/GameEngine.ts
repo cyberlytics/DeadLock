@@ -167,6 +167,10 @@ export class GameEngine {
   }
 
   private showWinScreen(winner: 'attacker' | 'defender') {
+    // Phasen-HUD leeren, damit Vue-Overlays (z. B. das Defender-WeaponHUD, das nur
+    // während phase === 'defender' sichtbar ist) nicht über der Canvas-WinScreen
+    // hängen bleiben und der Bildschirm eingefroren wirkt.
+    this.onHud?.({ phase: 'transition' })
     const finishedRounds = this.roundsCompleted
     const screen = new WinScreen(
       this.app,
