@@ -125,6 +125,7 @@ export class DefenderScene {
   private lives: LivesState
 
   private finished = false
+  private destroyed = false
   private ticker: ((t: { deltaMS: number }) => void) | null = null
 
   private effects!: EffectsLayer
@@ -362,9 +363,14 @@ export class DefenderScene {
     }
 
     // Kamera + Shake-Versatz jeden Frame anwenden — auch nach Phasenende,
-    // damit Partikel-Overlays nicht einfrieren.
-    this.updateCameraTarget(this.defMovState.x, this.defMovState.y)
-    this.applyCamera()
+    // damit Partikel-Overlays nicht einfrieren. finish() kann die Szene jedoch
+    // synchron zerstören (GameEngine räumt sie in onComplete ab); danach ist der
+    // worldContainer weg und ein Schreibzugriff würde den Pixi-Render-Loop mit einer
+    // Exception abreißen (eingefrorener Bildschirm). Darum nur bei lebender Szene.
+    if (!this.destroyed) {
+      this.updateCameraTarget(this.defMovState.x, this.defMovState.y)
+      this.applyCamera()
+    }
   }
 
   private collectOccupiedNow(): TileCoord[] {
@@ -544,6 +550,7 @@ export class DefenderScene {
   }
 
   destroy() {
+    this.destroyed = true
     if (this.ticker) this.app.ticker.remove(this.ticker)
     window.removeEventListener('keydown', this.onKey)
     window.removeEventListener('keyup', this.onKey)
