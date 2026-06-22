@@ -135,10 +135,16 @@ export class GameEngine {
       this.mapData!,
       attackerReplay,
       this.matchLives,
-      (defReplay) => {
+      (defReplay, defenderWon) => {
         this.defenderReplays.push(defReplay)
         defenderScene.destroy()
         this.activeDefenderScene = null
+        // Konnte der Verteidiger den Ghost nicht stoppen (er erreicht das Ziel), gewinnt der
+        // Angreifer das Match sofort — egal in welcher Runde.
+        if (!defenderWon) {
+          this.showWinScreen('attacker')
+          return
+        }
         // Phasen-Wechsel: WeaponHUD aus dem Verteidiger soll während des Countdowns nicht
         // mehr sichtbar sein.
         this.onHud?.({ phase: 'transition' })
@@ -161,6 +167,10 @@ export class GameEngine {
   }
 
   private showWinScreen(winner: 'attacker' | 'defender') {
+    // Phasen-HUD leeren, damit Vue-Overlays (z. B. das Defender-WeaponHUD, das nur
+    // während phase === 'defender' sichtbar ist) nicht über der Canvas-WinScreen
+    // hängen bleiben und der Bildschirm eingefroren wirkt.
+    this.onHud?.({ phase: 'transition' })
     const finishedRounds = this.roundsCompleted
     const screen = new WinScreen(
       this.app,
@@ -224,7 +234,7 @@ export class GameEngine {
       this.mapData,
       attackerReplay,
       this.matchLives,
-      (defReplay) => { scene.destroy(); onComplete(defReplay, false) },
+      (defReplay, defenderWon) => { scene.destroy(); onComplete(defReplay, defenderWon) },
       onLiveFrame,
       onLiveShot,
       onHudUpdate,

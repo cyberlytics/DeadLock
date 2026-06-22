@@ -167,11 +167,11 @@ describe('WinScreen', () => {
       expect(capturedTexts.some(t => t.text === 'ANGREIFER GEWINNT')).toBe(true)
     })
 
-    it('defender win: winner text is GAME OVER', () => {
+    it('defender win: winner text names the winner (VERTEIDIGER GEWINNT)', () => {
       const app = makeApp()
       const ws = new WinScreen(app as never, 'defender', vi.fn(), vi.fn())
       ws.mount()
-      expect(capturedTexts.some(t => t.text === 'GAME OVER')).toBe(true)
+      expect(capturedTexts.some(t => t.text === 'VERTEIDIGER GEWINNT')).toBe(true)
     })
   })
 })

@@ -24,7 +24,7 @@ export class WinScreen {
     const sw = this.app.screen.width
     const sh = this.app.screen.height
 
-    const winnerText = this.winner === 'attacker' ? 'ANGREIFER GEWINNT' : 'GAME OVER'
+    const winnerText = this.winner === 'attacker' ? 'ANGREIFER GEWINNT' : 'VERTEIDIGER GEWINNT'
 
     this.container = new Container()
 
