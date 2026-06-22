@@ -91,7 +91,7 @@ export class DefenderScene {
   private app: Application
   private mapData: TileMapData
   private replay: ReplayData
-  private onComplete: (defReplay: DefenderReplayData) => void
+  private onComplete: (defReplay: DefenderReplayData, defenderWon: boolean) => void
   private onHudUpdate?: (s: DefenderHudUpdate) => void
 
   private worldContainer = new Container()
@@ -143,7 +143,7 @@ export class DefenderScene {
     mapData: TileMapData,
     replay: ReplayData,
     matchLives: LivesState,
-    onComplete: (defReplay: DefenderReplayData) => void,
+    onComplete: (defReplay: DefenderReplayData, defenderWon: boolean) => void,
     onLiveFrame?: (x: number, y: number, facing: 1 | -1) => void,
     onLiveShot?: (startX: number, startY: number, vx: number, vy: number) => void,
     onHudUpdate?: (s: DefenderHudUpdate) => void,
@@ -346,18 +346,18 @@ export class DefenderScene {
       if (this.ghostHitByTrap()) {
         soundManager.play('ghostHit')
         soundManager.play('ghostDie')
-        this.finish()
+        this.finish(true)
       }
       if (!this.finished && ghostCrushedByObstacles(
         this.obstaclePlacements, this.ghostFrame.x, this.ghostFrame.y, this.defElapsed,
         (tx, ty) => this.tileMap.isSolid(tx, ty),
-      )) this.finish()
+      )) this.finish(true)
 
       // Phase endet, wenn das Angreifer-Replay komplett abgespielt ist
       // oder der Geist vorher von Pfeil/Falle getroffen wurde (siehe updateArrows / ghostHitByTrap).
       if (!this.finished && this.replayElapsed >= this.replay.duration) {
         soundManager.play('defenderLoses')
-        this.finish()
+        this.finish(false)
       }
     }
 
@@ -461,7 +461,7 @@ export class DefenderScene {
     if (ghostHit && !this.finished) {
       soundManager.play('ghostHit')
       soundManager.play('ghostDie')
-      this.finish()
+      this.finish(true)
     }
   }
 
@@ -482,7 +482,9 @@ export class DefenderScene {
     arrow.graphic.destroy()
   }
 
-  private finish() {
+  // defenderWon === true  → the defender stopped the ghost (trap/arrow/obstacle hit).
+  // defenderWon === false → the ghost reached the goal (replay fully played back).
+  private finish(defenderWon: boolean) {
     if (this.finished) return
     this.finished = true
     const defReplay: DefenderReplayData = {
@@ -493,7 +495,7 @@ export class DefenderScene {
       mapId: this.mapData.id,
       duration: this.defElapsed,
     }
-    this.onComplete(defReplay)
+    this.onComplete(defReplay, defenderWon)
   }
 
   private emitHud() {

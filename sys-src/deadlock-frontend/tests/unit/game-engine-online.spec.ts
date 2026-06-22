@@ -21,7 +21,7 @@ let capturedAttackerOnFail: (() => void) | null = null  // covers collision deat
 let capturedAttackerTimeLimit: number | null = null
 let capturedAttackerOnLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | null = null
 let capturedAttackerOnHudUpdate: ((s: unknown) => void) | null = null
-let capturedDefenderOnComplete: ((defReplay: DefenderReplayData) => void) | null = null
+let capturedDefenderOnComplete: ((defReplay: DefenderReplayData, defenderWon: boolean) => void) | null = null
 let capturedDefenderOnLiveFrame: ((x: number, y: number, facing: 1 | -1) => void) | null = null
 let capturedDefenderOnLiveShot: ((startX: number, startY: number, vx: number, vy: number) => void) | null = null
 let capturedDefenderOnHudUpdate: ((s: unknown) => void) | null = null
@@ -59,7 +59,7 @@ vi.mock('@/game/scenes/DefenderScene', () => ({
   DefenderScene: vi.fn().mockImplementation(
     (_app: unknown, _map: unknown, _replay: unknown,
      _matchLives: unknown,
-     onComplete: (dr: DefenderReplayData) => void,
+     onComplete: (dr: DefenderReplayData, won: boolean) => void,
      onLiveFrame?: (x: number, y: number, f: 1 | -1) => void,
      onLiveShot?: (sx: number, sy: number, vx: number, vy: number) => void,
      onHudUpdate?: (s: unknown) => void) => {
@@ -207,13 +207,14 @@ describe('GameEngine.runDefenderRound()', () => {
     expect(mockDefenderMount).toHaveBeenCalledOnce()
   })
 
-  it('calls onComplete with defReplay when defender phase ends (defenderWon always false — ghost is immune)', () => {
+  it('forwards the defenderWon outcome reported by the DefenderScene to onComplete', () => {
     const engine = makeEngine()
     const onComplete = vi.fn()
     engine.runDefenderRound(fakeReplay, onComplete)
 
-    capturedDefenderOnComplete!(fakeDefReplay)
-    expect(onComplete).toHaveBeenCalledWith(fakeDefReplay, false)
+    // DefenderScene reports that the defender stopped the ghost.
+    capturedDefenderOnComplete!(fakeDefReplay, true)
+    expect(onComplete).toHaveBeenCalledWith(fakeDefReplay, true)
   })
 
   it('passes the attackerReplay to DefenderScene', async () => {
