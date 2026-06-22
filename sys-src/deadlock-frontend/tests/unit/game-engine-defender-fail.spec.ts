@@ -116,6 +116,23 @@ describe('GameEngine local match flow — defender fails to stop the ghost', () 
     expect(mockAttackerMount).not.toHaveBeenCalled()
   })
 
+  it('clears the defender HUD (transition phase) so it does not cover the win screen when the defender fails', () => {
+    const engine = makeEngine()
+    const onHud = vi.fn()
+    engine.start(vi.fn(), vi.fn(), onHud)
+
+    // Reach the defender phase.
+    capturedAttackerOnGoal!(fakeReplay)
+    onHud.mockClear()
+
+    // Defender fails → win screen is shown. The Vue weapon/defender HUD overlay
+    // (rendered only while phase === 'defender') must be cleared, otherwise it stays
+    // on top of the canvas win screen and the screen looks frozen.
+    capturedDefenderOnComplete!(fakeDefReplay, false)
+
+    expect(onHud).toHaveBeenCalledWith({ phase: 'transition' })
+  })
+
   it('continues into the next attacker phase when the defender stops the ghost', () => {
     const engine = makeEngine()
     engine.start(vi.fn(), vi.fn(), vi.fn())
