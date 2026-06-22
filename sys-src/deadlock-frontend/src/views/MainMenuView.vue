@@ -52,6 +52,12 @@
             Sign Out
           </button>
         </template>
+        <button
+          class="nav-link"
+          @click="soundManager.play('buttonClick'); showSettingsModal = true"
+        >
+          Settings
+        </button>
       </div>
     </div>
 
@@ -564,86 +570,103 @@
       </div>
     </div>
 
-    <!-- Tweaks Panel (blurred when a modal is open) -->
+    <!-- Settings Modal (Tweaks live here; opened via the top-bar button or ESC) -->
     <div
-      class="tweaks-panel"
-      :class="{ 'tweaks-blurred': anyModalOpen }"
+      class="modal-overlay"
+      :class="{ open: showSettingsModal }"
+      @click.self="showSettingsModal = false"
     >
-      <div class="tweaks-title">
-        // Tweaks
-      </div>
-      <div class="tweak-row">
-        <span class="tweak-label">Scanlines</span>
-        <div
-          class="tweak-toggle"
-          :class="{ on: tweaks.scanlines }"
-          @click="tweaks.scanlines = !tweaks.scanlines"
-        />
-      </div>
-      <div class="tweak-row">
-        <span class="tweak-label">Glitch</span>
-        <div
-          class="tweak-toggle"
-          :class="{ on: tweaks.glitch }"
-          @click="tweaks.glitch = !tweaks.glitch"
-        />
-      </div>
-      <div class="tweak-row">
-        <span class="tweak-label">Color Mode</span>
-        <select
-          class="tweak-select"
-          :value="tweaks.colorMode"
-          @change="onColorModeChange"
+      <div class="modal modal-settings">
+        <button
+          class="modal-close"
+          @click="showSettingsModal = false"
         >
-          <option value="default">
-            Default
-          </option>
-          <option value="high-contrast">
-            High Contrast
-          </option>
-          <option value="void">
-            Void
-          </option>
-        </select>
-      </div>
-      <div class="tweak-row">
-        <span class="tweak-label">Blob FX</span>
+          ✕
+        </button>
         <div
-          class="tweak-toggle"
-          :class="{ on: tweaks.blobFx }"
-          @click="tweaks.blobFx = !tweaks.blobFx"
-        />
-      </div>
-      <div class="tweaks-divider" />
-      <div class="tweak-row">
-        <span class="tweak-label">Musik</span>
-        <div
-          class="tweak-toggle"
-          :class="{ on: sound.musicOn }"
-          @click="onMusicToggle"
-        />
-      </div>
-      <div class="tweak-row tweak-row--col">
-        <span class="tweak-label">SFX</span>
-        <input
-          class="tweak-slider"
-          type="range"
-          min="0"
-          max="100"
-          :value="sound.sfxVolume"
-          @input="onSfxVolume"
+          class="modal-title"
+          style="color: var(--violet)"
         >
-      </div>
-      <div class="tweak-row tweak-row--col">
-        <span class="tweak-label">Musik-Lautstärke</span>
-        <input
-          class="tweak-slider"
-          type="range"
-          min="0"
-          max="100"
-          :value="sound.musicVolume"
-          @input="onMusicVolume"
-        >
+          Settings
+        </div>
+        <div class="modal-sub">
+          // Tweaks
+        </div>
+        <div class="settings-tweaks">
+          <div class="tweak-row">
+            <span class="tweak-label">Scanlines</span>
+            <div
+              class="tweak-toggle"
+              :class="{ on: tweaks.scanlines }"
+              @click="tweaks.scanlines = !tweaks.scanlines"
+            />
+          </div>
+          <div class="tweak-row">
+            <span class="tweak-label">Glitch</span>
+            <div
+              class="tweak-toggle"
+              :class="{ on: tweaks.glitch }"
+              @click="tweaks.glitch = !tweaks.glitch"
+            />
+          </div>
+          <div class="tweak-row">
+            <span class="tweak-label">Color Mode</span>
+            <select
+              class="tweak-select"
+              :value="tweaks.colorMode"
+              @change="onColorModeChange"
+            >
+              <option value="default">
+                Default
+              </option>
+              <option value="high-contrast">
+                High Contrast
+              </option>
+              <option value="void">
+                Void
+              </option>
+            </select>
+          </div>
+          <div class="tweak-row">
+            <span class="tweak-label">Blob FX</span>
+            <div
+              class="tweak-toggle"
+              :class="{ on: tweaks.blobFx }"
+              @click="tweaks.blobFx = !tweaks.blobFx"
+            />
+          </div>
+          <div class="tweaks-divider" />
+          <div class="tweak-row">
+            <span class="tweak-label">Musik</span>
+            <div
+              class="tweak-toggle"
+              :class="{ on: sound.musicOn }"
+              @click="onMusicToggle"
+            />
+          </div>
+          <div class="tweak-row tweak-row--col">
+            <span class="tweak-label">SFX</span>
+            <input
+              class="tweak-slider"
+              type="range"
+              min="0"
+              max="100"
+              :value="sound.sfxVolume"
+              @input="onSfxVolume"
+            >
+          </div>
+          <div class="tweak-row tweak-row--col">
+            <span class="tweak-label">Musik-Lautstärke</span>
+            <input
+              class="tweak-slider"
+              type="range"
+              min="0"
+              max="100"
+              :value="sound.musicVolume"
+              @input="onMusicVolume"
+            >
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -718,11 +741,8 @@ const inviteUrl = computed(() =>
 const showLocalModal = ref(false)
 const showMultiModal = ref(false)
 const showExtrasModal = ref(false)
+const showSettingsModal = ref(false)
 const isFlashing = ref(false)
-
-const anyModalOpen = computed(() =>
-  showLocalModal.value || showMultiModal.value || showExtrasModal.value,
-)
 
 // Create room form
 const roomCode = ref('')
@@ -983,10 +1003,17 @@ function closeMultiModal() {
 }
 
 function onKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape') {
+  if (e.key !== 'Escape') return
+  // ESC closes whatever modal is open; when nothing is open it opens Settings,
+  // so the tweaks are always one keystroke away.
+  if (showSettingsModal.value) {
+    showSettingsModal.value = false
+  } else if (showMultiModal.value || showLocalModal.value || showExtrasModal.value) {
     if (showMultiModal.value) closeMultiModal()
     showLocalModal.value = false
     showExtrasModal.value = false
+  } else {
+    showSettingsModal.value = true
   }
 }
 
@@ -1242,6 +1269,7 @@ onUnmounted(() => {
 .modal-extras::after { border-color: var(--red); }
 .modal-multi::after { border-color: var(--teal); }
 .modal-local::after { border-color: var(--violet); }
+.modal-settings::after { border-color: var(--violet); }
 .topbar-username { color: var(--teal); font-weight: 700; }
 
 .modal-options::after { border-color: var(--violet); }
@@ -1356,27 +1384,9 @@ onUnmounted(() => {
   color: var(--fg-dim); font-size: 9px;
 }
 
-/* — TWEAKS PANEL — */
-.tweaks-panel {
-  position: fixed; bottom: 80px; right: 24px; z-index: 200;
-  background: var(--bg); border: 3px solid var(--fg);
-  padding: 20px; min-width: 220px;
-  transition: filter 0.25s, opacity 0.25s;
-}
-.tweaks-panel::after {
-  content: ''; position: absolute; bottom: -6px; right: -6px;
-  width: 100%; height: 100%; border: 3px solid var(--violet); z-index: -1;
-}
-.tweaks-blurred {
-  filter: blur(4px);
-  opacity: 0.45;
-  pointer-events: none;
-}
-.tweaks-title {
-  font-family: 'Space Mono', monospace;
-  font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
-  color: var(--violet); margin-bottom: 16px; padding-bottom: 8px;
-  border-bottom: 1px solid rgba(240,237,230,0.15);
+/* — SETTINGS TWEAKS (inside the settings modal) — */
+.settings-tweaks {
+  min-width: 240px;
 }
 .tweak-row {
   display: flex; align-items: center; justify-content: space-between;
