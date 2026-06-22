@@ -113,6 +113,11 @@ export class AttackerScene {
   private goalReached = false
   private finishedByFailure = false
   private timedOut = false
+  // Set when an elimination ends the run. onFail() (which tears the scene down via
+  // GameEngine) is deferred to the end of the current tick so the in-flight frame never
+  // writes to an already-destroyed worldContainer — that would kill the render loop
+  // (frozen screen). See triggerHit() and the tail of update().
+  private failPending = false
   private timer: PhaseTimerState | null = null
   private lastHudTimerSeconds: number | null = null
 
@@ -280,6 +285,15 @@ export class AttackerScene {
     // damit Partikel-Overlays nicht einfrieren.
     this.updateCameraTarget()
     this.applyCamera()
+
+    // Eliminierung beendet den Run: onFail() erst jetzt rufen, nachdem alle
+    // Container-Schreibzugriffe dieses Frames erledigt sind. onFail() zerstört die Szene
+    // synchron (GameEngine räumt sie ab); ein danach folgender Zugriff würde den
+    // Pixi-Render-Loop abreißen (eingefrorener Bildschirm).
+    if (this.failPending) {
+      this.failPending = false
+      this.onFail()
+    }
   }
 
   private updateDefenderGhosts(dt: number) {
@@ -479,8 +493,7 @@ export class AttackerScene {
     soundManager.play('die')
     if (result.eliminated) {
       this.finishedByFailure = true
-      const cd = new CountdownOverlay(this.app, 'TREFFER!', 2, () => this.onFail())
-      cd.mount()
+      this.failPending = true
     }
   }
 
